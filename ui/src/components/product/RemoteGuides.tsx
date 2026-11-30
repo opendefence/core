@@ -11,6 +11,7 @@ import {
 import { useUserType } from "@/hooks/auth/useUserType";
 import { useGuidePreferences } from "@/hooks/useGuidePreferences";
 import { getOperatingSystem } from "@/lib/platformUtils";
+import { PlatformIcon } from "./PlatformIcon";
 import type { Host, Platform, RemoteGuide } from "./remoteComponentLoader";
 
 // The text key of each platform, in the order of the list
@@ -87,7 +88,7 @@ function OpenGuide({
             }}
           >
             <SelectTrigger
-              size="sm"
+              className="w-full"
               data-testid="guide-platform"
               data-vaul-no-drag
               aria-label={t("mtlsInstall.choosePlatform")}
@@ -97,6 +98,7 @@ function OpenGuide({
             <SelectContent>
               {offered.map((item) => (
                 <SelectItem key={item} value={item}>
+                  <PlatformIcon platform={item} />
                   {t(`mtlsInstall.os.${PLATFORMS[item]}`)}
                 </SelectItem>
               ))}
