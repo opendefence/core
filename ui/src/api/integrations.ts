@@ -20,15 +20,19 @@ async function read(language: string) {
   return data;
 }
 
-/** Products installed on the platform, in the closest language they offer. */
+const withUi = (products: Product[]) =>
+  products.filter((product) => product.component);
+
+/** Products that have a UI to open, in the closest language they offer. */
 export function useProducts(language: string) {
   return useQuery({
     queryKey: ["integrations", language],
     queryFn: () => read(language),
+    select: withUi,
   });
 }
 
-/** The same products, kept fresh. Its own entry, so polling never redraws the grid. */
+/** Every installed product, kept fresh. Its own entry, so polling never redraws the grid. */
 export function useProductStatus(language: string) {
   return useQuery({
     queryKey: ["integrations", "status", language],
