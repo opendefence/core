@@ -1,7 +1,7 @@
 "use client";
 
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useProducts } from "@/api/integrations";
 import { useTranslation } from "react-i18next";
@@ -12,11 +12,12 @@ import {
 } from "@/components/product/ProductLoadingStates";
 import { ArrowLeft } from "lucide-react";
 import { MarkdownRenderer } from "@/components/product/MarkdownRenderer";
-import { loadRemoteComponent } from "@/components/product/remoteComponentLoader";
+import {
+  loadRemoteComponent,
+  type Host,
+} from "@/components/product/remoteComponentLoader";
 import { RemoteBoundary } from "@/components/product/RemoteBoundary";
 import { RemoteComponentFallback } from "@/components/product/RemoteComponentFallback";
-import { useUserType } from "@/hooks/auth/useUserType";
-import { useGuidePreferences } from "@/hooks/useGuidePreferences";
 
 export const Route = createFileRoute("/product/$shortname/$")({
   component: ProductPage,
@@ -31,8 +32,10 @@ function ProductPage() {
   const [markdownContent, setMarkdownContent] = useState("");
   const [markdownLoading, setMarkdownLoading] = useState(false);
   const { currentLanguage } = useLanguage();
-  const { callsign } = useUserType();
-  const { autoOpen, disableAutoOpen } = useGuidePreferences();
+  const host = useMemo<Host>(
+    () => ({ locale: currentLanguage }),
+    [currentLanguage],
+  );
 
   const {
     data: products = [],
@@ -110,16 +113,9 @@ function ProductPage() {
         fallback
       ) : Remote ? (
         <RemoteBoundary key={attempt} fallback={fallback}>
-          <Remote
-            meta={{
-              theme: import.meta.env.VITE_THEME,
-              callsign: callsign,
-              autoOpenGuides: autoOpen,
-              onDisableGuides: disableAutoOpen,
-            }}
-            shortname={shortname}
-            onNavigate={navigate}
-          />
+          <div data-integration={shortname}>
+            <Remote key={host.locale} host={host} />
+          </div>
         </RemoteBoundary>
       ) : entry !== null ? (
         <div
