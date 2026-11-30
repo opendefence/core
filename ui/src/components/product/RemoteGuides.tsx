@@ -75,6 +75,7 @@ function OpenGuide({
           </div>
         ),
       }))}
+      autoOpens={guide.kind === "onboarding"}
       action={
         platform && (
           <Select
