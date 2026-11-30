@@ -3,7 +3,6 @@ import {
   loadRemote,
   registerRemotes,
 } from "@module-federation/enhanced/runtime";
-import { RemoteComponentFallback } from "./RemoteComponentFallback";
 
 export interface RemoteComponentProps {
   data?: unknown;
@@ -12,24 +11,22 @@ export interface RemoteComponentProps {
   [key: string]: unknown;
 }
 
+/** Rejects when the entry does not load or has no page. */
 export async function loadRemoteComponent(
   shortname: string,
   entry: string,
-): Promise<{ default: React.ComponentType<RemoteComponentProps> }> {
+  retry: boolean,
+): Promise<React.ComponentType<RemoteComponentProps>> {
   const remoteName = `${shortname}-integration`;
-  registerRemotes([
-    {
-      name: remoteName,
-      type: "module",
-      entry,
-    },
-  ]);
-  try {
-    const module = await loadRemote(`${remoteName}/remote-ui`);
-    return module as { default: React.ComponentType<RemoteComponentProps> };
-  } catch {
-    return {
-      default: RemoteComponentFallback,
-    };
+  // A retry replaces the registration that failed
+  registerRemotes([{ name: remoteName, type: "module", entry }], {
+    force: retry,
+  });
+  const module = await loadRemote<{
+    default?: React.ComponentType<RemoteComponentProps>;
+  }>(`${remoteName}/remote-ui`);
+  if (!module?.default) {
+    throw new Error(`Remote ${remoteName} has no page`);
   }
+  return module.default;
 }

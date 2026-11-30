@@ -1070,6 +1070,7 @@
     "progress": "{{progress}}%",
     "loadingRemote": "Ladataan etäresurssia...",
     "remoteUnavailable": "Etäsovellus ei saatavilla tuotteelle \"{{shortname}}\". Yritä myöhemmin uudelleen.",
+    "retry": "Yritä uudelleen",
     "loadingMarkdown": "Ladataan markdownia..."
   },
   "waitingRoom": {

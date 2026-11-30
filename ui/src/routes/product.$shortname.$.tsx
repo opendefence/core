@@ -1,7 +1,8 @@
 "use client";
 
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState, useEffect, lazy, Suspense } from "react";
+import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useProducts } from "@/api/integrations";
 import { useTranslation } from "react-i18next";
 import { useLanguage } from "@/hooks/useLanguage";
@@ -12,26 +13,16 @@ import {
 import { ArrowLeft } from "lucide-react";
 import { MarkdownRenderer } from "@/components/product/MarkdownRenderer";
 import { loadRemoteComponent } from "@/components/product/remoteComponentLoader";
+import { RemoteBoundary } from "@/components/product/RemoteBoundary";
+import { RemoteComponentFallback } from "@/components/product/RemoteComponentFallback";
 import { useUserType } from "@/hooks/auth/useUserType";
 import { useGuidePreferences } from "@/hooks/useGuidePreferences";
 
 export const Route = createFileRoute("/product/$shortname/$")({
   component: ProductPage,
+  // Each product starts with its own state
+  remountDeps: ({ params }) => params.shortname,
 });
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const remoteComponentCache = new Map<string, React.ComponentType<any>>();
-
-function getRemoteComponent(shortname: string, entry: string) {
-  const cacheKey = `${shortname}|${entry}`;
-  if (!remoteComponentCache.has(cacheKey)) {
-    remoteComponentCache.set(
-      cacheKey,
-      lazy(() => loadRemoteComponent(shortname, entry)),
-    );
-  }
-  return remoteComponentCache.get(cacheKey)!;
-}
 
 function ProductPage() {
   const { t } = useTranslation();
@@ -50,6 +41,19 @@ function ProductPage() {
   } = useProducts(currentLanguage);
 
   const product = products.find((p) => p.name === shortname);
+  const entry =
+    product?.component?.type === "component" ? product.component.ref : null;
+
+  // A retry is a new attempt, so a failed load is never served again
+  const [attempt, setAttempt] = useState(0);
+  const remote = useQuery({
+    queryKey: ["remote", shortname, entry, attempt],
+    queryFn: () => loadRemoteComponent(shortname, entry ?? "", attempt > 0),
+    enabled: entry !== null,
+    retry: false,
+    staleTime: Infinity,
+    gcTime: Infinity,
+  });
 
   useEffect(() => {
     if (productsLoading) {
@@ -88,10 +92,13 @@ function ProductPage() {
     return <ProductLoading message={t("product.notFoundRedirect")} />;
   }
 
-  const Remote =
-    product.component?.type === "component"
-      ? getRemoteComponent(shortname, product.component.ref)
-      : null;
+  const Remote = remote.data;
+  const fallback = (
+    <RemoteComponentFallback
+      shortname={shortname}
+      onRetry={() => setAttempt((current) => current + 1)}
+    />
+  );
 
   return (
     <div
@@ -99,17 +106,10 @@ function ProductPage() {
       data-product-shortname={shortname}
       data-product-component-type={product.component?.type ?? ""}
     >
-      {Remote ? (
-        <Suspense
-          fallback={
-            <div
-              data-testid="product-remote-loading"
-              className="text-center space-y-4 py-12 text-2xl font-bold text-foreground"
-            >
-              {t("product.loadingRemote")}
-            </div>
-          }
-        >
+      {remote.isError ? (
+        fallback
+      ) : Remote ? (
+        <RemoteBoundary key={attempt} fallback={fallback}>
           <Remote
             meta={{
               theme: import.meta.env.VITE_THEME,
@@ -120,7 +120,14 @@ function ProductPage() {
             shortname={shortname}
             onNavigate={navigate}
           />
-        </Suspense>
+        </RemoteBoundary>
+      ) : entry !== null ? (
+        <div
+          data-testid="product-remote-loading"
+          className="text-center space-y-4 py-12 text-2xl font-bold text-foreground"
+        >
+          {t("product.loadingRemote")}
+        </div>
       ) : product.component?.type === "markdown" ? (
         <div>
           <button
