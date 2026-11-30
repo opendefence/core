@@ -286,6 +286,7 @@ export function OnboardingGuide() {
         text: t(step.description),
         image: getOnboardingImage(step, isMobile),
       }))}
+      autoOpens
       index={currentStep}
       onBack={handlePrev}
       onNext={handleComplete}
