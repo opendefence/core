@@ -1,4 +1,4 @@
-"""Admission webhooks: Group parent chains and deletes, Role deletes, User callsigns and deletes, Integration paths."""
+"""Admission webhooks: Group parent chains and deletes, Role deletes, User callsigns and deletes, Integration paths, ports and entries."""
 
 from typing import cast
 
@@ -12,9 +12,13 @@ from lib_opendefence_core.models.v1alpha1.integration import (
     IntegrationPort,
     IntegrationPortStatus,
     IntegrationStatus,
+    ProductInfo,
+    ProductModuleFederation,
+    ProductUi,
 )
 from opendefence_core.k8s_operator.controllers.groups import validate_group
 from opendefence_core.k8s_operator.controllers.integrations import (
+    validate_integration_entry,
     validate_integration_paths,
     validate_integration_ports,
 )
@@ -459,3 +463,50 @@ async def test_integration_update_that_keeps_its_ports_is_not_checked() -> None:
     )
     await _validate_integration_ports(request)
     assert request.client_calls == 0
+
+
+def _with_entry(name: str, entry: str) -> Integration:
+    integration = make_integration(name)
+    integration.spec.product_info = ProductInfo(
+        ui=ProductUi(type="ModuleFederation", module_federation=ProductModuleFederation(remote_entry=entry)),
+    )
+    return integration
+
+
+async def _validate_integration_entry(request: FakeAdmissionRequest[Integration]) -> None:
+    await validate_integration_entry(cast(AdmissionRequest[Integration], request))
+
+
+async def test_integration_may_name_an_entry_below_its_own_prefix() -> None:
+    """An entry below /integrations/<name> is granted, and so is an Integration with no UI."""
+    await _validate_integration_entry(
+        FakeAdmissionRequest(resource=_with_entry("example", "/integrations/example/app/entry.js"))
+    )
+    await _validate_integration_entry(FakeAdmissionRequest(resource=make_integration("example")))
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        "/integrations/other/app/entry.js",
+        "/integrations/example",
+        "/app/example/entry.js",
+        "https://example.com/integrations/example/entry.js",
+        "//example.com/integrations/example/entry.js",
+        "/integrations/example/../other/entry.js",
+        "/integrations/example/entry.js?next=/api",
+    ],
+)
+async def test_integration_cannot_name_an_entry_outside_its_prefix(entry: str) -> None:
+    """Another prefix, another host, and a path that climbs out are refused."""
+    with pytest.raises(AdmissionDenied) as raised:
+        await _validate_integration_entry(FakeAdmissionRequest(resource=_with_entry("example", entry)))
+    assert raised.value.reason == "EntryOutsideIntegration"
+
+
+async def test_integration_update_that_keeps_its_entry_is_not_checked() -> None:
+    """A write that leaves the product info alone passes, so an older Integration can still be deleted."""
+    current = _with_entry("example", "/app/example/entry.js")
+    await _validate_integration_entry(
+        FakeAdmissionRequest(operation="UPDATE", resource=current, old_resource=current.model_copy(deep=True))
+    )

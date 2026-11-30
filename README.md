@@ -166,6 +166,7 @@ A `path` that starts with `^` is a regular expression. Its plain part before the
 The platform answers 403 on each path in a route's `blockedPaths`. A blocked path must be below its route.
 An Integration owns the paths below `/integrations/<name>`. It can also ask for a path that starts with `/.well-known/` or `/_`.
 The operator refuses an Integration that asks for a different path, or for a path that overlaps a path of another Integration on the same host.
+The operator also refuses a `productInfo.ui.moduleFederation.remoteEntry` that is not a path below `/integrations/<name>/`.
 Each Linkerd `Server` that a route reaches needs an `AuthorizationPolicy` for the ServiceAccount `traefik` in `traefik-system`.
 
 An integration creates one `UserBinding` per User in its own namespace, naming

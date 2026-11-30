@@ -112,6 +112,28 @@ async def validate_integration_ports(request: AdmissionRequest[Integration]) -> 
                 )
 
 
+@integrations.validate(operations=("CREATE", "UPDATE"))
+async def validate_integration_entry(request: AdmissionRequest[Integration]) -> None:
+    """Reject a remote entry that is not a path of plain segments below /integrations/<name>."""
+    obj = request.resource
+    if obj is None:
+        return
+    info = obj.spec.product_info
+    old = request.old_resource
+    if old is not None and old.spec.product_info == info:
+        return  # Other writes leave the entry alone
+    remote = info.ui.module_federation if info and info.ui else None
+    if remote is None:
+        return
+    # A segment cannot start with a dot, so the entry cannot climb out with ..
+    below = rf"/integrations/{re.escape(obj.name or '')}(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+"
+    if not re.fullmatch(below, remote.remote_entry):
+        raise AdmissionDenied(
+            f"Remote entry {remote.remote_entry} is not below /integrations/{obj.name}",
+            reason="EntryOutsideIntegration",
+        )
+
+
 def _owned_by(resource: Resource, integration: Integration) -> bool:
     """Whether this Integration is the controlling owner of the resource."""
     metadata = resource.metadata
