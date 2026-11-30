@@ -10,11 +10,15 @@ export interface Host {
   guides: { open: (id: string) => void };
 }
 
+export type Platform = "windows" | "macos" | "linux" | "android" | "ios";
+
 export interface RemoteGuideStep {
   id: string;
   title: string;
   text: string;
   image?: string;
+  /** The step shows only on these platforms. With no value it shows on each platform. */
+  platforms?: Platform[];
   content?: ComponentType<{ host: Host }>;
 }
 
