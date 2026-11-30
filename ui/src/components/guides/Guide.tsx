@@ -150,12 +150,10 @@ export function Guide({
 
   const content = (
     <>
-      <div className="flex-1 overflow-y-auto p-4 md:p-6 flex flex-col">
-        <div className="flex flex-col gap-6">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <h2 className="text-xl font-bold">{step.title}</h2>
-            </div>
+      <div className="flex-1 overflow-y-auto p-4 md:p-6">
+        <div className="flex flex-col gap-4">
+          <div className="space-y-1 md:pr-8">
+            <h2 className="text-xl font-bold">{step.title}</h2>
             <p className="text-xs text-muted-foreground">
               {t("onboarding.step")} {index + 1} {t("onboarding.of")}{" "}
               {steps.length}
@@ -177,46 +175,42 @@ export function Guide({
         </div>
       </div>
 
-      <div className="border-t px-4 pt-4 pb-4 flex gap-3 bg-background">
-        <Button
-          variant="outline"
-          onClick={onBack}
-          disabled={index === 0}
-          className="flex-1 h-12 bg-transparent focus:outline-none focus:ring-0 focus-visible:ring-0"
-          tabIndex={-1}
-          onPointerDown={(e) => e.stopPropagation()}
-        >
-          <ChevronLeft className="w-4 h-4 mr-2" />
-          {t("onboarding.back") || "Back"}
-        </Button>
-
-        <Button
-          onClick={onNext}
-          variant={"outline"}
-          className="flex-1 h-12 bg-primary-light hover:bg-primary-light/90 text-primary-light-foreground focus:outline-none focus:ring-0 focus-visible:ring-0"
-          tabIndex={-1}
-          onPointerDown={(e) => e.stopPropagation()}
-        >
-          {index === steps.length - 1
-            ? t("onboarding.finish")
-            : t("onboarding.next")}
-          <ChevronRight className="w-4 h-4 ml-2" />
-        </Button>
-      </div>
-
-      <div className="bg-primary-light/20 relative h-2 w-full overflow-hidden rounded-full mt-6 md:mt-0 ">
+      <div className="h-1 shrink-0 bg-primary-light/20">
         <div
-          className="bg-primary-light h-2"
+          className="h-full bg-primary-light"
           style={{ width: `${((index + 1) / steps.length) * 100}%` }}
         />
       </div>
 
-      {index === 0 && (
-        <DisableGuidesButton
-          className="px-4 pt-3"
-          onDismiss={() => change(false)}
-        />
-      )}
+      <div className="flex shrink-0 flex-col gap-2 p-4">
+        <div className="flex gap-3">
+          <Button
+            variant="outline"
+            onClick={onBack}
+            disabled={index === 0}
+            className="flex-1 h-12 bg-transparent focus:outline-none focus:ring-0 focus-visible:ring-0"
+            tabIndex={-1}
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            <ChevronLeft className="w-4 h-4 mr-2" />
+            {t("onboarding.back") || "Back"}
+          </Button>
+
+          <Button
+            onClick={onNext}
+            variant={"outline"}
+            className="flex-1 h-12 bg-primary-light hover:bg-primary-light/90 text-primary-light-foreground focus:outline-none focus:ring-0 focus-visible:ring-0"
+            tabIndex={-1}
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            {index === steps.length - 1
+              ? t("onboarding.finish")
+              : t("onboarding.next")}
+            <ChevronRight className="w-4 h-4 ml-2" />
+          </Button>
+        </div>
+        {index === 0 && <DisableGuidesButton onDismiss={() => change(false)} />}
+      </div>
     </>
   );
 
@@ -257,8 +251,7 @@ export function Guide({
     <>
       {enlargedImage}
       <Dialog open={open} onOpenChange={change}>
-        <DialogTitle className="sr-only">{title}</DialogTitle>
-        <DialogContent className="flex flex-col max-h-[90vh] w-full max-w-2xl bg-background focus:outline-none focus-visible:outline-none">
+        <DialogContent className="flex flex-col gap-0 overflow-hidden p-0 max-h-[90vh] sm:max-w-2xl bg-background focus:outline-none focus-visible:outline-none">
           <DialogTitle className="sr-only">{title}</DialogTitle>
           <DialogDescription className="sr-only" />
           {content}
