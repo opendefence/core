@@ -31,7 +31,7 @@ interface GuideProps {
   steps: GuideStep[];
   /** The guide opens by itself, so its first step offers to turn that off. */
   autoOpens?: boolean;
-  /** Shown next to the step count. */
+  /** A row of its own below the step count. */
   action?: ReactNode;
   index: number;
   onBack: () => void;
@@ -165,14 +165,13 @@ export function Guide({
         <div className="flex flex-col gap-4">
           <div className="space-y-1 md:pr-8">
             <h2 className="text-xl font-bold">{step.title}</h2>
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-xs text-muted-foreground">
-                {t("onboarding.step")} {index + 1} {t("onboarding.of")}{" "}
-                {steps.length}
-              </p>
-              {action}
-            </div>
+            <p className="text-xs text-muted-foreground">
+              {t("onboarding.step")} {index + 1} {t("onboarding.of")}{" "}
+              {steps.length}
+            </p>
           </div>
+
+          {action}
 
           {step.image && (
             <StepImage
