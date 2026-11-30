@@ -18,6 +18,7 @@ import {
 } from "@/components/product/remoteComponentLoader";
 import { RemoteBoundary } from "@/components/product/RemoteBoundary";
 import { RemoteComponentFallback } from "@/components/product/RemoteComponentFallback";
+import { RemoteGuides } from "@/components/product/RemoteGuides";
 
 export const Route = createFileRoute("/product/$shortname/$")({
   component: ProductPage,
@@ -32,8 +33,9 @@ function ProductPage() {
   const [markdownContent, setMarkdownContent] = useState("");
   const [markdownLoading, setMarkdownLoading] = useState(false);
   const { currentLanguage } = useLanguage();
+  const [openGuide, setOpenGuide] = useState<string | null>(null);
   const host = useMemo<Host>(
-    () => ({ locale: currentLanguage }),
+    () => ({ locale: currentLanguage, guides: { open: setOpenGuide } }),
     [currentLanguage],
   );
 
@@ -50,8 +52,10 @@ function ProductPage() {
   // A retry is a new attempt, so a failed load is never served again
   const [attempt, setAttempt] = useState(0);
   const remote = useQuery({
-    queryKey: ["remote", shortname, entry, attempt],
-    queryFn: () => loadRemoteComponent(shortname, entry ?? "", attempt > 0),
+    // The guides have texts, so each language is its own load
+    queryKey: ["remote", shortname, entry, attempt, host.locale],
+    queryFn: () =>
+      loadRemoteComponent(shortname, entry ?? "", host, attempt > 0),
     enabled: entry !== null,
     retry: false,
     staleTime: Infinity,
@@ -95,7 +99,7 @@ function ProductPage() {
     return <ProductLoading message={t("product.notFoundRedirect")} />;
   }
 
-  const Remote = remote.data;
+  const Remote = remote.data?.Page;
   const fallback = (
     <RemoteComponentFallback
       shortname={shortname}
@@ -116,6 +120,13 @@ function ProductPage() {
           <div data-integration={shortname}>
             <Remote key={host.locale} host={host} />
           </div>
+          <RemoteGuides
+            shortname={shortname}
+            host={host}
+            guides={remote.data?.guides ?? []}
+            open={openGuide}
+            onOpenChange={setOpenGuide}
+          />
         </RemoteBoundary>
       ) : entry !== null ? (
         <div
