@@ -29,6 +29,8 @@ export interface GuideStep {
 interface GuideProps {
   title: string;
   steps: GuideStep[];
+  /** The guide opens by itself, so its first step offers to turn that off. */
+  autoOpens?: boolean;
   /** Shown next to the step count. */
   action?: ReactNode;
   index: number;
@@ -126,6 +128,7 @@ function StepImage({ src, alt, onEnlarge }: StepImageProps) {
 export function Guide({
   title,
   steps,
+  autoOpens,
   action,
   index,
   onBack,
@@ -220,7 +223,9 @@ export function Guide({
             <ChevronRight className="w-4 h-4 ml-2" />
           </Button>
         </div>
-        {index === 0 && <DisableGuidesButton onDismiss={() => change(false)} />}
+        {autoOpens && index === 0 && (
+          <DisableGuidesButton onDismiss={() => change(false)} />
+        )}
       </div>
     </>
   );
