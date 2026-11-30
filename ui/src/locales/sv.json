@@ -1070,6 +1070,7 @@
     "progress": "{{progress}}%",
     "loadingRemote": "Laddar fjärrapp...",
     "remoteUnavailable": "Fjärrapp ej tillgänglig för \"{{shortname}}\".",
+    "retry": "Försök igen",
     "loadingMarkdown": "Laddar markdown..."
   },
   "waitingRoom": {

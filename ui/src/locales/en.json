@@ -1070,6 +1070,7 @@
     "progress": "{{progress}}%",
     "loadingRemote": "Loading remote...",
     "remoteUnavailable": "Remote app unavailable for \"{{shortname}}\". Please try again later.",
+    "retry": "Try again",
     "loadingMarkdown": "Loading markdown..."
   },
   "waitingRoom": {
