@@ -1,8 +1,27 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Guide } from "@/components/guides/Guide";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useUserType } from "@/hooks/auth/useUserType";
 import { useGuidePreferences } from "@/hooks/useGuidePreferences";
-import type { Host, RemoteGuide } from "./remoteComponentLoader";
+import { getOperatingSystem } from "@/lib/platformUtils";
+import type { Host, Platform, RemoteGuide } from "./remoteComponentLoader";
+
+// The text key of each platform, in the order of the list
+const PLATFORMS: Record<Platform, string> = {
+  windows: "Windows",
+  macos: "MacOS",
+  linux: "Linux",
+  android: "Android",
+  ios: "iOS",
+};
+const PLATFORM_KEY = "od.guide.platform";
 
 interface OpenGuideProps {
   guide: RemoteGuide;
@@ -20,7 +39,22 @@ function OpenGuide({
   host,
   onClose,
 }: OpenGuideProps) {
-  const last = guide.steps.length - 1;
+  const { t } = useTranslation();
+  // No step names a platform: no list
+  const offered = (Object.keys(PLATFORMS) as Platform[]).filter((item) =>
+    guide.steps.some((step) => step.platforms?.includes(item)),
+  );
+  const [platform, setPlatform] = useState(() => {
+    const wanted =
+      localStorage.getItem(PLATFORM_KEY) ?? getOperatingSystem().toLowerCase();
+    return offered.find((item) => item === wanted) ?? offered[0];
+  });
+  const steps = guide.steps.filter(
+    (step) =>
+      !step.platforms || (platform && step.platforms.includes(platform)),
+  );
+
+  const last = steps.length - 1;
   const [index, setIndex] = useState(() =>
     Math.min(Number(localStorage.getItem(storageKey)) || 0, last),
   );
@@ -32,7 +66,7 @@ function OpenGuide({
   return (
     <Guide
       title={guide.title}
-      steps={guide.steps.map(({ content: Content, ...step }) => ({
+      steps={steps.map(({ content: Content, ...step }) => ({
         ...step,
         // The CSS of the remote is below this attribute
         content: Content && (
@@ -41,6 +75,34 @@ function OpenGuide({
           </div>
         ),
       }))}
+      action={
+        platform && (
+          <Select
+            value={platform}
+            onValueChange={(next: Platform) => {
+              localStorage.setItem(PLATFORM_KEY, next);
+              setPlatform(next);
+              move(0);
+            }}
+          >
+            <SelectTrigger
+              size="sm"
+              data-testid="guide-platform"
+              data-vaul-no-drag
+              aria-label={t("mtlsInstall.choosePlatform")}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {offered.map((item) => (
+                <SelectItem key={item} value={item}>
+                  {t(`mtlsInstall.os.${PLATFORMS[item]}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )
+      }
       index={index}
       onBack={() => move(index - 1)}
       onNext={() => {

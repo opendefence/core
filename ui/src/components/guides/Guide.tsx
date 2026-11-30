@@ -29,6 +29,8 @@ export interface GuideStep {
 interface GuideProps {
   title: string;
   steps: GuideStep[];
+  /** Shown next to the step count. */
+  action?: ReactNode;
   index: number;
   onBack: () => void;
   /** Also called on the last step, where the button reads "finish". */
@@ -124,6 +126,7 @@ function StepImage({ src, alt, onEnlarge }: StepImageProps) {
 export function Guide({
   title,
   steps,
+  action,
   index,
   onBack,
   onNext,
@@ -159,10 +162,13 @@ export function Guide({
         <div className="flex flex-col gap-4">
           <div className="space-y-1 md:pr-8">
             <h2 className="text-xl font-bold">{step.title}</h2>
-            <p className="text-xs text-muted-foreground">
-              {t("onboarding.step")} {index + 1} {t("onboarding.of")}{" "}
-              {steps.length}
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs text-muted-foreground">
+                {t("onboarding.step")} {index + 1} {t("onboarding.of")}{" "}
+                {steps.length}
+              </p>
+              {action}
+            </div>
           </div>
 
           {step.image && (
