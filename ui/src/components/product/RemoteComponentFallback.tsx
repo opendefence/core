@@ -1,5 +1,12 @@
 import { useTranslation } from "react-i18next";
+import { RotateCw, Unplug } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+} from "@/components/ui/empty";
 
 interface RemoteComponentFallbackProps {
   shortname: string;
@@ -12,19 +19,31 @@ export function RemoteComponentFallback({
 }: RemoteComponentFallbackProps) {
   const { t } = useTranslation();
   return (
-    <div
+    <Empty
       data-testid="remote-component-fallback"
       data-remote-shortname={shortname}
-      className="mt-4 space-y-4 rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-destructive"
+      className="mt-4 border"
     >
-      <p>{t("product.remoteUnavailable", { shortname })}</p>
+      <EmptyHeader>
+        <EmptyMedia
+          variant="icon"
+          className="bg-destructive/10 text-destructive"
+        >
+          <Unplug />
+        </EmptyMedia>
+        <EmptyDescription>
+          {t("product.remoteUnavailable", { shortname })}
+        </EmptyDescription>
+      </EmptyHeader>
       <Button
         data-testid="remote-component-retry"
         variant="outline"
+        size="sm"
         onClick={onRetry}
       >
+        <RotateCw />
         {t("product.retry")}
       </Button>
-    </div>
+    </Empty>
   );
 }
