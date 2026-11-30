@@ -37,18 +37,20 @@ interface GuideProps {
   onOpenChange: (open: boolean) => void;
 }
 
-// Whether an image failed, for each image that has finished loading
-const imageCache = new Map<string, { error: boolean }>();
+// Images that loaded one time. A failed load is not kept, so the next mount tries again.
+const loaded = new Set<string>();
 const preloaded = new Set<string>();
 
 const preloadImage = (src: string) => {
   if (preloaded.has(src)) return;
   preloaded.add(src);
   const img = new Image();
-  img.onload = () => imageCache.set(src, { error: false });
-  img.onerror = () => imageCache.set(src, { error: true });
+  img.onload = () => loaded.add(src);
   img.src = src;
 };
+
+const IMAGE_RETRIES = 2;
+const IMAGE_RETRY_MS = 1000;
 
 interface StepImageProps {
   src: string;
@@ -59,30 +61,22 @@ interface StepImageProps {
 /** The image of one step. Give it the address as key, so each step starts in its own state. */
 function StepImage({ src, alt, onEnlarge }: StepImageProps) {
   const { t } = useTranslation();
-  const [state, setState] = useState(() => imageCache.get(src));
-  const loading = state === undefined;
-  const error = state?.error ?? false;
-
-  const finish = (failed: boolean) => {
-    imageCache.set(src, { error: failed });
-    setState({ error: failed });
-  };
+  const [attempt, setAttempt] = useState(0);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">(() =>
+    loaded.has(src) ? "ready" : "loading",
+  );
+  const ready = status === "ready";
 
   return (
     <div
       className={cn(
         "relative rounded-lg overflow-hidden border border-border aspect-video w-full shadow-md outline-none focus:outline-none",
-        !error && !loading && "cursor-pointer group",
+        ready && "cursor-pointer group",
       )}
-      onClick={() => !error && !loading && onEnlarge()}
+      onClick={() => ready && onEnlarge()}
       tabIndex={-1}
     >
-      {loading && (
-        <div className="w-full h-full flex flex-col items-center justify-center bg-muted/30 text-muted-foreground">
-          <div className="w-8 h-8 border-2 border-primary-light border-t-transparent rounded-full animate-spin" />
-        </div>
-      )}
-      {error ? (
+      {status === "error" ? (
         <div className="w-full h-full flex flex-col items-center justify-center bg-muted/50 text-muted-foreground gap-3">
           <ImageOff className="w-12 h-12" />
           <span className="text-sm font-medium">
@@ -91,22 +85,33 @@ function StepImage({ src, alt, onEnlarge }: StepImageProps) {
         </div>
       ) : (
         <>
+          {/* A new key is a new request */}
           <img
+            key={attempt}
             src={src}
             alt={alt}
-            loading="lazy"
-            className={cn(
-              "w-full h-full object-contain [image-rendering:-webkit-optimize-contrast]",
-              loading && "hidden",
-            )}
-            onLoad={() => finish(false)}
-            onError={() => finish(true)}
+            className="w-full h-full object-contain [image-rendering:-webkit-optimize-contrast]"
+            onLoad={() => {
+              loaded.add(src);
+              setStatus("ready");
+            }}
+            onError={() => {
+              if (attempt < IMAGE_RETRIES) {
+                setTimeout(() => setAttempt(attempt + 1), IMAGE_RETRY_MS);
+              } else {
+                setStatus("error");
+              }
+            }}
           />
-          {!loading && (
+          {ready ? (
             <div className="absolute inset-0 bg-black/0 flex items-center justify-center group-hover:bg-black/10">
               <span className="text-white text-sm font-medium opacity-0 bg-black/50 px-3 py-1 rounded-full group-hover:opacity-100">
                 {t("onboarding.clickToEnlarge") || "Click to enlarge"}
               </span>
+            </div>
+          ) : (
+            <div className="absolute inset-0 flex items-center justify-center bg-muted">
+              <div className="w-8 h-8 border-2 border-primary-light border-t-transparent rounded-full animate-spin" />
             </div>
           )}
         </>
