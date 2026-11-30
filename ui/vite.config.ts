@@ -7,13 +7,7 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import { federation } from "@module-federation/vite";
 import { dependencies } from "./package.json";
 
-const SHARED = [
-  "react",
-  "react-dom",
-  "i18next",
-  "react-i18next",
-  "@tanstack/react-router",
-] as const;
+const SHARED = ["react", "react-dom"] as const;
 
 const shared = Object.fromEntries(
   SHARED.map((name) => [
