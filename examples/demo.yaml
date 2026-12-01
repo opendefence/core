@@ -84,7 +84,6 @@ spec:
   version: "0.0.1"
   productInfo:
     icon: /ui/tak/taklogo.svg
-    docs: https://docs.pvarki.fi/
     ui:
       type: ModuleFederation
       moduleFederation:
@@ -93,6 +92,7 @@ spec:
       - language: en
         title: "TAK: Team Awareness Kit"
         description: Situational awareness system
+        docs: https://docs.opendefence.fi/
       - language: fi
         title: "TAK: Team Awareness Kit"
         description: Tilannekuvasovellus

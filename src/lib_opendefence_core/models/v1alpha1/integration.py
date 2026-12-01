@@ -76,7 +76,7 @@ class ProductUi(BaseModel):
 
 
 class ProductDescription(BaseModel):
-    """Localized title and description of the product."""
+    """Localized title, description and documentation link of the product."""
 
     language: str = Field(
         min_length=1,
@@ -90,6 +90,10 @@ class ProductDescription(BaseModel):
         min_length=1,
         description="Short description of the product in this language.",
     )
+    docs: str | None = Field(
+        default=None,
+        description="URL of the product documentation in this language.",
+    )
 
 
 class ProductInfo(BaseModel):
@@ -99,17 +103,13 @@ class ProductInfo(BaseModel):
         default=None,
         description="URL of the product icon.",
     )
-    docs: str | None = Field(
-        default=None,
-        description="URL of the product documentation.",
-    )
     ui: ProductUi | None = Field(
         default=None,
         description="How the product is opened in the platform UI.",
     )
     descriptions: Annotated[list[ProductDescription], ListType("map", keys=("language",))] = Field(
         default_factory=list,
-        description="Localized titles and descriptions, one entry per language.",
+        description="Localized titles, descriptions and documentation links, one entry per language.",
     )
 
 

@@ -32,14 +32,23 @@ def _described() -> Integration:
     integration = make_integration("example", roles=["example-admin"], resolved=True)
     integration.spec.product_info = ProductInfo(
         icon="/ui/example/logo.svg",
-        docs="https://docs.example.com/",
         ui=ProductUi(
             type="ModuleFederation",
             module_federation=ProductModuleFederation(remote_entry="/ui/example/remoteEntry.js"),
         ),
         descriptions=[
-            ProductDescription(language="en", title="Example", description="An example product"),
-            ProductDescription(language="fi", title="Esimerkki", description="Esimerkkituote"),
+            ProductDescription(
+                language="en",
+                title="Example",
+                description="An example product",
+                docs="https://docs.example.com/",
+            ),
+            ProductDescription(
+                language="fi",
+                title="Esimerkki",
+                description="Esimerkkituote",
+                docs="https://docs.example.com/fi/",
+            ),
         ],
     )
     return integration
@@ -127,6 +136,16 @@ def test_read_integration_in_another_language(integrations: list[Integration]) -
     _ = integrations
     body = client.get(f"/api/v3/integrations/{integration_id('example')}", params={"language": "fi"}).json()
     assert (body["language"], body["description"]) == ("fi", "Esimerkkituote")
+    assert body["docs"] == "https://docs.example.com/fi/"
+
+
+def test_docs_fall_back(integrations: list[Integration]) -> None:
+    """A language with no documentation link gets the English one."""
+    info = integrations[0].spec.product_info
+    assert info is not None
+    info.descriptions[1].docs = None
+    body = client.get(f"/api/v3/integrations/{integration_id('example')}", params={"language": "fi"}).json()
+    assert (body["language"], body["docs"]) == ("fi", "https://docs.example.com/")
 
 
 def test_language_falls_back(integrations: list[Integration]) -> None:

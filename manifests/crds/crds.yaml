@@ -297,12 +297,6 @@ spec:
                     description: URL of the product icon.
                     title: Icon
                     nullable: true
-                  docs:
-                    type: string
-                    default: null
-                    description: URL of the product documentation.
-                    title: Docs
-                    nullable: true
                   ui:
                     description: How the product is opened in the platform UI.
                     properties:
@@ -364,10 +358,11 @@ spec:
                     default: null
                     nullable: true
                   descriptions:
-                    description: Localized titles and descriptions, one entry per
-                      language.
+                    description: Localized titles, descriptions and documentation
+                      links, one entry per language.
                     items:
-                      description: Localized title and description of the product.
+                      description: Localized title, description and documentation
+                        link of the product.
                       properties:
                         language:
                           description: Language of this title and description, such
@@ -385,6 +380,12 @@ spec:
                           minLength: 1
                           title: Description
                           type: string
+                        docs:
+                          type: string
+                          default: null
+                          description: URL of the product documentation in this language.
+                          title: Docs
+                          nullable: true
                       required:
                       - language
                       - title
