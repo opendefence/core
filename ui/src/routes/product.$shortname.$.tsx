@@ -12,10 +12,9 @@ import {
 } from "@/components/product/ProductLoadingStates";
 import { ArrowLeft } from "lucide-react";
 import { MarkdownRenderer } from "@/components/product/MarkdownRenderer";
-import {
-  loadRemoteComponent,
-  type Host,
-} from "@/components/product/remoteComponentLoader";
+import { useDeployment } from "@/api/health";
+import { loadRemoteComponent } from "@/components/product/remoteComponentLoader";
+import type { Host } from "@/components/product/remoteContract";
 import { RemoteBoundary } from "@/components/product/RemoteBoundary";
 import { RemoteComponentFallback } from "@/components/product/RemoteComponentFallback";
 import { RemoteGuides } from "@/components/product/RemoteGuides";
@@ -34,9 +33,15 @@ function ProductPage() {
   const [markdownLoading, setMarkdownLoading] = useState(false);
   const { currentLanguage } = useLanguage();
   const [openGuide, setOpenGuide] = useState<string | null>(null);
+  const { domain } = useDeployment();
   const host = useMemo<Host>(
-    () => ({ locale: currentLanguage, guides: { open: setOpenGuide } }),
-    [currentLanguage],
+    () => ({
+      locale: currentLanguage,
+      domain,
+      basePath: `/product/${shortname}`,
+      guides: { open: setOpenGuide },
+    }),
+    [currentLanguage, domain, shortname],
   );
 
   const {
@@ -56,7 +61,8 @@ function ProductPage() {
     queryKey: ["remote", shortname, entry, attempt, host.locale],
     queryFn: () =>
       loadRemoteComponent(shortname, entry ?? "", host, attempt > 0),
-    enabled: entry !== null,
+    // The host is constant for the remote, so the domain must be known first
+    enabled: entry !== null && domain !== "",
     retry: false,
     staleTime: Infinity,
     gcTime: Infinity,

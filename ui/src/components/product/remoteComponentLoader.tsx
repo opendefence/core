@@ -1,41 +1,13 @@
-import type { ComponentType } from "react";
 import {
   loadRemote,
   registerRemotes,
 } from "@module-federation/enhanced/runtime";
-
-/** What the host gives a remote. Constant while the remote is mounted. */
-export interface Host {
-  locale: string;
-  guides: { open: (id: string) => void };
-}
-
-export type Platform = "windows" | "macos" | "linux" | "android" | "ios";
-
-export interface RemoteGuideStep {
-  id: string;
-  title: string;
-  text: string;
-  image?: string;
-  /** The step shows only on these platforms. With no value it shows on each platform. */
-  platforms?: Platform[];
-  content?: ComponentType<{ host: Host }>;
-}
-
-/** The host opens the first onboarding guide one time. The remote opens each other guide. */
-export interface RemoteGuide {
-  id: string;
-  kind: "onboarding" | "feature";
-  title: string;
-  steps: RemoteGuideStep[];
-}
-
-type RemoteUi = ComponentType<{ host: Host }>;
-
-interface RemoteModule {
-  default?: RemoteUi;
-  guides?: (host: Host) => RemoteGuide[] | Promise<RemoteGuide[]>;
-}
+import type {
+  Host,
+  RemoteGuide,
+  RemoteModule,
+  RemoteUi,
+} from "./remoteContract";
 
 /** Rejects when the entry does not load or has no page. */
 export async function loadRemoteComponent(

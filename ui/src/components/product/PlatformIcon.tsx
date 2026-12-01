@@ -2,7 +2,7 @@ import android from "@/assets/platforms/android.svg";
 import apple from "@/assets/platforms/apple.svg";
 import linux from "@/assets/platforms/linux.svg";
 import windows from "@/assets/platforms/windows.svg";
-import type { Platform } from "./remoteComponentLoader";
+import type { Platform } from "./remoteContract";
 
 const FILES: Record<Platform, string> = {
   windows,
