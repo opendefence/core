@@ -37,7 +37,8 @@ class IntegrationResponse(ApiModel):
     def from_resource(cls, integration: Integration, language: str) -> Self:
         """Response for the Integration resource in the closest language it offers."""
         info = integration.spec.product_info
-        described = _description(info, language)
+        ranked = _descriptions(info, language)
+        described = ranked[0] if ranked else None
         return cls(
             id=id_of(integration),
             name=integration.name or "",
@@ -47,7 +48,7 @@ class IntegrationResponse(ApiModel):
             description=described.description if described else "",
             language=described.language if described else language,
             icon=info.icon if info else None,
-            docs=info.docs if info else None,
+            docs=next((item.docs for item in ranked if item.docs), None),
             component=_component(info.ui if info else None),
         )
 
@@ -64,11 +65,7 @@ def _component(ui: ProductUi | None) -> ProductComponent | None:
     return ProductComponent(type=kind, ref=ref) if ref else None
 
 
-def _description(info: ProductInfo | None, language: str) -> SpecDescription | None:
-    """The requested language, falling back to English, then to whatever is available."""
+def _descriptions(info: ProductInfo | None, language: str) -> list[SpecDescription]:
+    """Descriptions by preference: the requested language, English, then the rest."""
     described = info.descriptions if info else []
-    for wanted in (language, FALLBACK_LANGUAGE):
-        for item in described:
-            if item.language == wanted:
-                return item
-    return described[0] if described else None
+    return sorted(described, key=lambda item: (item.language != language, item.language != FALLBACK_LANGUAGE))
