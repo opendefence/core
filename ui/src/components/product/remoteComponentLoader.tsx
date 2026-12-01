@@ -1,7 +1,4 @@
-import {
-  loadRemote,
-  registerRemotes,
-} from "@module-federation/enhanced/runtime";
+import { loadRemote, registerRemotes } from "@module-federation/runtime";
 import type {
   Host,
   RemoteGuide,
