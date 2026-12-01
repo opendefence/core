@@ -12,7 +12,7 @@ import { useUserType } from "@/hooks/auth/useUserType";
 import { useGuidePreferences } from "@/hooks/useGuidePreferences";
 import { getOperatingSystem } from "@/lib/platformUtils";
 import { PlatformIcon } from "./PlatformIcon";
-import type { Host, Platform, RemoteGuide } from "./remoteComponentLoader";
+import type { Host, Platform, RemoteGuide } from "./remoteContract";
 
 // The text key of each platform, in the order of the list
 const PLATFORMS: Record<Platform, string> = {
