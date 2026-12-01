@@ -167,6 +167,12 @@ The platform answers 403 on each path in a route's `blockedPaths`. A blocked pat
 An Integration owns the paths below `/integrations/<name>`. It can also ask for a path that starts with `/.well-known/` or `/_`.
 The operator refuses an Integration that asks for a different path, or for a path that overlaps a path of another Integration on the same host.
 The operator also refuses a `productInfo.ui.moduleFederation.remoteEntry` that is not a path below `/integrations/<name>/`.
+
+A `ModuleFederation` UI is an ESM remote with the name `<name>-integration` that exposes `./remote-ui`.
+`ui/src/components/product/remoteContract.ts` defines what the module exports and what the host gives it.
+The host shows the remote inside an element with the attribute `data-integration="<name>"`.
+The remote must keep its CSS below that attribute, and must not include a CSS reset.
+Content that the remote moves to `document.body` is outside that element.
 Each Linkerd `Server` that a route reaches needs an `AuthorizationPolicy` for the ServiceAccount `traefik` in `traefik-system`.
 
 An integration creates one `UserBinding` per User in its own namespace, naming
