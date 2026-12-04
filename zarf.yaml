@@ -7,6 +7,19 @@ values:
     - values/values.yaml
   schema: values/values.schema.json
 components:
+  # Base owns the domain, so the two packages can't disagree on it.
+  # A component of its own, so onFailure only reports this step.
+  - name: domain
+    required: true
+    actions:
+      onDeploy:
+        before:
+          - cmd: ./zarf tools kubectl get certificate client-root-ca -n cert-manager -o jsonpath='{.spec.subject.organizationalUnits[0]}' --allow-missing-template-keys=false
+            description: Read the domain from base's client CA
+            setValues:
+              - key: .domain
+        onFailure:
+          - cmd: echo "Install base with a domain value before core" >&2
   - name: namespaces
     required: true
     manifests:

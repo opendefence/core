@@ -232,18 +232,20 @@ Zarf deploys to the current kube-context, which must equal `KUBE_CONTEXT`
 
 `zarf.yaml` defines the package. Components deploy in order:
 
-1. `namespaces`: `opendefence-system` (Linkerd-injected) and
+1. `domain`: reads the `domain` value from base's `client-root-ca`
+   Certificate. It fails if base has no domain.
+2. `namespaces`: `opendefence-system` (Linkerd-injected) and
    `opendefence-client-certs` (user certificates).
-2. `crds`: the `platform.opendefence.fi/v1alpha1` CRDs (User, Group, Role,
+3. `crds`: the `platform.opendefence.fi/v1alpha1` CRDs (User, Group, Role,
    Invite, UserBinding, Integration).
-3. `traefik-middlewares`: shared middlewares in Traefik's `traefik-system`
+4. `traefik-middlewares`: shared middlewares in Traefik's `traefik-system`
    namespace, referenced as `traefik-system-<name>@kubernetescrd`.
-4. `operator`: the operator, its RBAC, and its admission webhook. The webhook's
+5. `operator`: the operator, its RBAC, and its admission webhook. The webhook's
    serving certificate comes from base's `internal-root-issuer`; cert-manager
    injects its CA.
-5. `api`: the REST API, its RBAC, and its JWT signing key.
-6. `ui`: the web UI.
-7. `ingress`: the `domain` certificate from `public-issuer`, Traefik's default
+6. `api`: the REST API, its RBAC, and its JWT signing key.
+7. `ui`: the web UI.
+8. `ingress`: the `domain` certificate from `public-issuer`, Traefik's default
    `TLSStore`, and the `IngressRoute`s. `<domain>` serves the UI and the
    enrollment routes. `app.<domain>` serves the UI and the whole API behind
    the `core-mtls` TLSOption, which requires a user client certificate.
@@ -264,19 +266,21 @@ defaults baked into the package, `values/values.schema.json` validates them,
 and `values/local-dev.yaml` is the development variant used by Tilt and the
 build tasks:
 
-| Value               | Default               | local-dev                  | Effect                                                                       |
-| ------------------- | --------------------- | -------------------------- | ---------------------------------------------------------------------------- |
-| `domain`            | `opendefence.invalid` | `local-dev.opendefence.fi` | Public hostnames `<domain>` and `app.<domain>`, their certificate and routes |
-| `hsts.maxAge`       | `31536000`            | `0`                        | HSTS max-age; `0` clears it in your browser                                  |
-| `ports.serviceType` | `LoadBalancer`        | `NodePort`                 | Service type that opens integration ports; kind has no load balancer         |
+| Value               | Default        | local-dev                  | Effect                                                                       |
+| ------------------- | -------------- | -------------------------- | ---------------------------------------------------------------------------- |
+| `domain`            | from base      | `local-dev.opendefence.fi` | Public hostnames `<domain>` and `app.<domain>`, their certificate and routes |
+| `hsts.maxAge`       | `31536000`     | `0`                        | HSTS max-age; `0` clears it in your browser                                  |
+| `ports.serviceType` | `LoadBalancer` | `NodePort`                 | Service type that opens integration ports; kind has no load balancer         |
 
-The default `domain` is a placeholder that every deployment must override:
-its certificate can't be issued, so a deployment that forgets it fails the
-`core-tls` health check instead of serving the wrong name.
+Set `domain` in base, not in core. A core deploy reads it from base's
+`client-root-ca` Certificate and fails when base has no domain. Base's value
+replaces any `domain` in core values or `--set-values`. Tilt and
+`task build:inspect` render without a cluster, so `values/local-dev.yaml` sets
+`domain` for them. `task env` passes the same file to base.
 
 Set `domain` once per deployment and do not change it.
 Its first DNS label becomes `CORE_DEPLOYMENT` and part of every user certificate CN.
-The schema limits that label to 55 characters.
+Base's schema limits that label to 55 characters.
 
 ```sh
 task build:lint
