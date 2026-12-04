@@ -71,6 +71,7 @@ tasks:
         BASE_VERSION={{.BASE_VERSION | default "latest" | shellQuote}}
         BASE_ISSUER={{.BASE_ISSUER | default "ca" | shellQuote}}
         KUBE_CONTEXT={{.KUBE_CONTEXT | shellQuote}}
+        BASE_VALUES_FILE={{printf "%s/values/local-dev.yaml" .ROOT_DIR | shellQuote}}
 
   down:
     desc: Delete the kind cluster and leave the registries running

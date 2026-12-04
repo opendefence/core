@@ -1,5 +1,6 @@
-# Local development: a public name that resolves to 127.0.0.1, with a
-# certificate from base's local CA
+# Local development: a public name that resolves to 127.0.0.1. A deploy reads
+# the domain from base; Tilt and build:inspect render without a cluster, and
+# install-base passes this file to base.
 domain: local-dev.opendefence.fi
 hsts:
   # Don't pin HSTS for local hostnames in developer browsers
