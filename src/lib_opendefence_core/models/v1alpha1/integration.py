@@ -257,6 +257,12 @@ class IntegrationCredential(BaseModel):
     fingerprint_sha256: str = Field(
         alias="fingerprintSha256", pattern=r"^[0-9a-f]{64}$", description="Lowercase SHA-256 digest of the DER leaf."
     )
+    authorizing_core_fingerprint_sha256: str | None = Field(
+        default=None,
+        alias="authorizingCoreFingerprintSha256",
+        pattern=r"^[0-9a-f]{64}$",
+        description="SHA-256 fingerprint of the active core leaf used to authorize this issuance on download.",
+    )
     request_ref: ResolvedRef = Field(
         alias="requestRef", description="Name and UID of the issuing CertificateRequest in the integration namespace."
     )

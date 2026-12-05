@@ -40,9 +40,24 @@ Keep private keys in protected storage. Store only references and public metadat
    approved digest. A changed initial request needs fresh review. Consume the approval once when
    reserving the first counter. First download then uses the device-scoped token and the format rules below.
 
-Approval of the person or of another device never admits a new enrollment. A subsequent core rollover
-requires its own `certificateApprovedAt` decision. A recovery code permits one download from an existing
+Approval of the person or of another device never admits a new enrollment. Deployment policy controls approval of subsequent core rollovers. A recovery code permits one download from an existing
 enrollment. Give enrollment and recovery codes distinct purposes and reject cross-use.
+
+## Core rollover policy
+
+The device authenticates with its active core certificate and submits a signed replacement CSR for its
+own enrollment. Check the User, device and current certificate on every request.
+Set `rolloverApprovalRequired` in the deployment values (environment: `CORE_ROLLOVER_APPROVAL_REQUIRED`).
+The default is true. An admin can check the person, device and verification code in person before
+approving. Record the decision under that enrollment's `rolloverApproval` with the admin UID, time and
+SHA-256 digest of the DER CSR. Only the admin approval path can write it. Set `rolloverApprovalTtlSeconds`
+(environment: `CORE_ROLLOVER_APPROVAL_TTL_SECONDS`) to control its lifetime. The proposed default is 900 seconds.
+
+Before reserving a counter, verify the decision matches the device and exact CSR and is unexpired and
+unused. Consume it atomically with the reservation. A changed CSR needs fresh review. Until issuance,
+download and recovery can serve only an already eligible certificate. With approval disabled, authorize
+the validated device request directly and reserve its counter once. First-device admission remains mandatory
+under either setting. Confirmation of installation is a separate step.
 
 ## Independent rollover
 
@@ -54,10 +69,23 @@ pending certificates can both authenticate. Downloading a replacement does not c
 | Core   | The user confirms through the enrollment UI, or a native helper calls the confirmation endpoint. Bind confirmation to proof of possession of the pending core credential, for example mTLS with that leaf. | Core promotes the pending counter and withdraws and deletes the previous core request for this device.                     |
 | TAK    | The device downloads and imports its new TAK client ZIP. TAK observes a successful authenticated connection with the pending TAK fingerprint.                                                              | TAK promotes that certificate and withdraws and deletes its previous credential for this device. No extra click is needed. |
 
+TAK authenticates each client ZIP download with the currently active core leaf for the same User UID and
+device ID. Reject a pending, retired, expired or revoked core credential. On first download, reserve the
+core fingerprint atomically in durable TAK issuance state, then issue one TAK certificate. Concurrent
+downloads and retries resume the same reservation and return the same eligible issuance with the same expiry.
+Keep the reservation while that core leaf can authorize downloads, even after the TAK certificate expires
+or is withdrawn. A spent reservation with no eligible TAK certificate requires a new active core leaf.
+
+TAK records `authorizingCoreFingerprintSha256` in its accepted credential entry. This identifies the
+authorization at issuance. TAK still determines subsequent validity and controls the wipe window.
+Activating a new core leaf or downloading the ZIP leaves the previous TAK certificate usable until TAK
+observes the authenticated connection with the exact pending leaf or the old certificate otherwise expires
+or is revoked. TAK uses the core issuance decision without a second admin review.
+
 Match confirmation to the exact User UID, enrollment, issuer and pending issuance.
 Use a guarded update so retries are harmless and delayed confirmations cannot retire a later credential.
 If the overlap expires, withdraw the unconfirmed replacement and keep the current certificate until
-its own expiry or revocation. A phone can finish TAK rollover while its core rollover is pending.
+its own expiry or revocation. A phone can finish core rollover while its TAK rollover is pending.
 Neither event changes the tablet. The [native helper prototype](https://github.com/pvarki/native_mobile_app_test)
 illustrates device-local key handling.
 
@@ -125,6 +153,8 @@ each integration's wipe deadline. The timing values above are evaluation default
 
 - Enroll a tablet for an existing phone user. Race two claims of the same code. Verify that only the claimed
   CSR can be approved and issued. Try a recovery code at enrollment and an enrollment code at recovery.
+- Exercise both core policy settings. Refuse mismatched, expired and replayed decisions. Race two TAK ZIP
+  downloads for one active core leaf. Verify one TAK issuance, fixed expiry and refusal after withdrawal.
 - Rotate the phone's TAK certificate while the phone's core and tablet's credentials remain usable.
   Then confirm core rollover twice and deliver a stale confirmation for a previous issuance.
 - Race counter reservations and recovery redemptions. Test a pending timeout and deletion of the latest

@@ -41,10 +41,10 @@ class BindingObservation(BaseModel):
     )
 
 
-class DeviceEnrollmentApproval(BaseModel):
-    """Administrator decision admitting this device and its initial key request."""
+class DeviceCsrApproval(BaseModel):
+    """Administrator approval of one device certificate signing request."""
 
-    approved_at: datetime = Field(alias="approvedAt", description="Time of the administrator's enrollment decision.")
+    approved_at: datetime = Field(alias="approvedAt", description="Time of the administrator's decision.")
     approved_by_uid: str = Field(alias="approvedByUid", min_length=1, description="UID of the approving administrator.")
     csr_sha256: str = Field(
         alias="csrSha256", pattern=r"^[0-9a-f]{64}$", description="Lowercase SHA-256 digest of the approved DER CSR."
@@ -55,14 +55,12 @@ class DeviceEnrollment(BaseModel):
     """One device enrolled for this User."""
 
     device_id: str = Field(alias="deviceId", min_length=1, description="Stable ID assigned to this enrollment by core.")
-    enrollment_approval: DeviceEnrollmentApproval | None = Field(
+    enrollment_approval: DeviceCsrApproval | None = Field(
         default=None, alias="enrollmentApproval", description="Approval of the first issuance for this device."
     )
     revoked_at: datetime | None = Field(default=None, alias="revokedAt", description="Time of device revocation.")
-    certificate_approved_at: datetime | None = Field(
-        default=None,
-        alias="certificateApprovedAt",
-        description="Time of approval for one subsequent core certificate rollover.",
+    rollover_approval: DeviceCsrApproval | None = Field(
+        default=None, alias="rolloverApproval", description="Admin approval for one replacement CSR in this enrollment."
     )
     certificate_signing_request: str | None = Field(
         default=None, alias="certificateSigningRequest", max_length=8192, description="Pending PEM CSR for this device."

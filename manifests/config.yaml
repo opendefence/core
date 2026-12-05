@@ -6,6 +6,8 @@ metadata:
   name: core-config
   namespace: opendefence-system
 data:
+  CORE_ROLLOVER_APPROVAL_REQUIRED: {{ .Values.rolloverApprovalRequired | quote }}
+  CORE_ROLLOVER_APPROVAL_TTL_SECONDS: {{ .Values.rolloverApprovalTtlSeconds | quote }}
   CORE_DOMAIN: {{ .Values.domain | quote }}
   # First DNS label of the domain, e.g. local-dev
   CORE_DEPLOYMENT: {{ .Values.domain | splitList "." | first | quote }}
