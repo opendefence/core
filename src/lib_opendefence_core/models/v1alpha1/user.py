@@ -57,14 +57,14 @@ class UserSpec(BaseModel):
         alias="revokedAt",
         description="RFC 3339 timestamp when the user was revoked; omit if the user is active.",
     )
-    role_refs: Annotated[list[ObjectRef], ListType("map", keys=("name",))] = Field(
+    assigned_roles: Annotated[list[ObjectRef], ListType("map", keys=("name",))] = Field(
         default_factory=list,
-        alias="roleRefs",
+        alias="assignedRoles",
         description="References to roles assigned directly to the user.",
     )
-    group_refs: Annotated[list[ObjectRef], ListType("map", keys=("name",))] = Field(
+    assigned_groups: Annotated[list[ObjectRef], ListType("map", keys=("name",))] = Field(
         default_factory=list,
-        alias="groupRefs",
+        alias="assignedGroups",
         description="References to groups the user belongs to.",
     )
     approval_code: str | None = Field(
@@ -101,12 +101,14 @@ class UserStatus(PlatformStatus):
         alias="publicKey",
         description="Public key signature of the user's mTLS certificate, observed from the cluster.",
     )
-    roles: Annotated[list[ResolvedRef], ListType("map", keys=("name",))] = Field(
+    effective_roles: Annotated[list[ResolvedRef], ListType("map", keys=("name",))] = Field(
         default_factory=list,
+        alias="effectiveRoles",
         description="Names and UIDs of the roles the user holds, directly or through a group.",
     )
-    groups: Annotated[list[ResolvedRef], ListType("map", keys=("name",))] = Field(
+    effective_groups: Annotated[list[ResolvedRef], ListType("map", keys=("name",))] = Field(
         default_factory=list,
+        alias="effectiveGroups",
         description="Names and UIDs of the groups the user is in, and of every ancestor of them.",
     )
     bindings: Annotated[list[BindingObservation], ListType("map", keys=("namespace", "name"))] = Field(

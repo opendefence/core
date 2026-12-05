@@ -3,6 +3,245 @@
 apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
+  name: federationlinks.platform.opendefence.fi
+spec:
+  group: platform.opendefence.fi
+  scope: Cluster
+  names:
+    plural: federationlinks
+    singular: federationlink
+    kind: FederationLink
+    listKind: FederationLinkList
+  versions:
+  - name: v1alpha1
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        description: Local endpoint of a coordinator-managed federation link.
+        properties:
+          apiVersion:
+            type: string
+          kind:
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: Desired deployment link at this endpoint.
+            properties:
+              peerAddress:
+                description: Peer base Core hostname or bare IP address.
+                maxLength: 254
+                minLength: 1
+                title: Peeraddress
+                type: string
+                x-kubernetes-validations:
+                - message: Use a fully qualified hostname or IP address.
+                  rule: isIP(self) || ((size(self) <= 253 || self.endsWith('.')) &&
+                    self.matches('[A-Za-z]') && self.matches('^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?([.][A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+[.]?$'))
+              initiator:
+                description: Endpoint that initiates the relationship.
+                enum:
+                - Local
+                - Peer
+                title: Initiator
+                type: string
+              flow:
+                description: Permitted flow from this endpoint.
+                enum:
+                - SendOnly
+                - ReceiveOnly
+                - Bidirectional
+                title: Flow
+                type: string
+              excludeProducts:
+                description: Exclude these products, including future installs.
+                items:
+                  description: Opaque, case-sensitive name.
+                  minLength: 1
+                  type: string
+                title: Excludeproducts
+                type: array
+                x-kubernetes-list-type: set
+              exportPolicy:
+                description: Local policy required for outgoing exchange.
+                properties:
+                  all:
+                    type: boolean
+                    default: null
+                    description: Set true to select every exportable item.
+                    title: All
+                    nullable: true
+                  includeGroups:
+                    items:
+                      description: Opaque, case-sensitive name.
+                      minLength: 1
+                      type: string
+                    minItems: 1
+                    type: array
+                    x-kubernetes-list-type: set
+                    default: null
+                    description: Select items matching any listed group.
+                    title: Includegroups
+                    nullable: true
+                  excludeGroups:
+                    description: Veto items matching any listed group.
+                    items:
+                      description: Opaque, case-sensitive name.
+                      minLength: 1
+                      type: string
+                    title: Excludegroups
+                    type: array
+                    x-kubernetes-list-type: set
+                  maxHops:
+                    minimum: 1
+                    type: integer
+                    default: null
+                    description: Maximum boundary crossings, including this link.
+                      Forwarders must preserve any lower inherited allowance.
+                    title: Maxhops
+                    nullable: true
+                title: FederationExportPolicy
+                type: object
+                x-kubernetes-validations:
+                - message: 'Select all: true or a nonempty includeGroups.'
+                  rule: has(self.all) != has(self.includeGroups) && (!has(self.all)
+                    || self.all)
+                default: null
+                nullable: true
+            required:
+            - peerAddress
+            - initiator
+            - flow
+            title: FederationLinkSpec
+            type: object
+            x-kubernetes-validations:
+            - message: Only sending endpoints require exportPolicy.
+              rule: (self.flow != 'ReceiveOnly') == has(self.exportPolicy)
+          status:
+            description: Report references maintained by core-operator.
+            properties:
+              reports:
+                description: Namespaced reports owned by this link, including pending
+                  reports.
+                items:
+                  description: Reference to a namespaced FederationProductStatus.
+                  properties:
+                    name:
+                      description: Kubernetes resource name of the platform object.
+                      minLength: 1
+                      title: Name
+                      type: string
+                    uid:
+                      description: Kubernetes UID of the platform object.
+                      minLength: 1
+                      title: Uid
+                      type: string
+                    namespace:
+                      description: Integration namespace containing the report.
+                      minLength: 1
+                      title: Namespace
+                      type: string
+                  required:
+                  - name
+                  - uid
+                  - namespace
+                  title: FederationReportRef
+                  type: object
+                title: Reports
+                type: array
+                x-kubernetes-list-map-keys:
+                - namespace
+                - name
+                x-kubernetes-list-type: map
+            title: FederationLinkStatus
+            type: object
+            default: null
+            nullable: true
+        required:
+        - spec
+        title: FederationLink
+        type: object
+    subresources:
+      status: {}
+    additionalPrinterColumns:
+    - name: Age
+      type: date
+      priority: 0
+      jsonPath: .metadata.creationTimestamp
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: federationproductstatuses.platform.opendefence.fi
+spec:
+  group: platform.opendefence.fi
+  scope: Namespaced
+  names:
+    plural: federationproductstatuses
+    singular: federationproductstatus
+    kind: FederationProductStatus
+    listKind: FederationProductStatusList
+  versions:
+  - name: v1alpha1
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        description: Integration-owned report. Use the link name and a FederationLink
+          ownerReference with its UID.
+        properties:
+          apiVersion:
+            type: string
+          kind:
+            type: string
+          metadata:
+            type: object
+          status:
+            description: Integration's local application state.
+            properties:
+              observedLinkGeneration:
+                description: Link generation assessed.
+                minimum: 1
+                title: Observedlinkgeneration
+                type: integer
+              state:
+                description: Applied confirms local configuration. Excluded confirms
+                  local exchange is disabled.
+                enum:
+                - Pending
+                - Applied
+                - Excluded
+                - Unsupported
+                - Failed
+                title: State
+                type: string
+              message:
+                type: string
+                default: null
+                description: Integration's explanation of its reported state.
+                title: Message
+                nullable: true
+            required:
+            - observedLinkGeneration
+            - state
+            title: FederationApplicationStatus
+            type: object
+            default: null
+            nullable: true
+        title: FederationProductStatus
+        type: object
+    subresources:
+      status: {}
+    additionalPrinterColumns:
+    - name: Age
+      type: date
+      priority: 0
+      jsonPath: .metadata.creationTimestamp
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
   name: groups.platform.opendefence.fi
 spec:
   group: platform.opendefence.fi
@@ -36,7 +275,7 @@ spec:
                 minLength: 1
                 title: Displayname
                 type: string
-              parentRef:
+              assignedParent:
                 description: Reference to the group that contains this group; omit
                   for a top-level group.
                 properties:
@@ -52,7 +291,7 @@ spec:
                 type: object
                 default: null
                 nullable: true
-              managerRefs:
+              assignedManagers:
                 description: References to users who manage the group.
                 items:
                   description: Name of a cluster-scoped platform object.
@@ -67,12 +306,12 @@ spec:
                   - name
                   title: ObjectRef
                   type: object
-                title: Managerrefs
+                title: Assignedmanagers
                 type: array
                 x-kubernetes-list-map-keys:
                 - name
                 x-kubernetes-list-type: map
-              roleRefs:
+              assignedRoles:
                 description: References to roles assigned to the group.
                 items:
                   description: Name of a cluster-scoped platform object.
@@ -87,7 +326,7 @@ spec:
                   - name
                   title: ObjectRef
                   type: object
-                title: Rolerefs
+                title: Assignedroles
                 type: array
                 x-kubernetes-list-map-keys:
                 - name
@@ -155,7 +394,7 @@ spec:
                 description: Most recent metadata.generation observed by the controller.
                 title: Observedgeneration
                 nullable: true
-              parent:
+              effectiveParent:
                 description: Name of the parent group this group belongs to, if configured.
                 properties:
                   name:
@@ -175,7 +414,7 @@ spec:
                 type: object
                 default: null
                 nullable: true
-              managers:
+              effectiveManagers:
                 description: Names and UIDs of the users who manage the group.
                 items:
                   description: Name plus the Kubernetes UID of a resolved platform
@@ -196,12 +435,12 @@ spec:
                   - uid
                   title: ResolvedRef
                   type: object
-                title: Managers
+                title: Effectivemanagers
                 type: array
                 x-kubernetes-list-map-keys:
                 - name
                 x-kubernetes-list-type: map
-              roles:
+              effectiveRoles:
                 description: Names and UIDs of the roles assigned to the group.
                 items:
                   description: Name plus the Kubernetes UID of a resolved platform
@@ -222,7 +461,7 @@ spec:
                   - uid
                   title: ResolvedRef
                   type: object
-                title: Roles
+                title: Effectiveroles
                 type: array
                 x-kubernetes-list-map-keys:
                 - name
@@ -527,13 +766,21 @@ spec:
                               title: Protocol
                               type: string
                             publicPort:
+                              description: Port that clients connect to. No other
+                                integration can list it on the same protocol.
+                              maximum: 65535
+                              minimum: 1024
+                              title: Publicport
+                              type: integer
+                            publicPortEnd:
                               maximum: 65535
                               minimum: 1024
                               type: integer
                               default: null
-                              description: Port that clients connect to. Core assigns
-                                one from its pool when this is unset.
-                              title: Publicport
+                              description: Last port of a range that starts at publicPort.
+                                Each port of the range goes to the Service port that
+                                is the same distance above port.
+                              title: Publicportend
                               nullable: true
                             service:
                               description: Name of the Service in the integration
@@ -543,7 +790,9 @@ spec:
                               title: Service
                               type: string
                             port:
-                              description: Port of the Service.
+                              description: Port of the Service. With publicPortEnd,
+                                the Service port that the first port of the range
+                                goes to.
                               maximum: 65535
                               minimum: 1
                               title: Port
@@ -551,6 +800,7 @@ spec:
                           required:
                           - name
                           - protocol
+                          - publicPort
                           - service
                           - port
                           title: IntegrationPort
@@ -628,37 +878,6 @@ spec:
                 description: Most recent metadata.generation observed by the controller.
                 title: Observedgeneration
                 nullable: true
-              ports:
-                description: Public port of each listed port, assigned or pinned.
-                items:
-                  description: Public port of one listed port.
-                  properties:
-                    name:
-                      description: Name of the port in the spec.
-                      title: Name
-                      type: string
-                    protocol:
-                      description: Transport protocol of the port.
-                      enum:
-                      - TCP
-                      - UDP
-                      title: Protocol
-                      type: string
-                    publicPort:
-                      description: Port that clients connect to.
-                      title: Publicport
-                      type: integer
-                  required:
-                  - name
-                  - protocol
-                  - publicPort
-                  title: IntegrationPortStatus
-                  type: object
-                title: Ports
-                type: array
-                x-kubernetes-list-map-keys:
-                - name
-                x-kubernetes-list-type: map
             title: IntegrationStatus
             type: object
             default: null
@@ -735,7 +954,7 @@ spec:
                 type: object
                 default: null
                 nullable: true
-              groupRefs:
+              assignedGroups:
                 description: References to groups the invited user will join.
                 items:
                   description: Name of a cluster-scoped platform object.
@@ -750,12 +969,12 @@ spec:
                   - name
                   title: ObjectRef
                   type: object
-                title: Grouprefs
+                title: Assignedgroups
                 type: array
                 x-kubernetes-list-map-keys:
                 - name
                 x-kubernetes-list-type: map
-              roleRefs:
+              assignedRoles:
                 description: References to roles assigned when the invite is redeemed.
                 items:
                   description: Name of a cluster-scoped platform object.
@@ -770,7 +989,7 @@ spec:
                   - name
                   title: ObjectRef
                   type: object
-                title: Rolerefs
+                title: Assignedroles
                 type: array
                 x-kubernetes-list-map-keys:
                 - name
@@ -1206,7 +1425,7 @@ spec:
                   the user is active.
                 title: Revokedat
                 nullable: true
-              roleRefs:
+              assignedRoles:
                 description: References to roles assigned directly to the user.
                 items:
                   description: Name of a cluster-scoped platform object.
@@ -1221,12 +1440,12 @@ spec:
                   - name
                   title: ObjectRef
                   type: object
-                title: Rolerefs
+                title: Assignedroles
                 type: array
                 x-kubernetes-list-map-keys:
                 - name
                 x-kubernetes-list-type: map
-              groupRefs:
+              assignedGroups:
                 description: References to groups the user belongs to.
                 items:
                   description: Name of a cluster-scoped platform object.
@@ -1241,7 +1460,7 @@ spec:
                   - name
                   title: ObjectRef
                   type: object
-                title: Grouprefs
+                title: Assignedgroups
                 type: array
                 x-kubernetes-list-map-keys:
                 - name
@@ -1347,7 +1566,7 @@ spec:
                   observed from the cluster.
                 title: Publickey
                 nullable: true
-              roles:
+              effectiveRoles:
                 description: Names and UIDs of the roles the user holds, directly
                   or through a group.
                 items:
@@ -1369,12 +1588,12 @@ spec:
                   - uid
                   title: ResolvedRef
                   type: object
-                title: Roles
+                title: Effectiveroles
                 type: array
                 x-kubernetes-list-map-keys:
                 - name
                 x-kubernetes-list-type: map
-              groups:
+              effectiveGroups:
                 description: Names and UIDs of the groups the user is in, and of every
                   ancestor of them.
                 items:
@@ -1396,7 +1615,7 @@ spec:
                   - uid
                   title: ResolvedRef
                   type: object
-                title: Groups
+                title: Effectivegroups
                 type: array
                 x-kubernetes-list-map-keys:
                 - name

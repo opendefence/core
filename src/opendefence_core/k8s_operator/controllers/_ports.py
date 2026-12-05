@@ -1,78 +1,55 @@
 """Services for the TCP and UDP ports that an Integration lists."""
 
-import secrets
-
 from cloudcoil.apimachinery import IntOrString, ObjectMeta
 from cloudcoil.models.kubernetes.core.v1 import Service, ServicePort, ServiceSpec
 
 from lib_opendefence_core.models.v1alpha1 import Integration
-from lib_opendefence_core.models.v1alpha1.integration import IntegrationPort, IntegrationPortStatus
+from lib_opendefence_core.models.v1alpha1.integration import IntegrationPort
 from opendefence_core.k8s_operator.controllers._refs import CachedStore
 
-
-def public_ports(integration: Integration, taken: set[int], pool: range) -> list[IntegrationPortStatus]:
-    """The public port of each listed port. A port that the pool has no number for is left out.
-
-    A port with no publicPort keeps the number that status holds for it, while that number is in the pool and free.
-    Otherwise it takes a random free number of the pool. A number is taken on both protocols at once.
-    taken holds the numbers of other Integrations.
-    """
-    ports = integration.spec.network.ingress.ports
-    numbers = {port.name: port.public_port for port in ports if port.public_port is not None}
-    unpinned = {port.name: port.protocol for port in ports if port.public_port is None}
-    free = sorted(set(pool) - taken - set(numbers.values()))
-    # Kept numbers go first, so that a new port cannot take the number of a later port
-    for held in integration.status.ports if integration.status else []:
-        if unpinned.get(held.name) == held.protocol and held.public_port in free:
-            numbers[held.name] = held.public_port
-            free.remove(held.public_port)
-    for name in unpinned:
-        if name not in numbers and free:
-            numbers[name] = free.pop(secrets.randbelow(len(free)))
-    return [
-        IntegrationPortStatus(name=port.name, protocol=port.protocol, public_port=numbers[port.name])
-        for port in ports
-        if port.name in numbers
-    ]
+# Most ports that one entry can cover. Each port of a range is one port of the Service.
+MAX_PORT_RANGE = 256
 
 
-def _target(backend: Service | None, port: IntegrationPort) -> tuple[dict[str, str], IntOrString] | None:
-    """Selector and target port of the backend Service port that the entry names."""
+def public_numbers(port: IntegrationPort) -> range:
+    """The public ports that the entry covers. The range is empty when publicPortEnd is below publicPort."""
+    return range(port.public_port, (port.public_port_end or port.public_port) + 1)
+
+
+def _target(backend: Service | None, number: int, protocol: str) -> tuple[dict[str, str], IntOrString] | None:
+    """Selector and target port of the backend Service port with the number and protocol."""
     spec = backend.spec if backend else None
     if spec is None or not spec.selector:
         return None
     for item in spec.ports or []:
-        if item.port == port.port and (item.protocol or "TCP") == port.protocol:
+        if item.port == number and (item.protocol or "TCP") == protocol:
             return spec.selector, item.target_port or IntOrString(item.port)
     return None
 
 
 def port_services(
     integration: Integration,
-    public: list[IntegrationPortStatus],
     backends: CachedStore[Service],
     service_type: str,
 ) -> tuple[list[Service], list[str]]:
     """The <service>-external Services in the Integration's namespace, and the names of the ports with no backend.
 
     Each backend Service gets one Service, which carries every public port that names it.
+    A range needs a backend Service port for each of its ports. Without one of them, the entry opens no port.
     A NodePort Service opens the public port on the node. A LoadBalancer Service leaves that to the load balancer.
     """
     node_port = service_type == "NodePort"
-    numbers = {port.name: port.public_port for port in public}
     grouped: dict[str, tuple[dict[str, str], list[ServicePort]]] = {}
     missing: list[str] = []
     for port in integration.spec.network.ingress.ports:
-        number = numbers.get(port.name)
-        if number is None:
-            continue
-        target = _target(backends.get(port.service, integration.name), port)
-        if target is None:
+        backend = backends.get(port.service, integration.name)
+        targets = [_target(backend, port.port + offset, port.protocol) for offset in range(len(public_numbers(port)))]
+        found = [target for target in targets if target is not None]
+        if len(found) < len(targets):
             missing.append(port.name)
             continue
-        selector, target_port = target
-        _, service_ports = grouped.setdefault(port.service, (selector, []))
-        service_ports.append(
+        _, service_ports = grouped.setdefault(port.service, (found[0][0], []))
+        service_ports.extend(
             ServicePort(
                 name=f"{port.protocol.lower()}-{number}",
                 protocol=port.protocol,
@@ -80,6 +57,7 @@ def port_services(
                 target_port=target_port,
                 node_port=number if node_port else None,
             )
+            for number, (_, target_port) in zip(public_numbers(port), found, strict=True)
         )
     return [
         Service(

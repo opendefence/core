@@ -87,16 +87,16 @@ def make_user(
         metadata=ObjectMeta(name=name, namespace=namespace, uid=uid(name), resource_version="1"),
         spec=UserSpec(
             callsign=callsign,
-            role_refs=refs(roles),
-            group_refs=refs(groups),
+            assigned_roles=refs(roles),
+            assigned_groups=refs(groups),
             approval_code=approval_code,
             approved_at=approved_at,
             certificate_approved_at=certificate_approved_at,
             revoked_at=revoked_at,
         ),
         status=UserStatus(
-            roles=[ResolvedRef(name=role, uid=uid(role)) for role in effective_roles],
-            groups=[ResolvedRef(name=group, uid=uid(group)) for group in effective_groups],
+            effective_roles=[ResolvedRef(name=role, uid=uid(role)) for role in effective_roles],
+            effective_groups=[ResolvedRef(name=group, uid=uid(group)) for group in effective_groups],
         ),
     )
 
@@ -191,9 +191,9 @@ def make_group(
         metadata=ObjectMeta(name=name, uid=uid(name)),
         spec=GroupSpec(
             display_name=name,
-            parent_ref=ObjectRef(name=parent) if parent else None,
-            manager_refs=refs(managers),
-            role_refs=refs(roles),
+            assigned_parent=ObjectRef(name=parent) if parent else None,
+            assigned_managers=refs(managers),
+            assigned_roles=refs(roles),
         ),
     )
 
@@ -218,8 +218,8 @@ def make_invite(
         metadata=ObjectMeta(name=name, uid=uid(name)),
         spec=InviteSpec(
             code=code,
-            group_refs=refs(groups),
-            role_refs=refs(roles),
+            assigned_groups=refs(groups),
+            assigned_roles=refs(roles),
             use_count=use_count,
             valid_until=valid_until,
             auto_approve=auto_approve,

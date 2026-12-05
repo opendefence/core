@@ -15,6 +15,8 @@ from lib_opendefence_core.models.v1alpha1 import (
     BINDINGS_SYNCED_CONDITION,
     PORTS_READY_CONDITION,
     REFERENCES_RESOLVED_CONDITION,
+    FederationLink,
+    FederationProductStatus,
     Group,
     Integration,
     Invite,
@@ -27,13 +29,12 @@ from lib_opendefence_core.models.v1alpha1 import (
 from lib_opendefence_core.models.v1alpha1.integration import (
     IntegrationHttpRoute,
     IntegrationPort,
-    IntegrationPortStatus,
-    IntegrationStatus,
 )
 from opendefence_core.k8s_operator.config import get_operator_config
 from opendefence_core.k8s_operator.controllers import groups, integrations, invites, users
 from opendefence_core.k8s_operator.controllers._refs import referrers_of, resolve_refs
 from opendefence_core.k8s_operator.controllers._routes import IngressRoute, Middleware
+from opendefence_core.k8s_operator.controllers.federationlinks import reconcile_link, report_changed
 from opendefence_core.k8s_operator.controllers.groups import manager_changed, parent_group_changed, reconcile_group
 from opendefence_core.k8s_operator.controllers.groups import role_changed as group_role_changed
 from opendefence_core.k8s_operator.controllers.integrations import backend_changed, reconcile_integration
@@ -61,8 +62,8 @@ async def test_reconcile_user_resolves_refs() -> None:
     """User status receives UIDs for named roles and groups."""
     ctx = FakeContext({Role: FakeCache([make_role("superadmin")]), Group: FakeCache([make_group("ops")])})
     await reconcile_user(make_user("alice", roles=["superadmin"], groups=["ops"]), cast(Context[User], ctx))
-    assert ctx.status["roles"][0].uid == uid("superadmin")
-    assert ctx.status["groups"][0].uid == uid("ops")
+    assert ctx.status["effective_roles"][0].uid == uid("superadmin")
+    assert ctx.status["effective_groups"][0].uid == uid("ops")
     assert ctx.status["bindings"] == []
     assert (REFERENCES_RESOLVED_CONDITION, True, "Resolved", "") in ctx.conditions
     assert (BINDINGS_SYNCED_CONDITION, True, "NoBindings", "") in ctx.conditions
@@ -79,8 +80,8 @@ async def test_reconcile_user_publishes_effective_roles_and_groups() -> None:
         }
     )
     await reconcile_user(make_user("alice", roles=["medic"], groups=["medics"]), cast(Context[User], ctx))
-    assert [ref.name for ref in ctx.status["groups"]] == ["medics", "company"]
-    assert [ref.name for ref in ctx.status["roles"]] == ["comms", "medic"]
+    assert [ref.name for ref in ctx.status["effective_groups"]] == ["medics", "company"]
+    assert [ref.name for ref in ctx.status["effective_roles"]] == ["comms", "medic"]
 
 
 @pytest.mark.parametrize(("roles", "groups"), [(["missing"], []), ([], ["missing"])])
@@ -104,11 +105,11 @@ async def test_reconcile_group_and_invite() -> None:
     )
     group = make_group("ops", parent="root", managers=["alice"], roles=["group-admin"])
     await reconcile_group(group, cast(Context[Group], ctx))
-    assert ctx.status["parent"].uid == uid("root")
+    assert ctx.status["effective_parent"].uid == uid("root")
     manager = ctx.cached(User).get("alice")
     assert manager is not None and manager.metadata is not None
-    assert ctx.status["managers"][0].uid == manager.metadata.uid
-    assert ctx.status["roles"][0].uid == uid("group-admin")
+    assert ctx.status["effective_managers"][0].uid == manager.metadata.uid
+    assert ctx.status["effective_roles"][0].uid == uid("group-admin")
 
     invite_ctx = FakeContext({Group: FakeCache([parent]), Role: FakeCache([role])})
     invite = make_invite("onboarding", groups=["root"], roles=["group-admin"])
@@ -347,7 +348,7 @@ def test_referrers_of_matches_name_refs() -> None:
     """Reverse mapping finds objects that name the target."""
     alice = make_user("alice", roles=["superadmin"])
     bob = make_user("bob", roles=["group-admin"])
-    keys = referrers_of([alice, bob], lambda user: user.spec.role_refs, make_role("superadmin"))
+    keys = referrers_of([alice, bob], lambda user: user.spec.assigned_roles, make_role("superadmin"))
     assert keys == [ResourceKey("alice")]
 
 
@@ -466,8 +467,8 @@ def test_userbinding_changed_requeues_named_user(monkeypatch: pytest.MonkeyPatch
 
 
 @pytest.mark.parametrize("service_type", ["LoadBalancer", "NodePort"])
-async def test_reconcile_integration_opens_pinned_ports(monkeypatch: pytest.MonkeyPatch, service_type: str) -> None:
-    """One <service>-external Service carries every pinned port of a backend. A dropped one is deleted."""
+async def test_reconcile_integration_opens_ports(monkeypatch: pytest.MonkeyPatch, service_type: str) -> None:
+    """One <service>-external Service carries every port of a backend. A dropped one is deleted."""
     monkeypatch.setattr(get_operator_config(), "port_service_type", service_type)
     integration = make_integration("radio")
     integration.spec.network.ingress.ports = [
@@ -493,16 +494,51 @@ async def test_reconcile_integration_opens_pinned_ports(monkeypatch: pytest.Monk
             | ({"nodePort": 5001} if node else {}),
         ],
     }
-    assert ctx.status["ports"] == [
-        IntegrationPortStatus(name="feed", protocol="UDP", public_port=5000),
-        IntegrationPortStatus(name="control", protocol="TCP", public_port=5001),
-    ]
     assert client.deleted == [("radio", "old-external")]
     assert (PORTS_READY_CONDITION, True, "Opened", "") in ctx.conditions
 
 
+async def test_reconcile_integration_opens_a_port_range() -> None:
+    """Each port of a range goes to the backend port that is the same distance above port."""
+    integration = make_integration("radio")
+    integration.spec.network.ingress.ports = [
+        IntegrationPort(
+            name="media", protocol="UDP", public_port=5000, public_port_end=5002, service="relay", port=4000
+        )
+    ]
+    backend = make_service("relay", "radio", ports=[(4000, "UDP", 4000), (4001, "UDP", 4001), (4002, "UDP", "last")])
+    ctx = FakeContext({Service: FakeCache([backend])})
+    await reconcile_integration(integration, cast(Context[Integration], ctx))
+    [service] = [item for item in ctx.ensured if isinstance(item, Service)]
+    assert service.spec is not None
+    opened = [
+        (port.name, port.port, port.target_port.root if port.target_port else None) for port in service.spec.ports or []
+    ]
+    assert opened == [
+        ("udp-5000", 5000, 4000),
+        ("udp-5001", 5001, 4001),
+        ("udp-5002", 5002, "last"),
+    ]
+
+
+async def test_reconcile_integration_waits_for_each_backend_port_of_a_range() -> None:
+    """A range with a backend port missing opens no port, and is reported."""
+    integration = make_integration("radio")
+    integration.spec.network.ingress.ports = [
+        IntegrationPort(
+            name="media", protocol="UDP", public_port=5000, public_port_end=5001, service="relay", port=4000
+        )
+    ]
+    backend = make_service("relay", "radio", ports=[(4000, "UDP", 4000)])
+    ctx = FakeContext({Service: FakeCache([backend])})
+    with pytest.raises(Wait):
+        await reconcile_integration(integration, cast(Context[Integration], ctx))
+    assert ctx.conditions[-1][:3] == (PORTS_READY_CONDITION, False, "BackendNotFound")
+    assert ctx.ensured == []
+
+
 async def test_reconcile_integration_waits_for_a_port_backend() -> None:
-    """A port with no backend Service is reported. Its public port is still in status."""
+    """A port with no backend Service is reported."""
     integration = make_integration("radio")
     integration.spec.network.ingress.ports = [
         IntegrationPort(name="feed", protocol="UDP", public_port=5000, service="relay", port=4000)
@@ -510,59 +546,8 @@ async def test_reconcile_integration_waits_for_a_port_backend() -> None:
     ctx = FakeContext()
     with pytest.raises(Wait):
         await reconcile_integration(integration, cast(Context[Integration], ctx))
-    assert ctx.status["ports"] == [IntegrationPortStatus(name="feed", protocol="UDP", public_port=5000)]
     assert ctx.conditions[-1][:3] == (PORTS_READY_CONDITION, False, "BackendNotFound")
     assert ctx.ensured == []
-
-
-async def test_reconcile_integration_assigns_ports_from_the_pool(monkeypatch: pytest.MonkeyPatch) -> None:
-    """An unpinned port keeps the number in status, or takes a free one that no other Integration holds."""
-    monkeypatch.setattr(get_operator_config(), "port_pool_end", 30003)
-    integration = make_integration("radio")
-    integration.spec.network.ingress.ports = [
-        IntegrationPort(name="feed", protocol="UDP", service="relay", port=4000),
-        IntegrationPort(name="control", protocol="TCP", service="relay", port=4001),
-        IntegrationPort(name="admin", protocol="TCP", service="relay", port=4002),
-    ]
-    integration.status = IntegrationStatus(
-        ports=[IntegrationPortStatus(name="admin", protocol="TCP", public_port=30002)]
-    )
-    other = make_integration("beacon")
-    other.status = IntegrationStatus(ports=[IntegrationPortStatus(name="ping", protocol="UDP", public_port=30000)])
-    backend = make_service("relay", "radio", ports=[(4000, "UDP", "feed"), (4001, "TCP", 8001), (4002, "TCP", 8002)])
-    ctx = FakeContext({Service: FakeCache([backend])}, {Integration: FakeClient([integration, other])})
-    await reconcile_integration(integration, cast(Context[Integration], ctx))
-    numbers = {port.name: port.public_port for port in ctx.status["ports"]}
-    assert numbers["admin"] == 30002
-    assert {numbers["feed"], numbers["control"]} == {30001, 30003}
-    [service] = [item for item in ctx.ensured if isinstance(item, Service)]
-    assert service.spec is not None
-    assert [port.name for port in service.spec.ports or []] == [
-        f"udp-{numbers['feed']}",
-        f"tcp-{numbers['control']}",
-        "tcp-30002",
-    ]
-    assert (PORTS_READY_CONDITION, True, "Opened", "") in ctx.conditions
-
-
-async def test_reconcile_integration_reports_an_exhausted_pool(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A number outside the pool is replaced. A port that the pool has no number for is reported."""
-    monkeypatch.setattr(get_operator_config(), "port_pool_end", 30000)
-    integration = make_integration("radio")
-    integration.spec.network.ingress.ports = [
-        IntegrationPort(name="feed", protocol="TCP", service="relay", port=4000),
-        IntegrationPort(name="control", protocol="TCP", service="relay", port=4001),
-    ]
-    integration.status = IntegrationStatus(
-        ports=[IntegrationPortStatus(name="feed", protocol="TCP", public_port=40000)]
-    )
-    backend = make_service("relay", "radio", ports=[(4000, "TCP", 8000), (4001, "TCP", 8001)])
-    ctx = FakeContext({Service: FakeCache([backend])})
-    with pytest.raises(Wait):
-        await reconcile_integration(integration, cast(Context[Integration], ctx))
-    assert ctx.status["ports"] == [IntegrationPortStatus(name="feed", protocol="TCP", public_port=30000)]
-    assert ctx.conditions[-1][:3] == (PORTS_READY_CONDITION, False, "PoolExhausted")
-    assert [item.name for item in ctx.ensured] == ["relay-external"]
 
 
 def test_backend_changed_requeues_the_integration(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -570,7 +555,9 @@ def test_backend_changed_requeues_the_integration(monkeypatch: pytest.MonkeyPatc
     ready = PropertyMock(return_value=False)
     monkeypatch.setattr(Controller, "ready", ready)
     integration = make_integration("radio")
-    integration.spec.network.ingress.ports = [IntegrationPort(name="feed", protocol="UDP", service="relay", port=4000)]
+    integration.spec.network.ingress.ports = [
+        IntegrationPort(name="feed", protocol="UDP", public_port=5000, service="relay", port=4000)
+    ]
     monkeypatch.setattr(integrations, "cached", Mock(return_value=FakeCache([integration])))
     assert backend_changed(make_service("relay", "radio")) == []
 
@@ -578,3 +565,40 @@ def test_backend_changed_requeues_the_integration(monkeypatch: pytest.MonkeyPatc
     assert backend_changed(make_service("relay", "radio")) == [ResourceKey("radio")]
     assert backend_changed(make_service("other", "radio")) == []
     assert backend_changed(make_service("relay", "elsewhere")) == []
+
+
+async def test_federation_report_inventory_tracks_namespaces_deletions_and_link_uid() -> None:
+    link = FederationLink.model_validate(
+        {
+            "metadata": {"name": "partner", "uid": "link-current"},
+            "spec": {"peerAddress": "peer.example", "initiator": "Local", "flow": "ReceiveOnly"},
+        }
+    )
+
+    def report(namespace: str, owner_uid: str) -> FederationProductStatus:
+        return FederationProductStatus.model_validate(
+            {
+                "metadata": {
+                    "namespace": namespace,
+                    "name": "partner",
+                    "uid": f"report-{namespace}",
+                    "ownerReferences": [
+                        {"apiVersion": link.api_version, "kind": link.kind, "name": "partner", "uid": owner_uid}
+                    ],
+                },
+            }
+        )
+
+    reports = [report("second", "link-current"), report("first", "link-current"), report("old", "link-old")]
+    assert report_changed(reports[0]) == [ResourceKey("partner")]
+    cases: list[tuple[list[FederationProductStatus], list[str]]] = [
+        (reports, ["first", "second"]),
+        (reports[1:], ["first"]),
+        ([], []),
+    ]
+    for remaining, expected in cases:
+        ctx = FakeContext({FederationProductStatus: FakeCache(remaining)})
+        await reconcile_link(link, cast(Context[FederationLink], ctx))
+        assert [(ref.namespace, ref.name, ref.uid) for ref in ctx.status["reports"]] == [
+            (namespace, "partner", f"report-{namespace}") for namespace in expected
+        ]

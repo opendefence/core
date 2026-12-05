@@ -17,6 +17,8 @@ ROUTE_PATH_PATTERN = r"^/[A-Za-z0-9._~/-]*$"
 ROUTE_MATCH_PATTERN = r"^(/[A-Za-z0-9._~/-]*|\^/[^`\s]*)$"
 # Condition an Integration reports once its listed ports are open
 PORTS_READY_CONDITION = "PortsReady"
+# Condition an integration sets on its own Integration to report that its product works
+HEALTHY_CONDITION = "Healthy"
 
 
 class IntegrationRole(BaseModel):
@@ -163,12 +165,21 @@ class IntegrationPort(BaseModel):
     protocol: Literal["TCP", "UDP"] = Field(
         description="Transport protocol of the port.",
     )
-    public_port: int | None = Field(
-        default=None,
+    public_port: int = Field(
         alias="publicPort",
         ge=1024,
         le=65535,
-        description="Port that clients connect to. Core assigns one from its pool when this is unset.",
+        description="Port that clients connect to. No other integration can list it on the same protocol.",
+    )
+    public_port_end: int | None = Field(
+        default=None,
+        alias="publicPortEnd",
+        ge=1024,
+        le=65535,
+        description=(
+            "Last port of a range that starts at publicPort. "
+            "Each port of the range goes to the Service port that is the same distance above port."
+        ),
     )
     service: str = Field(
         min_length=1,
@@ -178,7 +189,7 @@ class IntegrationPort(BaseModel):
     port: int = Field(
         ge=1,
         le=65535,
-        description="Port of the Service.",
+        description="Port of the Service. With publicPortEnd, the Service port that the first port of the range goes to.",
     )
 
 
@@ -238,21 +249,8 @@ class IntegrationSpec(BaseModel):
     )
 
 
-class IntegrationPortStatus(BaseModel):
-    """Public port of one listed port."""
-
-    name: str = Field(description="Name of the port in the spec.")
-    protocol: Literal["TCP", "UDP"] = Field(description="Transport protocol of the port.")
-    public_port: int = Field(alias="publicPort", description="Port that clients connect to.")
-
-
 class IntegrationStatus(PlatformStatus):
-    """Ready conditions and public ports of an integration. Integrations have no outgoing references."""
-
-    ports: Annotated[list[IntegrationPortStatus], ListType("map", keys=("name",))] = Field(
-        default_factory=list,
-        description="Public port of each listed port, assigned or pinned.",
-    )
+    """Ready conditions of an integration. Integrations have no outgoing references."""
 
 
 @custom_resource(

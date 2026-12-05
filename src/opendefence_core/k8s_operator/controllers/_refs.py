@@ -70,7 +70,7 @@ async def named_by[T: Resource](
 
 @dataclass(frozen=True)
 class ParentChainIssue:
-    """Why a parentRef chain is not a tree."""
+    """Why a assignedParent chain is not a tree."""
 
     reason: Literal["SelfReference", "CycleDetected", "MissingReference"]
     message: str
@@ -82,11 +82,11 @@ async def inspect_parent_chain[T](
     get: Callable[[str], Awaitable[T | None]],
     parent_of: Callable[[T], str | None],
 ) -> ParentChainIssue | None:
-    """Walk upward from parentRef and report self-reference, cycles, or missing ancestors."""
+    """Walk upward from assignedParent and report self-reference, cycles, or missing ancestors."""
     if parent is None:
         return None
     if name is not None and parent == name:
-        return ParentChainIssue("SelfReference", "parentRef must not refer to the same object")
+        return ParentChainIssue("SelfReference", "assignedParent must not refer to the same object")
     seen: set[str] = {name} if name else set()
     path: list[str] = [name] if name else []
     current = parent
@@ -94,7 +94,7 @@ async def inspect_parent_chain[T](
         path.append(current)
         if current in seen:
             joined = " -> ".join(path)
-            return ParentChainIssue("CycleDetected", f"parentRef would create a cycle: {joined}")
+            return ParentChainIssue("CycleDetected", f"assignedParent would create a cycle: {joined}")
         seen.add(current)
         obj = await get(current)
         if obj is None:
@@ -153,18 +153,18 @@ def mark_resolved(ctx: RefContext) -> None:
 def effective_groups(user: User, groups: Mapping[str, Group]) -> list[str]:
     """Names of the groups the user is in, and of every ancestor of them."""
     found: list[str] = []
-    for ref in user.spec.group_refs:
+    for ref in user.spec.assigned_groups:
         name: str | None = ref.name
         while name and name in groups and name not in found:
             found.append(name)
-            parent = groups[name].spec.parent_ref
+            parent = groups[name].spec.assigned_parent
             name = parent.name if parent else None
     return found
 
 
 def effective_roles(user: User, groups: Mapping[str, Group]) -> list[str]:
     """Roles the user holds directly and roles granted by every group it is effectively in."""
-    found = {ref.name for ref in user.spec.role_refs}
+    found = {ref.name for ref in user.spec.assigned_roles}
     for name in effective_groups(user, groups):
-        found.update(ref.name for ref in groups[name].spec.role_refs)
+        found.update(ref.name for ref in groups[name].spec.assigned_roles)
     return sorted(found)

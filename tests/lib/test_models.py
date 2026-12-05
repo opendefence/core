@@ -10,8 +10,18 @@ from cloudcoil.crd import CRD
 from cloudcoil.resources import Resource
 from pydantic import ValidationError
 
-from lib_opendefence_core.models.v1alpha1 import API_VERSION, Group, Integration, Invite, Role, User, UserBinding
-from lib_opendefence_core.models.v1alpha1.integration import IntegrationHttpRoute, IntegrationPort, IntegrationStatus
+from lib_opendefence_core.models.v1alpha1 import (
+    API_VERSION,
+    FederationLink,
+    FederationProductStatus,
+    Group,
+    Integration,
+    Invite,
+    Role,
+    User,
+    UserBinding,
+)
+from lib_opendefence_core.models.v1alpha1.integration import IntegrationHttpRoute, IntegrationPort
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 MODELS: dict[str, type[Resource]] = {
@@ -69,13 +79,32 @@ def test_user_crd_is_cluster_scoped_with_status_and_aliases() -> None:
     status = _schema(User)["properties"]["status"]["properties"]
     assert "publicKey" not in spec
     assert "publicKey" in status
-    assert "roleRefs" in spec
+    assert "assignedRoles" in spec
     assert "callsign" in spec
     assert spec["callsign"]["pattern"] == r"^[A-Za-z0-9][A-Za-z0-9_]{2,29}$"
     assert spec["certificateApprovedAt"]["format"] == "date-time"
     assert "certificateApprovedAt" not in _schema(User)["properties"]["spec"]["required"]
     assert {"Callsign", "Revoked", "Approved", "Age"} <= _column_names(manifest)
     assert "bindings" in status
+
+
+def test_federation_status_is_independently_addressable_per_integration() -> None:
+    version = _version(CRD(FederationLink).manifest())
+    assert version["subresources"] == {"status": {}}
+    fields = version["schema"]["openAPIV3Schema"]["properties"]
+    refs = fields["status"]["properties"]["reports"]
+    assert refs["x-kubernetes-list-map-keys"] == ["namespace", "name"]
+    assert set(refs["items"]["required"]) == {"namespace", "name", "uid"}
+    report = CRD(FederationProductStatus).manifest()
+    assert report["spec"]["scope"] == "Namespaced"
+    assert _version(report)["subresources"] == {"status": {}}
+    assert set(_schema(FederationProductStatus)["properties"]["status"]["properties"]) == {
+        "observedLinkGeneration",
+        "state",
+        "message",
+    }
+    assert fields["spec"]["x-kubernetes-validations"]
+    assert fields["spec"]["properties"]["exportPolicy"]["x-kubernetes-validations"]
 
 
 def test_user_callsign_can_change() -> None:
@@ -134,8 +163,8 @@ def test_all_custom_resource_fields_have_descriptions(model: type[Resource]) -> 
 def test_invite_status_does_not_duplicate_spec_references() -> None:
     """Invite status only reports common reconciliation state."""
     properties = _schema(Invite)["properties"]["status"]["properties"]
-    assert "groups" not in properties
-    assert "roles" not in properties
+    assert "effectiveGroups" not in properties
+    assert "effectiveRoles" not in properties
 
 
 def _example_documents() -> list[tuple[Path, dict[str, Any]]]:
@@ -212,11 +241,10 @@ def test_route_path_can_be_a_regex(field: str, value: str, accepted: bool) -> No
             IntegrationHttpRoute.model_validate(route)
 
 
-def test_integration_ports_report_a_public_port() -> None:
-    """A pinned port below 1024 is refused. Status holds the public port of each listed port."""
+def test_integration_port_needs_a_public_port() -> None:
+    """A port with no publicPort, or with one below 1024, is refused."""
     port = {"name": "feed", "protocol": "UDP", "service": "media", "port": 5000}
-    with pytest.raises(ValidationError):
-        IntegrationPort.model_validate({**port, "publicPort": 80})
+    for refused in (port, {**port, "publicPort": 80}):
+        with pytest.raises(ValidationError):
+            IntegrationPort.model_validate(refused)
     assert IntegrationPort.model_validate({**port, "publicPort": 5000}).public_port == 5000
-    ports = [{"name": "feed", "protocol": "UDP", "publicPort": 30000}]
-    assert IntegrationStatus.model_validate({"ports": ports}).model_dump(by_alias=True)["ports"] == ports

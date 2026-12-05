@@ -41,10 +41,12 @@ def test_committed_manifests_are_current() -> None:
 
 
 def test_crds() -> None:
-    """All six kinds, with a mutable callsign on users."""
+    """All platform kinds, with a mutable callsign on users."""
     crds = {document["metadata"]["name"]: document for document in _documents(CRDS_PATH)}
     assert set(crds) == {
         "users.platform.opendefence.fi",
+        "federationlinks.platform.opendefence.fi",
+        "federationproductstatuses.platform.opendefence.fi",
         "groups.platform.opendefence.fi",
         "roles.platform.opendefence.fi",
         "invites.platform.opendefence.fi",
@@ -116,6 +118,9 @@ def test_operator_rbac() -> None:
     assert cluster_role["metadata"]["name"] == f"{OPERATOR_NAME}.{SYSTEM_NAMESPACE}"
     rules = {tuple(rule["resources"]): rule["verbs"] for rule in cluster_role["rules"]}
     assert rules[("userbindings",)] == ["get", "list", "watch"]
+    assert rules[("federationproductstatuses",)] == ["get", "list", "watch"]
+    assert ("federationproductstatuses/status",) not in rules
+    assert rules[("federationlinks/status",)] == ["patch"]
     assert ("userbindings/status",) not in rules
     assert ("certificates",) not in rules
     assert ("secrets",) not in rules
@@ -143,6 +148,7 @@ def test_webhooks_have_ca_injected() -> None:
         ("users", frozenset({"DELETE"})),
         ("roles", frozenset({"DELETE"})),
         ("integrations", frozenset({"CREATE", "UPDATE"})),
+        ("integrations", frozenset({"UPDATE"})),
     }
 
 

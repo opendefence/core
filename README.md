@@ -85,8 +85,8 @@ kubectl patch user <name> --type merge --patch-file examples/users/approve.yaml
 ## How it works
 
 Users, Groups, Roles, Invites, and Integrations are cluster-scoped; UserBindings are
-namespaced. Objects reference each other by name (`roleRefs`, `groupRefs`,
-`parentRef`, `managerRefs`), and the operator resolves the names to UIDs in
+namespaced. Objects reference each other by name (`assignedRoles`, `assignedGroups`,
+`assignedParent`, `assignedManagers`), and the operator resolves the names to UIDs in
 their status, reporting `ReferencesResolved`. Enrollment generates the resource
 name. The callsign is mutable display metadata. Two users cannot hold the same
 callsign, compared without regard to case. Callsign changes preserve the
@@ -105,9 +105,9 @@ reconciles them:
   for the certificate contract and settings.
 - The admission webhook rejects Group cycles and missing parent groups. It
   rejects the deletion of a Group that has child groups, or that a User or an
-  Invite names in `groupRefs`. It rejects the deletion of a User that has
-  UserBindings, or that a Group names in `managerRefs`. It rejects the
-  deletion of a Role that a User, a Group, or an Invite names in `roleRefs`,
+  Invite names in `assignedGroups`. It rejects the deletion of a User that has
+  UserBindings, or that a Group names in `assignedManagers`. It rejects the
+  deletion of a Role that a User, a Group, or an Invite names in `assignedRoles`,
   unless an Integration owns the Role. With `failurePolicy: Fail`, those
   writes are rejected while the operator is down.
 
@@ -155,9 +155,11 @@ the Integration drops it.
 `spec.network.ingress.httpRoutes` lists HTTP paths on the `App` host (`app.<domain>`) or the `Public` host (`<domain>`).
 `spec.network.ingress.ports` lists TCP and UDP ports.
 The operator opens each port with a Service named `<service>-external` in the namespace named after the Integration.
-A port with no `publicPort` gets a random free port of `ports.pool`, and keeps it while the port stays in the spec.
-A TCP port and a UDP port do not share a pool port.
-`status.ports` holds the public port of each port, and `PortsReady` reports the result.
+Each port sets the `publicPort` that clients connect to. Core does not assign ports.
+A port with `publicPortEnd` covers the range from `publicPort` to `publicPortEnd`, at most 256 ports.
+Each port of the range goes to the Service port that is the same distance above `port`, so the Service must list each of them.
+The operator refuses a public port that another Integration lists on the same protocol.
+The `PortsReady` condition reports the result.
 This traffic does not come through the mesh, so the Linkerd `Server` for the port must allow unauthenticated clients.
 
 The operator serves the routes with one `IngressRoute` for each host, named `<name>-public` and `<name>-app`, in the namespace named after the Integration.
@@ -175,6 +177,14 @@ The remote must keep its CSS below that attribute, and must not include a CSS re
 Content that the remote moves to `document.body` is outside that element.
 Each Linkerd `Server` that a route reaches needs an `AuthorizationPolicy` for the ServiceAccount `traefik` in `traefik-system`.
 
+An integration can report its health with the `Healthy` condition in the status of its own Integration.
+For that, the integration gives its ServiceAccount a ClusterRole with the `patch` verb on `integrations/status`, with its own name in `resourceNames`.
+Kubernetes ignores a change to `spec` in a status write, so this role cannot change the routes or the ports.
+The `spec` of an Integration cannot change after its creation, so an integration cannot ask for more routes or ports later.
+To change the `spec`, delete the Integration and create it again.
+The API shows an Integration as `degraded` while `Healthy` or `PortsReady` is `False`.
+An Integration with no `Healthy` condition is not degraded.
+
 An integration creates one `UserBinding` per User in its own namespace, naming
 the User in `spec.userRef`, and sets the binding's `Synced` condition to
 `True` once the User is provisioned. The condition must include the current
@@ -182,13 +192,12 @@ binding generation in `observedGeneration`. Core lists the bindings and their sy
 state in the User's `status.bindings` and `BindingsSynced` condition, and
 blocks deleting a User while bindings remain.
 
-A User's `status.roles` and `status.groups` are effective: they include each
+A User's `status.effectiveRoles` and `status.effectiveGroups` are effective: they include each
 ancestor group and the roles that those groups grant. Integrations read them
 when the `ReferencesResolved` condition is `True`.
 
 Integration workloads must not use User or UserBinding identities.
-The current Integration controller manages extra Roles only.
-It does not issue workload credentials.
+Core does not issue workload credentials.
 
 Integration repositories include `taskfiles/core.yaml` remotely, pinned to a
 core commit, and enable the `REMOTE_TASKFILES` experiment like this repository
@@ -254,12 +263,11 @@ defaults baked into the package, `values/values.schema.json` validates them,
 and `values/local-dev.yaml` is the development variant used by Tilt and the
 build tasks:
 
-| Value                                | Default               | local-dev                  | Effect                                                                       |
-| ------------------------------------ | --------------------- | -------------------------- | ---------------------------------------------------------------------------- |
-| `domain`                             | `opendefence.invalid` | `local-dev.opendefence.fi` | Public hostnames `<domain>` and `app.<domain>`, their certificate and routes |
-| `hsts.maxAge`                        | `31536000`            | `0`                        | HSTS max-age; `0` clears it in your browser                                  |
-| `ports.serviceType`                  | `LoadBalancer`        | `NodePort`                 | Service type that opens integration ports; kind has no load balancer         |
-| `ports.pool.start`, `ports.pool.end` | `30000`, `32767`      | same                       | Ports that core assigns to integration ports with no `publicPort`            |
+| Value               | Default               | local-dev                  | Effect                                                                       |
+| ------------------- | --------------------- | -------------------------- | ---------------------------------------------------------------------------- |
+| `domain`            | `opendefence.invalid` | `local-dev.opendefence.fi` | Public hostnames `<domain>` and `app.<domain>`, their certificate and routes |
+| `hsts.maxAge`       | `31536000`            | `0`                        | HSTS max-age; `0` clears it in your browser                                  |
+| `ports.serviceType` | `LoadBalancer`        | `NodePort`                 | Service type that opens integration ports; kind has no load balancer         |
 
 The default `domain` is a placeholder that every deployment must override:
 its certificate can't be issued, so a deployment that forgets it fails the

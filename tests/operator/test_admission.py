@@ -6,12 +6,15 @@ import pytest
 from cloudcoil.admission import AdmissionDenied, AdmissionRequest
 from cloudcoil.resources import Resource
 
-from lib_opendefence_core.models.v1alpha1 import Group, Integration, Role, User
+from lib_opendefence_core.models.v1alpha1 import (
+    Group,
+    Integration,
+    Role,
+    User,
+)
 from lib_opendefence_core.models.v1alpha1.integration import (
     IntegrationHttpRoute,
     IntegrationPort,
-    IntegrationPortStatus,
-    IntegrationStatus,
     ProductInfo,
     ProductModuleFederation,
     ProductUi,
@@ -21,6 +24,7 @@ from opendefence_core.k8s_operator.controllers.integrations import (
     validate_integration_entry,
     validate_integration_paths,
     validate_integration_ports,
+    validate_integration_spec_unchanged,
 )
 from opendefence_core.k8s_operator.controllers.roles import validate_role_delete
 from opendefence_core.k8s_operator.controllers.users import validate_user_callsign, validate_user_delete
@@ -66,7 +70,7 @@ async def test_validate_group_allows_delete_without_children() -> None:
 
 
 async def test_validate_group_rejects_delete_with_children() -> None:
-    """A group named as parentRef by another group cannot be deleted."""
+    """A group named as assignedParent by another group cannot be deleted."""
     parent = make_group("ops")
     children = [make_group("eng", parent="ops"), make_group("platform", parent="ops")]
     with pytest.raises(AdmissionDenied) as raised:
@@ -86,7 +90,7 @@ async def test_validate_group_rejects_delete_with_children() -> None:
     ids=["user", "invite"],
 )
 async def test_validate_group_rejects_delete_while_named(holder: Resource, label: str) -> None:
-    """A group that a User or an Invite names in groupRefs cannot be deleted."""
+    """A group that a User or an Invite names in assignedGroups cannot be deleted."""
     group = make_group("ops")
     with pytest.raises(AdmissionDenied) as raised:
         await _validate_group(FakeAdmissionRequest(operation="DELETE", old_resource=group, objects=[group, holder]))
@@ -102,7 +106,7 @@ async def test_validate_group_allows_delete_while_another_group_is_named() -> No
 
 
 async def test_validate_group_allows_root_group_without_client() -> None:
-    """Groups with no parentRef do not perform live reads."""
+    """Groups with no assignedParent do not perform live reads."""
     request = FakeAdmissionRequest(resource=make_group("ops"))
     await _validate_group(request)
     assert request.client_calls == 0
@@ -144,7 +148,7 @@ async def test_validate_group_rejects_entry_into_existing_cycle() -> None:
 
 
 async def test_validate_group_rejects_missing_parent() -> None:
-    """A parentRef that does not exist is denied at admission."""
+    """A assignedParent that does not exist is denied at admission."""
     with pytest.raises(AdmissionDenied) as raised:
         await _validate_group(FakeAdmissionRequest(resource=make_group("ops", parent="missing")))
     assert raised.value.reason == "MissingReference"
@@ -172,7 +176,7 @@ async def test_validate_group_rejects_missing_ancestor() -> None:
     ids=["user", "group", "invite"],
 )
 async def test_validate_role_delete_rejects_role_while_named(holder: Resource, label: str) -> None:
-    """A role that a User, a Group, or an Invite names in roleRefs cannot be deleted."""
+    """A role that a User, a Group, or an Invite names in assignedRoles cannot be deleted."""
     role = make_role("medic")
     with pytest.raises(AdmissionDenied) as raised:
         await _validate_role_delete(FakeAdmissionRequest(operation="DELETE", old_resource=role, objects=[holder]))
@@ -291,7 +295,7 @@ async def test_validate_user_delete_allows_user_nothing_names() -> None:
 
 
 async def test_validate_user_delete_rejects_group_manager() -> None:
-    """A User that a Group names in managerRefs cannot be deleted."""
+    """A User that a Group names in assignedManagers cannot be deleted."""
     managed = [make_group("ops", managers=["bob"]), make_group("eng", managers=["bob", "charlie"])]
     with pytest.raises(AdmissionDenied) as raised:
         await _validate_user_delete(
@@ -419,14 +423,21 @@ async def test_integration_blocks_only_paths_below_its_route(blocked: str, grant
         assert raised.value.reason == "PathReserved"
 
 
-def _with_ports(name: str, *ports: tuple[str, int | None]) -> Integration:
-    """Integration with one port to a made-up Service for each protocol and public port."""
+def _with_ports(name: str, *ports: tuple[str, int] | tuple[str, int, int]) -> Integration:
+    """Integration with one port to a made-up Service for each protocol, public port and optional end of a range."""
     integration = make_integration(name)
     integration.spec.network.ingress.ports = [
         IntegrationPort.model_validate(
-            {"name": f"port-{index}", "protocol": protocol, "publicPort": number, "service": "workload", "port": 4000}
+            {
+                "name": f"port-{index}",
+                "protocol": protocol,
+                "publicPort": number,
+                "publicPortEnd": end[0] if end else None,
+                "service": "workload",
+                "port": 4000,
+            }
         )
-        for index, (protocol, number) in enumerate(ports)
+        for index, (protocol, number, *end) in enumerate(ports)
     ]
     return integration
 
@@ -435,21 +446,54 @@ async def _validate_integration_ports(request: FakeAdmissionRequest[Integration]
     await validate_integration_ports(cast(AdmissionRequest[Integration], request))
 
 
-async def test_integration_may_pin_a_free_port() -> None:
-    """A port that no other Integration sets is granted, also in the pool. The same number on the other protocol is free."""
-    wanted = _with_ports("example", ("TCP", 5000), ("UDP", 5000), ("TCP", 30000), ("TCP", None))
-    other = _with_ports("other", ("UDP", 5001), ("TCP", None))
+async def test_integration_may_list_a_free_port() -> None:
+    """A port that no other Integration lists is granted. The same number on the other protocol is free."""
+    wanted = _with_ports("example", ("TCP", 5000), ("UDP", 5000), ("TCP", 30000))
+    other = _with_ports("other", ("UDP", 5001), ("UDP", 30000))
     await _validate_integration_ports(FakeAdmissionRequest(resource=wanted, objects=[other, wanted]))
 
 
-@pytest.mark.parametrize("own", [[("TCP", 5000), ("TCP", 5000)], [("TCP", 5001)], [("TCP", 30000)]])
-async def test_integration_cannot_pin_a_taken_port(own: list[tuple[str, int]]) -> None:
-    """A protocol and port that is listed twice, or that another Integration sets or holds from the pool, is refused."""
-    other = _with_ports("other", ("TCP", 5001), ("TCP", None))
-    other.status = IntegrationStatus(ports=[IntegrationPortStatus(name="port-1", protocol="TCP", public_port=30000)])
+@pytest.mark.parametrize("own", [[("TCP", 5000), ("TCP", 5000)], [("TCP", 5001)]])
+async def test_integration_cannot_list_a_taken_port(own: list[tuple[str, int]]) -> None:
+    """A protocol and port that is listed twice, or that another Integration lists, is refused."""
+    other = _with_ports("other", ("TCP", 5001))
     with pytest.raises(AdmissionDenied) as raised:
         await _validate_integration_ports(FakeAdmissionRequest(resource=_with_ports("example", *own), objects=[other]))
     assert raised.value.reason == "PortTaken"
+
+
+async def test_integration_may_list_a_free_port_range() -> None:
+    """A range that touches no other port is granted, up to 256 ports."""
+    wanted = _with_ports("example", ("UDP", 5000, 5255), ("UDP", 5256), ("TCP", 5000, 5000))
+    other = _with_ports("other", ("UDP", 4990, 4999), ("TCP", 5001, 5010))
+    await _validate_integration_ports(FakeAdmissionRequest(resource=wanted, objects=[other, wanted]))
+
+
+@pytest.mark.parametrize(
+    ("own", "reason"),
+    [
+        ([("UDP", 5000, 4999)], "InvalidPortRange"),
+        ([("UDP", 5000, 5256)], "InvalidPortRange"),
+        ([("UDP", 5000, 5010), ("UDP", 5010)], "PortTaken"),
+        ([("UDP", 5990, 6000)], "PortTaken"),
+        ([("UDP", 6005)], "PortTaken"),
+    ],
+)
+async def test_integration_cannot_list_a_bad_port_range(own: list[tuple[str, int, int]], reason: str) -> None:
+    """A range that is empty or too long is refused. So is a range that overlaps another port or range."""
+    other = _with_ports("other", ("UDP", 6000, 6010))
+    with pytest.raises(AdmissionDenied) as raised:
+        await _validate_integration_ports(FakeAdmissionRequest(resource=_with_ports("example", *own), objects=[other]))
+    assert raised.value.reason == reason
+
+
+async def test_integration_port_range_stays_below_the_last_backend_port() -> None:
+    """A range whose backend ports go past 65535 is refused."""
+    integration = _with_ports("example", ("UDP", 5000, 5010))
+    integration.spec.network.ingress.ports[0].port = 65530
+    with pytest.raises(AdmissionDenied) as raised:
+        await _validate_integration_ports(FakeAdmissionRequest(resource=integration))
+    assert raised.value.reason == "InvalidPortRange"
 
 
 async def test_integration_update_that_keeps_its_ports_is_not_checked() -> None:
@@ -463,6 +507,27 @@ async def test_integration_update_that_keeps_its_ports_is_not_checked() -> None:
     )
     await _validate_integration_ports(request)
     assert request.client_calls == 0
+
+
+async def test_integration_spec_cannot_change() -> None:
+    """A write that changes the spec is refused, so an integration cannot ask for more ports after its install."""
+    old = make_integration("example")
+    new = old.model_copy(deep=True)
+    new.spec.network.ingress.ports = _with_ports("example", ("TCP", 5000)).spec.network.ingress.ports
+    request = FakeAdmissionRequest(operation="UPDATE", resource=new, old_resource=old)
+    with pytest.raises(AdmissionDenied) as raised:
+        await validate_integration_spec_unchanged(cast(AdmissionRequest[Integration], request))
+    assert raised.value.reason == "SpecImmutable"
+
+
+async def test_integration_write_that_keeps_the_spec_is_granted() -> None:
+    """A write that leaves the spec alone, such as a new label, is granted."""
+    old = make_integration("example")
+    new = old.model_copy(deep=True)
+    assert new.metadata is not None
+    new.metadata.labels = {"team": "comms"}
+    request = FakeAdmissionRequest(operation="UPDATE", resource=new, old_resource=old)
+    await validate_integration_spec_unchanged(cast(AdmissionRequest[Integration], request))
 
 
 def _with_entry(name: str, entry: str) -> Integration:
