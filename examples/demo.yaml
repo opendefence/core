@@ -31,9 +31,9 @@ metadata:
   name: group-admin
 spec:
   displayName: Group admin
-  managerRefs:
+  assignedManagers:
     - name: user-1
-  roleRefs:
+  assignedRoles:
     - name: role-admin
 ---
 apiVersion: platform.opendefence.fi/v1alpha1
@@ -42,9 +42,9 @@ metadata:
   name: user-1
 spec:
   callsign: bob
-  roleRefs:
+  assignedRoles:
     - name: superadmin
-  groupRefs:
+  assignedGroups:
     - name: group-admin
   approvalCode: let-him-in
   approvedAt: "2026-09-12T12:00:00Z"
@@ -55,9 +55,9 @@ metadata:
   name: user-2
 spec:
   callsign: charlie
-  roleRefs:
+  assignedRoles:
     - name: group-admin
-  groupRefs:
+  assignedGroups:
     - name: group-admin
   approvalCode: let-him-in
   approvedAt: "2026-09-12T12:00:00Z"
@@ -68,9 +68,9 @@ metadata:
   name: onboarding
 spec:
   code: let-me-in
-  groupRefs:
+  assignedGroups:
     - name: group-admin
-  roleRefs:
+  assignedRoles:
     - name: group-admin
   useCount: 5
   validUntil: "2137-01-01T00:00:00Z"

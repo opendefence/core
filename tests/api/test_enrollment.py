@@ -77,7 +77,7 @@ async def test_redeem_creates_user_and_counts_the_use(cluster: dict[str, Any]) -
     user = await invites.redeem("CODE1234", "bravo2")
     assert user.spec.callsign == "bravo2"
     assert user.name != "bravo2"  # Named independently of the callsign
-    assert [ref.name for ref in user.spec.group_refs] == ["team"]
+    assert [ref.name for ref in user.spec.assigned_groups] == ["team"]
     assert cluster["created"] == [user]
     assert cluster["status_updates"] == [1]
 

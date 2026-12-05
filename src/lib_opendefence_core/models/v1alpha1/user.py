@@ -57,14 +57,14 @@ class UserSpec(BaseModel):
         alias="revokedAt",
         description="RFC 3339 timestamp when the user was revoked; omit if the user is active.",
     )
-    role_refs: Annotated[list[ObjectRef], ListType("map", keys=("name",))] = Field(
+    assigned_roles: Annotated[list[ObjectRef], ListType("map", keys=("name",))] = Field(
         default_factory=list,
-        alias="roleRefs",
+        alias="assignedRoles",
         description="References to roles assigned directly to the user.",
     )
-    group_refs: Annotated[list[ObjectRef], ListType("map", keys=("name",))] = Field(
+    assigned_groups: Annotated[list[ObjectRef], ListType("map", keys=("name",))] = Field(
         default_factory=list,
-        alias="groupRefs",
+        alias="assignedGroups",
         description="References to groups the user belongs to.",
     )
     approval_code: str | None = Field(

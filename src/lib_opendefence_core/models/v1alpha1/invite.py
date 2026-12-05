@@ -20,14 +20,14 @@ class InviteSpec(BaseModel):
         alias="createdByRef",
         description="Reference to the user that created the invite; unset for invites the CLI created.",
     )
-    group_refs: Annotated[list[ObjectRef], ListType("map", keys=("name",))] = Field(
+    assigned_groups: Annotated[list[ObjectRef], ListType("map", keys=("name",))] = Field(
         default_factory=list,
-        alias="groupRefs",
+        alias="assignedGroups",
         description="References to groups the invited user will join.",
     )
-    role_refs: Annotated[list[ObjectRef], ListType("map", keys=("name",))] = Field(
+    assigned_roles: Annotated[list[ObjectRef], ListType("map", keys=("name",))] = Field(
         default_factory=list,
-        alias="roleRefs",
+        alias="assignedRoles",
         description="References to roles assigned when the invite is redeemed.",
     )
     use_count: Annotated[int, PrinterColumn(name="Uses")] = Field(

@@ -61,7 +61,7 @@ async def validate_user_delete(request: AdmissionRequest[User]) -> None:
         return
     holders = [
         *await named_by(request, UserBinding, lambda obj: obj.spec.user_ref, name),
-        *await named_by(request, Group, lambda obj: obj.spec.manager_refs, name),
+        *await named_by(request, Group, lambda obj: obj.spec.assigned_managers, name),
     ]
     if holders:
         raise AdmissionDenied(f"User is still named by: {', '.join(sorted(holders))}", reason="StillReferenced")
@@ -74,7 +74,7 @@ async def reconcile_user(user: User, ctx: Context[User]) -> None:
     report_bindings_synced(ctx, observed, pending)
     ctx.set_status(bindings=observed)
     await reconcile_certificate(user, ctx)
-    resolve_refs(ctx, Group, user.spec.group_refs)
+    resolve_refs(ctx, Group, user.spec.assigned_groups)
     by_name = {group.name: group for group in ctx.cached(Group).list() if group.name}
     groups = resolve_refs(ctx, Group, [ObjectRef(name=name) for name in effective_groups(user, by_name)])
     roles = resolve_refs(ctx, Role, [ObjectRef(name=name) for name in effective_roles(user, by_name)])

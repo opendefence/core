@@ -52,8 +52,8 @@ def invites(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, Invite]]:
 
     async def create_invite(spec: InviteSpec) -> Invite:
         created = make_invite("invite-new", code=spec.code, use_count=spec.use_count)
-        created.spec.role_refs = spec.role_refs
-        created.spec.group_refs = spec.group_refs
+        created.spec.assigned_roles = spec.assigned_roles
+        created.spec.assigned_groups = spec.assigned_groups
         created.spec.created_by_ref = spec.created_by_ref
         store[compact(uid("invite-new"))] = created
         return created
@@ -157,8 +157,8 @@ def test_add_invite_grants_roles_and_groups(invites: dict[str, Invite], granted:
     )
     assert response.status_code == 201
     created = invites[compact(uid("invite-new"))]
-    assert [ref.name for ref in created.spec.role_refs] == ["medic"]
-    assert [ref.name for ref in created.spec.group_refs] == ["squad"]
+    assert [ref.name for ref in created.spec.assigned_roles] == ["medic"]
+    assert [ref.name for ref in created.spec.assigned_groups] == ["squad"]
     assert response.json()["roleIds"] == [compact(uid("medic"))]
     assert response.json()["groupIds"] == [compact(uid("squad"))]
 

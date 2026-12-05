@@ -50,15 +50,15 @@ async def delete_role(role: Role) -> None:
 
 async def holders(name: str) -> list[User]:
     """Users that name the role directly."""
-    return [user async for user in await User.async_list() if names(name, user.spec.role_refs)]
+    return [user async for user in await User.async_list() if names(name, user.spec.assigned_roles)]
 
 
 async def assign_role(user: User, role: str) -> User:
     """Give the role to the user directly."""
-    refs = with_ref(user.spec.role_refs, role)
+    refs = with_ref(user.spec.assigned_roles, role)
     if refs is None:
         return user
-    user.spec.role_refs = refs
+    user.spec.assigned_roles = refs
     updated = await user.async_update()
     logger.audit("User %s given role %s", user.name, role)
     return updated
@@ -66,10 +66,10 @@ async def assign_role(user: User, role: str) -> User:
 
 async def unassign_role(user: User, role: str) -> User:
     """Take the direct role away. A group may still grant it."""
-    refs = without_ref(user.spec.role_refs, role)
+    refs = without_ref(user.spec.assigned_roles, role)
     if refs is None:
         return user
-    user.spec.role_refs = refs
+    user.spec.assigned_roles = refs
     updated = await user.async_update()
     logger.audit("User %s no longer holds role %s directly", user.name, role)
     return updated

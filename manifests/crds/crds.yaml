@@ -36,7 +36,7 @@ spec:
                 minLength: 1
                 title: Displayname
                 type: string
-              parentRef:
+              assignedParent:
                 description: Reference to the group that contains this group; omit
                   for a top-level group.
                 properties:
@@ -52,7 +52,7 @@ spec:
                 type: object
                 default: null
                 nullable: true
-              managerRefs:
+              assignedManagers:
                 description: References to users who manage the group.
                 items:
                   description: Name of a cluster-scoped platform object.
@@ -67,12 +67,12 @@ spec:
                   - name
                   title: ObjectRef
                   type: object
-                title: Managerrefs
+                title: Assignedmanagers
                 type: array
                 x-kubernetes-list-map-keys:
                 - name
                 x-kubernetes-list-type: map
-              roleRefs:
+              assignedRoles:
                 description: References to roles assigned to the group.
                 items:
                   description: Name of a cluster-scoped platform object.
@@ -87,7 +87,7 @@ spec:
                   - name
                   title: ObjectRef
                   type: object
-                title: Rolerefs
+                title: Assignedroles
                 type: array
                 x-kubernetes-list-map-keys:
                 - name
@@ -735,7 +735,7 @@ spec:
                 type: object
                 default: null
                 nullable: true
-              groupRefs:
+              assignedGroups:
                 description: References to groups the invited user will join.
                 items:
                   description: Name of a cluster-scoped platform object.
@@ -750,12 +750,12 @@ spec:
                   - name
                   title: ObjectRef
                   type: object
-                title: Grouprefs
+                title: Assignedgroups
                 type: array
                 x-kubernetes-list-map-keys:
                 - name
                 x-kubernetes-list-type: map
-              roleRefs:
+              assignedRoles:
                 description: References to roles assigned when the invite is redeemed.
                 items:
                   description: Name of a cluster-scoped platform object.
@@ -770,7 +770,7 @@ spec:
                   - name
                   title: ObjectRef
                   type: object
-                title: Rolerefs
+                title: Assignedroles
                 type: array
                 x-kubernetes-list-map-keys:
                 - name
@@ -1206,7 +1206,7 @@ spec:
                   the user is active.
                 title: Revokedat
                 nullable: true
-              roleRefs:
+              assignedRoles:
                 description: References to roles assigned directly to the user.
                 items:
                   description: Name of a cluster-scoped platform object.
@@ -1221,12 +1221,12 @@ spec:
                   - name
                   title: ObjectRef
                   type: object
-                title: Rolerefs
+                title: Assignedroles
                 type: array
                 x-kubernetes-list-map-keys:
                 - name
                 x-kubernetes-list-type: map
-              groupRefs:
+              assignedGroups:
                 description: References to groups the user belongs to.
                 items:
                   description: Name of a cluster-scoped platform object.
@@ -1241,7 +1241,7 @@ spec:
                   - name
                   title: ObjectRef
                   type: object
-                title: Grouprefs
+                title: Assignedgroups
                 type: array
                 x-kubernetes-list-map-keys:
                 - name

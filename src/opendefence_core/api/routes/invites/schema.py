@@ -30,8 +30,8 @@ class CreateInviteRequest(InviteLimits):
         return InviteSpec(
             code=code,
             created_by_ref=ObjectRef(name=creator),
-            role_refs=[ObjectRef(name=name) for name in roles],
-            group_refs=[ObjectRef(name=name) for name in groups],
+            assigned_roles=[ObjectRef(name=name) for name in roles],
+            assigned_groups=[ObjectRef(name=name) for name in groups],
             use_count=self.use_count,
             valid_until=self.valid_until,
         )
@@ -73,8 +73,8 @@ class InviteResponse(ApiModel):
         return cls(
             id=id_of(invite),
             code=invite.spec.code,
-            role_ids=_ids(invite.spec.role_refs, roles),
-            group_ids=_ids(invite.spec.group_refs, groups),
+            role_ids=_ids(invite.spec.assigned_roles, roles),
+            group_ids=_ids(invite.spec.assigned_groups, groups),
             use_count=invite.spec.use_count,
             used=invite.status.used if invite.status else 0,
             valid_until=invite.spec.valid_until,

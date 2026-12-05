@@ -4,7 +4,7 @@ metadata:
   name: first-admin
 spec:
   code: "123456ABCDEF" # pragma: allowlist secret
-  roleRefs:
+  assignedRoles:
     - name: superadmin
   useCount: 1
   validUntil: "2137-01-01T00:00:00Z"

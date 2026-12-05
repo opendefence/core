@@ -21,7 +21,7 @@ groups = Controller(Group, name="groups", events=recorder("groups"))
 
 def _parent_of(group: Group) -> str | None:
     """Return the parent group name, if declared."""
-    ref = group.spec.parent_ref
+    ref = group.spec.assigned_parent
     return None if ref is None else ref.name
 
 
@@ -51,14 +51,14 @@ async def validate_group(request: AdmissionRequest[Group]) -> None:
 
 
 async def _deny_delete_while_named(request: AdmissionRequest[Group]) -> None:
-    """Reject DELETE while a child Group names this group as parent, or a User or Invite names it in groupRefs."""
+    """Reject DELETE while a child Group names this group as parent, or a User or Invite names it in assignedGroups."""
     name = request.name
     if not name:
         return
     holders = [
-        *await named_by(request, Group, lambda obj: obj.spec.parent_ref, name),
-        *await named_by(request, User, lambda obj: obj.spec.group_refs, name),
-        *await named_by(request, Invite, lambda obj: obj.spec.group_refs, name),
+        *await named_by(request, Group, lambda obj: obj.spec.assigned_parent, name),
+        *await named_by(request, User, lambda obj: obj.spec.assigned_groups, name),
+        *await named_by(request, Invite, lambda obj: obj.spec.assigned_groups, name),
     ]
     if holders:
         raise AdmissionDenied(f"Group is still named by: {', '.join(sorted(holders))}", reason="StillReferenced")
@@ -74,9 +74,9 @@ async def reconcile_group(group: Group, ctx: Context[Group]) -> None:
     issue = await inspect_parent_chain(group.name, _parent_of(group), get, _parent_of)
     if issue is not None:
         reject_parent_chain_issue(ctx, issue)
-    parent = resolve_optional_ref(ctx, Group, group.spec.parent_ref)
-    managers = resolve_refs(ctx, User, group.spec.manager_refs)
-    roles = resolve_refs(ctx, Role, group.spec.role_refs)
+    parent = resolve_optional_ref(ctx, Group, group.spec.assigned_parent)
+    managers = resolve_refs(ctx, User, group.spec.assigned_managers)
+    roles = resolve_refs(ctx, Role, group.spec.assigned_roles)
     mark_resolved(ctx)
     ctx.set_status(parent=parent, managers=managers, roles=roles)
 
@@ -88,7 +88,7 @@ def parent_group_changed(group: Group) -> list[ResourceKey]:
     # before the primary cache is synced, so defer reverse lookups until ready.
     if not groups.ready:
         return []
-    return referrers_of(groups.cached(Group).list(), lambda obj: obj.spec.parent_ref, group)
+    return referrers_of(groups.cached(Group).list(), lambda obj: obj.spec.assigned_parent, group)
 
 
 @groups.watch(User)
@@ -96,7 +96,7 @@ def manager_changed(user: User) -> list[ResourceKey]:
     """Requeue groups that name this user as a manager."""
     if not groups.ready:
         return []
-    return referrers_of(groups.cached(Group).list(), lambda obj: obj.spec.manager_refs, user)
+    return referrers_of(groups.cached(Group).list(), lambda obj: obj.spec.assigned_managers, user)
 
 
 @groups.watch(Role)
@@ -104,4 +104,4 @@ def role_changed(role: Role) -> list[ResourceKey]:
     """Requeue groups that name this role."""
     if not groups.ready:
         return []
-    return referrers_of(groups.cached(Group).list(), lambda obj: obj.spec.role_refs, role)
+    return referrers_of(groups.cached(Group).list(), lambda obj: obj.spec.assigned_roles, role)
