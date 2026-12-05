@@ -10,6 +10,26 @@ This is an implementation handoff. An iPhone that has no MDM can obtain a core c
 4. Verify the JWS signature, protected URL, account key and one-use nonce. Enforce account ownership on reads (POST-as-GET) and writes. Limit body sizes and unauthenticated account and order creation. Accept only the authorized permanent-identifier. Bind the first order atomically to one account and the enrollment. Resume the same order on retry.
 5. Offer Apple's device-attest-01 challenge. With attestation required, validate the Apple chain, challenge freshness and attested key against the final CSR. Fail closed if evidence is missing or invalid. If deployment policy accepts the prototype's unattested mode, record that decision. Its evidence is possession of the handoff and account key.
 
+```mermaid
+sequenceDiagram
+    participant I as iOS ACME client
+    participant C as Core ACME service
+    actor A as Admin
+    participant CA as cert-manager
+    I->>C: Open an order with the profile identifier and signed account request
+    C-->>I: Return the order and device-attest-01 challenge
+    I->>C: Answer challenge under deployment attestation policy
+    I->>C: Finalize with signed device CSR
+    C->>C: Verify identity and key, then pin the DER CSR digest
+    A->>C: Approve this enrollment and CSR digest
+    C->>C: Recheck live approval and reserve the counter once
+    C->>CA: Submit numbered CertificateRequest
+    CA-->>C: Return signed leaf and chain
+    C->>C: Verify issued leaf before publishing
+    I->>C: Poll order and fetch certificate as owning account
+    C-->>I: Return PEM chain
+```
+
 ## Finalize through the core issuer
 
 Validate the signed DER CSR and record its SHA-256 digest before requesting human approval. Show the verification code for this request in the enrollment UI. An admin approves this device and exact digest. Keep the order processing while review or signing is pending. Return the same order to the same account on a retry. Refuse a different CSR for a bound order. Configure the profile, nonce, order and approval deadlines.

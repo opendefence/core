@@ -21,6 +21,27 @@ The proposed key is the pair of authenticated source ID and external assignment 
 4. Return 201 for creation or 200 for an identical replay, with assignment ID, User UID, device ID and state. A changed identity or conflicting grants return 409. Normalize callsign case and group and role order before comparison. A replay after a callsign rename resolves the original assignment first. Never rebind it to a new User with the old callsign. A deleted User leaves the assignment spent.
 5. Omission from an export has no effect. An authorized explicit withdrawal marks the assignment closed, invalidates the grant and revokes that device enrollment under the normal lifecycle. Retain the receipt even after User deletion. A new assignment requires explicit authorization.
 
+```mermaid
+sequenceDiagram
+    participant M as EMM
+    participant A as Inventory adapter
+    participant C as Core
+    participant D as Assigned Android device
+    A->>M: Read selected devices
+    A->>A: Join inventory to callsign and assignment ID
+    A->>C: PUT assignment under authenticated source
+    C-->>A: Return assignment and device ID
+    A->>C: Request grant for pending assignment
+    C-->>A: Return one-use secret once
+    A->>M: Target managed app configuration to this device
+    M-->>D: Deliver bootstrap URL and secret
+    D->>C: Redeem grant with signed device CSR
+    C->>C: Pin claimant and digest, retain receipt and delete spent grant
+    C-->>D: Issue credential for the assigned device
+    A->>C: Repeat identical inventory import
+    C-->>A: Return existing assignment without a fresh secret
+```
+
 ## CloudCoil storage contract
 
 Core stores the assignment in the cluster-scoped `platform.opendefence.fi/v1alpha1` InventoryAssignment. Map the input groups and roles to `spec.assignedGroups` and `spec.assignedRoles`. The resource UID distinguishes this receipt from any later object with the same name. Store that name and UID in `User.spec.enrollments[].inventoryAssignmentRef`. Resolve references in both directions before issuing.
@@ -34,6 +55,21 @@ Use a separate authenticated operation, for example `POST /api/v3/inventory/assi
 Store the grant digest, expiry and enabled state in restricted core storage. An unclaimed grant allows zero or one remaining use. Zero disables it. One enables it until expiry. On redemption, atomically bind the grant to the claiming key or ACME handoff and persist a resumable claim. Pin the claimant before returning any continuation credential. On a lost response require fresh proof of the same key to resume. Copy the claim time into assignment status. Delete the spent grant after the receipt is durable. Reconcile interrupted cleanup. A race, a retry, an old export or a counter edit must never reactivate a spent grant. Validate the authoritative claim on each transition.
 
 Ordinary invites keep the current total limit (useCount) and cumulative status.used. For an admin edit expressed as remaining uses, zero disables, a positive value sets the total to used plus remaining, and -1 preserves unlimited use. Apply the edit against the observed resource version. Retain exhausted ordinary invites to allow re-enabling them. Keep recovery codes and rollover approvals separate.
+
+```mermaid
+flowchart TD
+    Grant["Unclaimed grant for one assignment"] --> State{"Enabled and unexpired?"}
+    State -->|Disabled| Off["Block claim until enabled or expired"]
+    State -->|Expired| Expired["Require explicit replacement for an open assignment"]
+    State -->|Yes| Platform{"Managed device"}
+    Platform -->|Android| CSR["App submits grant with its signed CSR"]
+    Platform -->|iOS| Handoff["Provisioning service exchanges grant for ACME handoff"]
+    Handoff --> MDM["MDM delivers identity asset to assigned device"]
+    MDM --> Apple["iOS submits the CSR for the bound order"]
+    Apple --> Bind["Verify assignment and pin the initial CSR digest"]
+    CSR --> Bind
+    Bind --> Issue["Reserve one issuance for this enrollment"]
+```
 
 ## Issue the first certificate
 
