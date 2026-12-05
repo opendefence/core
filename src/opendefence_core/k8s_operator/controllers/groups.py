@@ -12,6 +12,7 @@ from opendefence_core.k8s_operator.controllers._refs import (
     named_by,
     referrers_of,
     reject_parent_chain_issue,
+    reported,
     resolve_optional_ref,
     resolve_refs,
 )
@@ -65,6 +66,7 @@ async def _deny_delete_while_named(request: AdmissionRequest[Group]) -> None:
 
 
 @groups.reconcile()
+@reported
 async def reconcile_group(group: Group, ctx: Context[Group]) -> None:
     """Write resolved parent, manager, and role UIDs, waiting for missing targets."""
 

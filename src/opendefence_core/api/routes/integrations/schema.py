@@ -2,7 +2,7 @@
 
 from typing import Self
 
-from lib_opendefence_core.models.v1alpha1 import HEALTHY_CONDITION, PORTS_READY_CONDITION, Integration
+from lib_opendefence_core.models.v1alpha1 import HEALTHY_CONDITION, PORTS_READY_CONDITION, READY_CONDITION, Integration
 from lib_opendefence_core.models.v1alpha1.integration import ProductDescription as SpecDescription
 from lib_opendefence_core.models.v1alpha1.integration import ProductInfo, ProductUi
 from opendefence_core.api.lib.reconciliation import ReconciliationState, state_of
@@ -46,7 +46,7 @@ class IntegrationResponse(ApiModel):
             state=state_of(
                 integration.status,
                 integration.metadata.generation if integration.metadata else None,
-                also=(PORTS_READY_CONDITION, HEALTHY_CONDITION),
+                also=(PORTS_READY_CONDITION, HEALTHY_CONDITION, READY_CONDITION),
             ),
             title=described.title if described else integration.spec.display_name,
             description=described.description if described else "",
