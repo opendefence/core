@@ -21,7 +21,7 @@ from opendefence_core.config import get_core_config
 from opendefence_core.k8s_operator.config import get_operator_config
 from opendefence_core.k8s_operator.controllers._events import recorder
 from opendefence_core.k8s_operator.controllers._ports import MAX_PORT_RANGE, port_services, public_numbers
-from opendefence_core.k8s_operator.controllers._refs import mark_resolved
+from opendefence_core.k8s_operator.controllers._refs import mark_resolved, reported
 from opendefence_core.k8s_operator.controllers._routes import (
     IngressRoute,
     Middleware,
@@ -207,6 +207,7 @@ async def _open_ports(integration: Integration, ctx: Context[Integration]) -> No
 
 
 @integrations.reconcile()
+@reported
 async def reconcile_integration(integration: Integration, ctx: Context[Integration]) -> None:
     """Write the Integration's extra Roles, routes and ports, and delete the owned ones that the spec no longer lists."""
     await _delete_unwanted(ctx, Role, integration, {role.name for role in integration.spec.extra_roles})

@@ -6,11 +6,21 @@ from typing import Any
 
 import pytest
 import yaml
+from cloudcoil.controller import ReconcileStatus
 from cloudcoil.crd import CRD
 from cloudcoil.resources import Resource
 from pydantic import ValidationError
 
-from lib_opendefence_core.models.v1alpha1 import API_VERSION, Group, Integration, Invite, Role, User, UserBinding
+from lib_opendefence_core.models.v1alpha1 import (
+    API_VERSION,
+    Group,
+    Integration,
+    Invite,
+    PlatformStatus,
+    Role,
+    User,
+    UserBinding,
+)
 from lib_opendefence_core.models.v1alpha1.integration import IntegrationHttpRoute, IntegrationPort
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
@@ -129,6 +139,14 @@ def test_all_custom_resource_fields_have_descriptions(model: type[Resource]) -> 
     properties = _schema(model)["properties"]
     assert _missing_descriptions(properties["spec"], "spec") == []
     assert _missing_descriptions(properties["status"], "status") == []
+
+
+def test_status_model_leaves_the_status_report_to_the_operator() -> None:
+    """Cloudcoil reports status by itself for a ReconcileStatus model, also in the controller of an integration.
+
+    That controller would write the status of a kind that core owns, and would ignore changes that are only in the status.
+    """
+    assert not issubclass(PlatformStatus, ReconcileStatus)
 
 
 def test_invite_status_does_not_duplicate_spec_references() -> None:

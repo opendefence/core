@@ -24,6 +24,7 @@ from opendefence_core.k8s_operator.controllers._refs import (
     effective_roles,
     mark_resolved,
     named_by,
+    reported,
     resolve_refs,
 )
 
@@ -68,6 +69,7 @@ async def validate_user_delete(request: AdmissionRequest[User]) -> None:
 
 
 @users.reconcile()
+@reported
 async def reconcile_user(user: User, ctx: Context[User]) -> None:
     """Write effective roles and groups and observed UserBinding sync state."""
     observed, pending = observe_bindings(user, ctx.cached(UserBinding).list(all_namespaces=True))

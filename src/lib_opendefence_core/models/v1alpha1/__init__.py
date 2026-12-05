@@ -2,6 +2,7 @@
 
 from lib_opendefence_core.models.v1alpha1.common import (
     API_VERSION,
+    READY_CONDITION,
     REFERENCES_RESOLVED_CONDITION,
     ObjectRef,
     PlatformStatus,
@@ -42,6 +43,7 @@ __all__ = [
     "CERTIFICATE_READY_CONDITION",
     "HEALTHY_CONDITION",
     "PORTS_READY_CONDITION",
+    "READY_CONDITION",
     "REFERENCES_RESOLVED_CONDITION",
     "SYNCED_CONDITION",
     "BindingObservation",

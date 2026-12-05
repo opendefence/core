@@ -5,7 +5,7 @@ from typing import Any, cast
 from unittest.mock import Mock, PropertyMock
 
 import pytest
-from cloudcoil.controller import Context, Controller, ResourceKey, TerminalError, Wait
+from cloudcoil.controller import Context, Controller, Request, ResourceKey, TerminalError, Wait, get_condition
 from cloudcoil.errors import ResourceConflict
 from cloudcoil.models.kubernetes.core.v1 import Service
 from cloudcoil.resources import Resource
@@ -14,6 +14,7 @@ from lib_opendefence_core.models.v1alpha1 import (
     API_VERSION,
     BINDINGS_SYNCED_CONDITION,
     PORTS_READY_CONDITION,
+    READY_CONDITION,
     REFERENCES_RESOLVED_CONDITION,
     Group,
     Integration,
@@ -29,7 +30,7 @@ from lib_opendefence_core.models.v1alpha1.integration import (
     IntegrationPort,
 )
 from opendefence_core.k8s_operator.config import get_operator_config
-from opendefence_core.k8s_operator.controllers import groups, integrations, invites, users
+from opendefence_core.k8s_operator.controllers import groups, integrations, invites, roles, users
 from opendefence_core.k8s_operator.controllers._refs import referrers_of, resolve_refs
 from opendefence_core.k8s_operator.controllers._routes import IngressRoute, Middleware
 from opendefence_core.k8s_operator.controllers.groups import manager_changed, parent_group_changed, reconcile_group
@@ -111,8 +112,8 @@ async def test_reconcile_group_and_invite() -> None:
     invite_ctx = FakeContext({Group: FakeCache([parent]), Role: FakeCache([role])})
     invite = make_invite("onboarding", groups=["root"], roles=["group-admin"])
     await reconcile_invite(invite, cast(Context[Invite], invite_ctx))
-    assert invite_ctx.status == {}
-    assert invite_ctx.conditions[-1] == (REFERENCES_RESOLVED_CONDITION, True, "Resolved", "")
+    assert set(invite_ctx.status) == {"observed_generation"}
+    assert invite_ctx.conditions[-2] == (REFERENCES_RESOLVED_CONDITION, True, "Resolved", "")
 
 
 async def test_reconcile_group_rejects_self_parent() -> None:
@@ -151,7 +152,7 @@ async def test_reconcile_integration_syncs_extra_roles() -> None:
     assert [role.name for role in ctx.ensured] == ["mission-lead"]
     assert cast(Role, ctx.ensured[0]).spec.display_name == "mission-lead"
     assert client.deleted == [(None, "old-role")]
-    assert ctx.conditions[-1][:3] == (REFERENCES_RESOLVED_CONDITION, True, "Resolved")
+    assert ctx.conditions[-2][:3] == (REFERENCES_RESOLVED_CONDITION, True, "Resolved")
 
 
 async def test_reconcile_integration_writes_routes() -> None:
@@ -338,7 +339,40 @@ async def test_reconcile_role_marks_resolved() -> None:
     """Roles have no outgoing refs and report ReferencesResolved."""
     ctx = FakeContext()
     await reconcile_role(make_role("superadmin"), cast(Context[Role], ctx))
-    assert ctx.conditions[-1] == (REFERENCES_RESOLVED_CONDITION, True, "Resolved", "")
+    assert ctx.conditions[-2] == (REFERENCES_RESOLVED_CONDITION, True, "Resolved", "")
+
+
+async def test_reconcile_reports_the_observed_generation() -> None:
+    """Cloudcoil records the generation it reconciled and Ready; the API reads a stale generation as pending."""
+    role = make_role("superadmin")
+    assert role.metadata is not None
+    role.metadata.generation = 3
+    await roles.reconcile(Request(ResourceKey("superadmin"), role))
+    assert role.status is not None
+    assert role.status.observed_generation == 3
+    ready = get_condition(role, READY_CONDITION)
+    assert ready is not None
+    assert ready.status == "True"
+
+
+async def test_reconcile_that_waits_is_not_ready() -> None:
+    """A wait records the generation and its reason, so the conditions of an earlier reconcile do not read as current."""
+    ctx = FakeContext()
+    invite = make_invite("onboarding", groups=["missing"])
+    assert invite.metadata is not None
+    invite.metadata.generation = 2
+    with pytest.raises(Wait):
+        await reconcile_invite(invite, cast(Context[Invite], ctx))
+    assert ctx.status == {"observed_generation": 2}
+    assert ctx.conditions[-1][:3] == (READY_CONDITION, False, "MissingReference")
+
+
+async def test_reconcile_that_fails_is_not_ready() -> None:
+    """An error leaves the conditions of the last good reconcile in place; Ready tells the API not to trust them."""
+    ctx = FakeContext({Group: FakeCache([make_group("eng", parent="ops")])})
+    with pytest.raises(TerminalError):
+        await reconcile_group(make_group("ops", parent="eng"), cast(Context[Group], ctx))
+    assert ctx.conditions[-1] == (READY_CONDITION, False, "ReconcileFailed", "")
 
 
 def test_referrers_of_matches_name_refs() -> None:
@@ -530,7 +564,7 @@ async def test_reconcile_integration_waits_for_each_backend_port_of_a_range() ->
     ctx = FakeContext({Service: FakeCache([backend])})
     with pytest.raises(Wait):
         await reconcile_integration(integration, cast(Context[Integration], ctx))
-    assert ctx.conditions[-1][:3] == (PORTS_READY_CONDITION, False, "BackendNotFound")
+    assert ctx.conditions[-2][:3] == (PORTS_READY_CONDITION, False, "BackendNotFound")
     assert ctx.ensured == []
 
 
@@ -543,7 +577,7 @@ async def test_reconcile_integration_waits_for_a_port_backend() -> None:
     ctx = FakeContext()
     with pytest.raises(Wait):
         await reconcile_integration(integration, cast(Context[Integration], ctx))
-    assert ctx.conditions[-1][:3] == (PORTS_READY_CONDITION, False, "BackendNotFound")
+    assert ctx.conditions[-2][:3] == (PORTS_READY_CONDITION, False, "BackendNotFound")
     assert ctx.ensured == []
 
 
