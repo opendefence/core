@@ -13,7 +13,7 @@ CATEGORIES = ("opendefence",)
 
 # Condition every platform resource reports once its name refs resolve
 REFERENCES_RESOLVED_CONDITION = "ReferencesResolved"
-# Condition the operator sets: True when its last reconcile of this generation completed
+# Condition the controller sets: True when its last reconcile of this generation completed
 READY_CONDITION = "Ready"
 
 
@@ -70,7 +70,7 @@ class PlatformStatus(BaseModel):
     """Ready conditions and observedGeneration for platform resources.
 
     Not a cloudcoil ReconcileStatus: that turns on status reporting in every controller of the kind,
-    also in the controller of an integration. Core's operator writes both fields itself.
+    also in the controller of an integration. Core's controller writes both fields itself.
     """
 
     conditions: Annotated[

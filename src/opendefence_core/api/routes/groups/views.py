@@ -30,7 +30,7 @@ router = APIRouter(prefix="/groups", tags=["groups"], dependencies=[Depends(supe
 
 
 async def _admitted[T](write: Awaitable[T]) -> T:
-    """Report an operator admission denial, such as a parent cycle, as a conflict."""
+    """Report a controller admission denial, such as a parent cycle, as a conflict."""
     try:
         return await write
     except ResourceConflict:

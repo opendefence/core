@@ -110,7 +110,7 @@ spec:
           port: 8080
 ---
 # Integrations create UserBindings in their own namespaces. Status.conditions
-# with type Synced is written by the integration, not this operator.
+# with type Synced is written by the integration, not this controller.
 apiVersion: platform.opendefence.fi/v1alpha1
 kind: UserBinding
 metadata:

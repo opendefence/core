@@ -25,7 +25,7 @@ CERTIFICATE_NOT_ISSUED_MESSAGE = "Certificate not issued yet."
 
 @router.post("/csr", status_code=status.HTTP_202_ACCEPTED, responses=CSR_RESPONSES)
 async def submit_csr(request: CsrRequest, user: JWTUser) -> None:
-    """Store the caller's CSR for the operator to sign under the current approval."""
+    """Store the caller's CSR for the controller to sign under the current approval."""
     if not wants_certificate(user):
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="User is not approved.")
     if approval_used(user):
@@ -47,7 +47,7 @@ async def submit_csr(request: CsrRequest, user: JWTUser) -> None:
 
 @router.get("/chain.pem", response_class=Response, responses=PEM_RESPONSES)
 async def get_certificate(user: JWTUser) -> Response:
-    """Download the caller's issued certificate chain once the operator has accepted it."""
+    """Download the caller's issued certificate chain once the controller has accepted it."""
     ready = get_condition(user, CERTIFICATE_READY_CONDITION)
     if not wants_certificate(user) or ready is None or ready.status != "True":
         raise HTTPException(status.HTTP_409_CONFLICT, detail=CERTIFICATE_NOT_ISSUED_MESSAGE)

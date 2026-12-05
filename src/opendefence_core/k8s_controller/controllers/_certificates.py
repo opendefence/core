@@ -25,7 +25,7 @@ from opendefence_core.certificates import (
     check_csr,
     wants_certificate,
 )
-from opendefence_core.k8s_operator.config import get_operator_config
+from opendefence_core.k8s_controller.config import get_controller_config
 from opendefence_core.naming import CLIENT_CERT_NAMESPACE, CLIENT_ISSUER, user_certificate_name
 
 REVOKED_REASON = "Revoked"
@@ -44,7 +44,7 @@ def new_request(user: User, csr: str) -> CertificateRequest:
         metadata=ObjectMeta(name=user_certificate_name(user), namespace=CLIENT_CERT_NAMESPACE, annotations=approval),
         spec=CertificateRequestSpec(
             request=base64.b64encode(csr.encode()).decode(),
-            duration=get_operator_config().user_certificate_duration,
+            duration=get_controller_config().user_certificate_duration,
             usages=["digital signature", "client auth"],
             issuer_ref=IssuerRef(name=CLIENT_ISSUER, kind="ClusterIssuer", group="cert-manager.io"),
         ),
@@ -104,7 +104,7 @@ def accepted_credential(user: User, request: CertificateRequest) -> dict[str, st
 async def _patch_user(
     user: User, ctx: Context[User], annotations: dict[str, str], *, clear_request: bool = False
 ) -> User:
-    """Write operator annotations and optionally take the pending CSR, in one guarded patch."""
+    """Write controller annotations and optionally take the pending CSR, in one guarded patch."""
     desired = user.model_copy(deep=True)
     if desired.metadata is None:
         raise ValueError(f"User {user.name} has no metadata")

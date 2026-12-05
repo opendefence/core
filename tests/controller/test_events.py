@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, Mock
 import httpx
 from cloudcoil.client import Config
 
-from opendefence_core.k8s_operator.controllers._events import recorder
+from opendefence_core.k8s_controller.controllers._events import recorder
 from tests.factories import make_user
 
 
@@ -21,8 +21,8 @@ def _config(namespace: str) -> Any:
     return config
 
 
-async def test_cluster_scoped_events_use_operator_namespace() -> None:
-    """Cluster-scoped Events live in the operator namespace and name it on regarding."""
+async def test_cluster_scoped_events_use_controller_namespace() -> None:
+    """Cluster-scoped Events live in the controller namespace and name it on regarding."""
     config = _config("opendefence-system")
     user = make_user("bob")
 

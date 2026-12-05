@@ -27,15 +27,15 @@ from opendefence_core.certificates import (
     wants_certificate,
 )
 from opendefence_core.config import Config
-from opendefence_core.k8s_operator import config as operator_config
-from opendefence_core.k8s_operator.controllers._certificates import (
+from opendefence_core.k8s_controller import config as controller_config
+from opendefence_core.k8s_controller.controllers._certificates import (
     EMPTY_CREDENTIALS,
     accepted_credential,
     new_request,
     public_key_fingerprint,
     reconcile_certificate,
 )
-from opendefence_core.k8s_operator.controllers.users import reconcile_user
+from opendefence_core.k8s_controller.controllers.users import reconcile_user
 from opendefence_core.naming import CLIENT_CERT_NAMESPACE, CLIENT_ISSUER, user_certificate_name
 from tests.factories import make_user
 from tests.fakes import FakeClient, FakeContext
@@ -154,8 +154,10 @@ def _deployment(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
 
 def _duration(monkeypatch: pytest.MonkeyPatch, duration: str) -> None:
     """Use another certificate duration for this test."""
-    config = operator_config.Config(user_certificate_duration=duration)
-    monkeypatch.setattr("opendefence_core.k8s_operator.controllers._certificates.get_operator_config", lambda: config)
+    config = controller_config.Config(user_certificate_duration=duration)
+    monkeypatch.setattr(
+        "opendefence_core.k8s_controller.controllers._certificates.get_controller_config", lambda: config
+    )
 
 
 def _annotations(user: User) -> dict[str, str]:
@@ -189,9 +191,9 @@ def test_identity_and_configuration(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.mark.parametrize("duration", ["0h", "-1h", "4months", "", "1s"])
 def test_invalid_duration(duration: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("CORE_OPERATOR_USER_CERTIFICATE_DURATION", duration)
+    monkeypatch.setenv("CORE_CONTROLLER_USER_CERTIFICATE_DURATION", duration)
     with pytest.raises(ValidationError, match="user_certificate_duration"):
-        operator_config.Config()
+        controller_config.Config()
 
 
 def test_deployment_name_fits_the_common_name(monkeypatch: pytest.MonkeyPatch) -> None:

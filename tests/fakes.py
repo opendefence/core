@@ -48,7 +48,7 @@ class FakeClient[T: Resource]:
         return self._objects.pop((namespace, name))
 
     async def patch(self, body: T, operations: list[dict[str, Any]]) -> T:
-        """Apply the guarded metadata patches used by the operator."""
+        """Apply the guarded metadata patches used by the controller."""
         current = await self.get(body.name or "", body.namespace)
         document = current.model_dump(mode="json", by_alias=True, exclude_none=True)
         for operation in operations:

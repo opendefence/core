@@ -46,7 +46,7 @@ async def remove_role(role_id: ObjectId) -> None:
     try:
         await delete_role(role)
     except APIError as exc:
-        # The operator refuses a role that a user, group or invite still names
+        # The controller refuses a role that a user, group or invite still names
         if exc.status_code != status.HTTP_403_FORBIDDEN:
             raise
         raise HTTPException(status.HTTP_409_CONFLICT, detail=str(exc)) from exc

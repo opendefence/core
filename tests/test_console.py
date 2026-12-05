@@ -14,8 +14,8 @@ from pydantic import ValidationError
 from opendefence_core import __version__, naming
 from opendefence_core.cli import console
 from opendefence_core.cli.console import opendefence_core_cli
-from opendefence_core.k8s_operator import config as operator_config
-from opendefence_core.k8s_operator import render
+from opendefence_core.k8s_controller import config as controller_config
+from opendefence_core.k8s_controller import render
 
 ROOT = Path(__file__).resolve().parents[1]
 runner = CliRunner()
@@ -29,11 +29,11 @@ def test_version() -> None:
 
 
 def test_help_lists_commands() -> None:
-    """--help lists the API and operator command groups."""
+    """--help lists the API and controller command groups."""
     result = runner.invoke(opendefence_core_cli, ["--help"])
     assert result.exit_code == 0
     assert "api" in result.output
-    assert "operator" in result.output
+    assert "controller" in result.output
 
 
 def test_api_run_serves_app_with_uvicorn(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -112,44 +112,44 @@ def test_api_invite_reports_a_rejected_invite(monkeypatch: pytest.MonkeyPatch) -
     assert "Creating the invite failed" in result.output
 
 
-def test_operator_run_starts_application(monkeypatch: pytest.MonkeyPatch) -> None:
-    """operator run runs the cloudcoil Application."""
+def test_controller_run_starts_application(monkeypatch: pytest.MonkeyPatch) -> None:
+    """controller run runs the cloudcoil Application."""
     calls: list[list[str]] = []
-    monkeypatch.setattr(console.operator_app, "main", calls.append)
-    result = runner.invoke(opendefence_core_cli, ["operator", "run"])
+    monkeypatch.setattr(console.controller_app, "main", calls.append)
+    result = runner.invoke(opendefence_core_cli, ["controller", "run"])
     assert result.exit_code == 0, result.output
     assert calls == [["run"]]
 
 
-def test_operator_run_rejects_bad_configuration(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A bad operator setting stops operator run before the Application starts."""
+def test_controller_run_rejects_bad_configuration(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A bad controller setting stops controller run before the Application starts."""
     calls: list[list[str]] = []
-    monkeypatch.setattr(console.operator_app, "main", calls.append)
-    monkeypatch.setattr(console, "get_operator_config", operator_config.Config)  # uncached, reads the patched env
-    monkeypatch.setenv("CORE_OPERATOR_USER_CERTIFICATE_DURATION", "5d")
-    result = runner.invoke(opendefence_core_cli, ["operator", "run"])
+    monkeypatch.setattr(console.controller_app, "main", calls.append)
+    monkeypatch.setattr(console, "get_controller_config", controller_config.Config)  # uncached, reads the patched env
+    monkeypatch.setenv("CORE_CONTROLLER_USER_CERTIFICATE_DURATION", "5d")
+    result = runner.invoke(opendefence_core_cli, ["controller", "run"])
     assert isinstance(result.exception, ValidationError)
     assert calls == []
 
 
-def test_operator_render_check_accepts_committed_manifests() -> None:
-    """The committed manifests match the operator code."""
-    result = runner.invoke(opendefence_core_cli, ["operator", "render", "--check", "--root", str(ROOT)])
+def test_controller_render_check_accepts_committed_manifests() -> None:
+    """The committed manifests match the controller code."""
+    result = runner.invoke(opendefence_core_cli, ["controller", "render", "--check", "--root", str(ROOT)])
     assert result.exit_code == 0, result.output
 
 
-def test_operator_render_writes_what_check_expects(tmp_path: Path) -> None:
+def test_controller_render_writes_what_check_expects(tmp_path: Path) -> None:
     """--check fails on missing files; render writes them; --check then passes."""
-    stale = runner.invoke(opendefence_core_cli, ["operator", "render", "--check", "--root", str(tmp_path)])
+    stale = runner.invoke(opendefence_core_cli, ["controller", "render", "--check", "--root", str(tmp_path)])
     assert stale.exit_code == 1
     assert "Out of date" in stale.output
 
-    written = runner.invoke(opendefence_core_cli, ["operator", "render", "--root", str(tmp_path)])
+    written = runner.invoke(opendefence_core_cli, ["controller", "render", "--root", str(tmp_path)])
     assert written.exit_code == 0, written.output
     assert (tmp_path / render.CRDS_PATH).is_file()
-    assert (tmp_path / render.OPERATOR_PATH).is_file()
+    assert (tmp_path / render.CONTROLLER_PATH).is_file()
 
-    fresh = runner.invoke(opendefence_core_cli, ["operator", "render", "--check", "--root", str(tmp_path)])
+    fresh = runner.invoke(opendefence_core_cli, ["controller", "render", "--check", "--root", str(tmp_path)])
     assert fresh.exit_code == 0, fresh.output
 
 
@@ -160,6 +160,6 @@ def test_log_level_flags(monkeypatch: pytest.MonkeyPatch, flags: list[str], leve
     """-v and -vv select info and debug; -l sets the level directly."""
     levels: list[int] = []
     monkeypatch.setattr(console, "init_logging", levels.append)
-    result = runner.invoke(opendefence_core_cli, [*flags, "operator", "render", "--check", "--root", str(ROOT)])
+    result = runner.invoke(opendefence_core_cli, [*flags, "controller", "render", "--check", "--root", str(ROOT)])
     assert result.exit_code == 0, result.output
     assert levels == [level]

@@ -33,7 +33,7 @@ search = "ghcr.io/opendefence/core:{current_major}.{current_minor}.{current_patc
 replace = "ghcr.io/opendefence/core:{new_major}.{new_minor}.{new_patch}-{new_build}"
 
 [[tool.bumpversion.files]]
-filename = "manifests/operator/operator.yaml"
+filename = "manifests/controller/controller.yaml"
 search = "ghcr.io/opendefence/core:{current_major}.{current_minor}.{current_patch}-{current_build}"
 replace = "ghcr.io/opendefence/core:{new_major}.{new_minor}.{new_patch}-{new_build}"
 

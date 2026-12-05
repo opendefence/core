@@ -1,7 +1,7 @@
 kind: ZarfPackageConfig
 metadata:
   name: core
-  description: OpenDefence core operator, REST API, and Traefik middlewares
+  description: OpenDefence core controller, REST API, and Traefik middlewares
 values:
   files:
     - values/values.yaml
@@ -57,20 +57,20 @@ components:
           - manifests/traefik-middlewares/strip-identity-headers.yaml
           - manifests/traefik-middlewares/pass-client-cert.yaml
           - manifests/traefik-middlewares/deny.yaml
-  - name: operator
+  - name: controller
     required: true
     manifests:
-      - name: operator
+      - name: controller
         kustomizations:
-          - manifests/operator
+          - manifests/controller
     healthChecks:
       - apiVersion: cert-manager.io/v1
         kind: Certificate
-        name: core-operator-tls
+        name: core-controller-tls
         namespace: opendefence-system
       - apiVersion: apps/v1
         kind: Deployment
-        name: core-operator
+        name: core-controller
         namespace: opendefence-system
   - name: api
     required: true

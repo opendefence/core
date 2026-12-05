@@ -38,7 +38,7 @@ def _uid(leaf: x509.Certificate) -> str | None:
 async def certificate_user(leaf: x509.Certificate) -> User | None:
     """The User this exact certificate is accepted for now, or None.
 
-    The fingerprint ties the request to the certificate the operator verified,
+    The fingerprint ties the request to the certificate the controller verified,
     so a certificate that only copies the uid and serial is rejected.
     """
     uid = _uid(leaf)

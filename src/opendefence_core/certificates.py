@@ -1,4 +1,4 @@
-"""User certificate rules shared by the operator and the REST API."""
+"""User certificate rules shared by the controller and the REST API."""
 
 import hashlib
 import json

@@ -88,7 +88,7 @@ class UserSpec(BaseModel):
         max_length=8192,
         description=(
             "Pending PEM PKCS#10 request from the user's client. "
-            "The operator consumes it once per approval and clears it."
+            "The controller consumes it once per approval and clears it."
         ),
     )
 
@@ -128,7 +128,7 @@ class User(Resource):
     """Cluster-scoped platform user with an immutable Kubernetes UID.
 
     The name is generated and never changes; the callsign is a mutable label, like
-    displayName on Group and Role. The operator rejects a callsign another user holds.
+    displayName on Group and Role. The controller rejects a callsign another user holds.
     """
 
     spec: UserSpec = Field(description="Desired configuration of the user.")

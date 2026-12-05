@@ -30,7 +30,7 @@ jobs:
       - name: Import the app without dev dependencies
         run: |
           uv sync --locked --no-dev --no-editable
-          .venv/bin/python -I -c 'import opendefence_core.api.app, opendefence_core.k8s_operator.app'
+          .venv/bin/python -I -c 'import opendefence_core.api.app, opendefence_core.k8s_controller.app'
           .venv/bin/opendefence_core --version
 
   ui:
@@ -71,7 +71,7 @@ jobs:
         run: |
           kubectl get pods -A -o wide || true
           kubectl get events -A --sort-by=.metadata.creationTimestamp | tail -n 200 || true
-          kubectl -n opendefence-system logs deploy/core-operator --all-containers --tail=500 || true
+          kubectl -n opendefence-system logs deploy/core-controller --all-containers --tail=500 || true
           kubectl -n opendefence-system logs deploy/core-api --all-containers --tail=500 || true
           kubectl get users.platform.opendefence.fi,groups.platform.opendefence.fi,roles.platform.opendefence.fi,invites.platform.opendefence.fi,integrations.platform.opendefence.fi -o yaml || true
           kubectl get validatingwebhookconfigurations,certificates,certificaterequests -A || true

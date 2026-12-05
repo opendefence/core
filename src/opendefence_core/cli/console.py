@@ -1,4 +1,4 @@
-"""Command line entrypoint for the core operator and REST API."""
+"""Command line entrypoint for the core controller and REST API."""
 
 import asyncio
 import json
@@ -14,9 +14,9 @@ from lib_opendefence_core.logging import init_logging
 from lib_opendefence_core.models.v1alpha1.integration import ROLE_NAME_PATTERN
 from opendefence_core import __version__, config, naming
 from opendefence_core.api.lib.invites import create_admin_invite
-from opendefence_core.k8s_operator import render
-from opendefence_core.k8s_operator.app import app as operator_app
-from opendefence_core.k8s_operator.config import get_operator_config
+from opendefence_core.k8s_controller import render
+from opendefence_core.k8s_controller.app import app as controller_app
+from opendefence_core.k8s_controller.config import get_controller_config
 
 
 def _configure_logging(loglevel: int, verbose: int) -> None:
@@ -40,7 +40,7 @@ def _configure_logging(loglevel: int, verbose: int) -> None:
 )
 @click.option("-v", "--verbose", count=True, help="Shorthand for info/debug loglevel (-v/-vv)")
 def opendefence_core_cli(loglevel: int, verbose: int) -> None:
-    """OpenDefence core: the platform operator and REST API."""
+    """OpenDefence core: the platform controller and REST API."""
     _configure_logging(loglevel, verbose)
 
 
@@ -106,19 +106,19 @@ def api_invite(role: str, display_name: str | None) -> None:
 
 
 @opendefence_core_cli.group()
-def operator() -> None:
-    """Kubernetes operator for the platform.opendefence.fi resources."""
+def controller() -> None:
+    """Kubernetes controller for the platform.opendefence.fi resources."""
 
 
-@operator.command("run")
-def operator_run() -> None:
-    """Run the operator against the current cluster."""
+@controller.command("run")
+def controller_run() -> None:
+    """Run the controller against the current cluster."""
     config.get_core_config()
-    get_operator_config()
-    operator_app.main(["run"])
+    get_controller_config()
+    controller_app.main(["run"])
 
 
-@operator.command("render")
+@controller.command("render")
 @click.option("--check", is_flag=True, help="Fail if the committed files are stale instead of writing them.")
 @click.option(
     "--root",
@@ -127,8 +127,8 @@ def operator_run() -> None:
     show_default=True,
     help="Repository root.",
 )
-def operator_render(check: bool, root: Path) -> None:
-    """Write the CRDs and the operator's deployment manifests from the operator code."""
+def controller_render(check: bool, root: Path) -> None:
+    """Write the CRDs and the controller's deployment manifests from the controller code."""
     if check:
         stale = render.stale_files(root)
         if stale:

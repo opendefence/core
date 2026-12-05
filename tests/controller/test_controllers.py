@@ -29,20 +29,20 @@ from lib_opendefence_core.models.v1alpha1.integration import (
     IntegrationHttpRoute,
     IntegrationPort,
 )
-from opendefence_core.k8s_operator.config import get_operator_config
-from opendefence_core.k8s_operator.controllers import groups, integrations, invites, roles, users
-from opendefence_core.k8s_operator.controllers._refs import referrers_of, resolve_refs
-from opendefence_core.k8s_operator.controllers._routes import IngressRoute, Middleware
-from opendefence_core.k8s_operator.controllers.groups import manager_changed, parent_group_changed, reconcile_group
-from opendefence_core.k8s_operator.controllers.groups import role_changed as group_role_changed
-from opendefence_core.k8s_operator.controllers.integrations import backend_changed, reconcile_integration
-from opendefence_core.k8s_operator.controllers.invites import group_changed as invite_group_changed
-from opendefence_core.k8s_operator.controllers.invites import reconcile_invite
-from opendefence_core.k8s_operator.controllers.invites import role_changed as invite_role_changed
-from opendefence_core.k8s_operator.controllers.roles import reconcile_role
-from opendefence_core.k8s_operator.controllers.users import group_changed as user_group_changed
-from opendefence_core.k8s_operator.controllers.users import reconcile_user, userbinding_changed
-from opendefence_core.k8s_operator.controllers.users import role_changed as user_role_changed
+from opendefence_core.k8s_controller.config import get_controller_config
+from opendefence_core.k8s_controller.controllers import groups, integrations, invites, roles, users
+from opendefence_core.k8s_controller.controllers._refs import referrers_of, resolve_refs
+from opendefence_core.k8s_controller.controllers._routes import IngressRoute, Middleware
+from opendefence_core.k8s_controller.controllers.groups import manager_changed, parent_group_changed, reconcile_group
+from opendefence_core.k8s_controller.controllers.groups import role_changed as group_role_changed
+from opendefence_core.k8s_controller.controllers.integrations import backend_changed, reconcile_integration
+from opendefence_core.k8s_controller.controllers.invites import group_changed as invite_group_changed
+from opendefence_core.k8s_controller.controllers.invites import reconcile_invite
+from opendefence_core.k8s_controller.controllers.invites import role_changed as invite_role_changed
+from opendefence_core.k8s_controller.controllers.roles import reconcile_role
+from opendefence_core.k8s_controller.controllers.users import group_changed as user_group_changed
+from opendefence_core.k8s_controller.controllers.users import reconcile_user, userbinding_changed
+from opendefence_core.k8s_controller.controllers.users import role_changed as user_role_changed
 from tests.factories import (
     make_binding,
     make_group,
@@ -500,7 +500,7 @@ def test_userbinding_changed_requeues_named_user(monkeypatch: pytest.MonkeyPatch
 @pytest.mark.parametrize("service_type", ["LoadBalancer", "NodePort"])
 async def test_reconcile_integration_opens_ports(monkeypatch: pytest.MonkeyPatch, service_type: str) -> None:
     """One <service>-external Service carries every port of a backend. A dropped one is deleted."""
-    monkeypatch.setattr(get_operator_config(), "port_service_type", service_type)
+    monkeypatch.setattr(get_controller_config(), "port_service_type", service_type)
     integration = make_integration("radio")
     integration.spec.network.ingress.ports = [
         IntegrationPort(name="feed", protocol="UDP", public_port=5000, service="relay", port=4000),

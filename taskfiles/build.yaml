@@ -105,13 +105,13 @@ tasks:
       - '{{.CONTAINER_RUNTIME | shellQuote}} save {{printf "%s:%s" .UI_IMAGE .TAG | shellQuote}} | ssh {{.CLOUD_SSH | shellQuote}} sudo k3s ctr images import -'
 
   manifests:
-    desc: Regenerate the CRDs and operator manifests from the operator code
+    desc: Regenerate the CRDs and controller manifests from the controller code
     dir: "{{.TASKFILE_DIR}}/.."
     cmds:
-      - uv run --locked opendefence_core operator render
+      - uv run --locked opendefence_core controller render
 
   manifests:check:
-    desc: Fail if the committed CRDs or operator manifests are stale
+    desc: Fail if the committed CRDs or controller manifests are stale
     dir: "{{.TASKFILE_DIR}}/.."
     cmds:
-      - uv run --locked opendefence_core operator render --check
+      - uv run --locked opendefence_core controller render --check

@@ -110,7 +110,7 @@ def test_me_with_a_client_certificate(users: list[User], groups: list[Group], ro
     [([], ["superadmin"], True), ([], ["operator"], False), (["superadmin"], [], False)],
 )
 async def test_superadmin_user(direct: list[str], effective: list[str], allowed: bool) -> None:
-    """The superadmin role counts once the operator lists it in the status; any other caller is 403."""
+    """The superadmin role counts once the controller lists it in the status; any other caller is 403."""
     user = make_user("user-alpha", roles=direct, effective_roles=effective)
     if allowed:
         assert await dependencies.superadmin_user(user) is user

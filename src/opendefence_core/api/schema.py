@@ -37,7 +37,7 @@ class UserSummary(ApiModel):
 
     @classmethod
     def resolve(cls, refs: Sequence[ObjectRef], users: Mapping[str, User]) -> list[Self]:
-        """References the platform can resolve; the operator reports the rest."""
+        """References the platform can resolve; the controller reports the rest."""
         return [cls.of(users[ref.name]) for ref in refs if ref.name in users]
 
 
@@ -55,7 +55,7 @@ class RoleRef(ApiModel):
 
     @classmethod
     def resolve(cls, refs: Sequence[ObjectRef | ResolvedRef], roles: Mapping[str, Role]) -> list[Self]:
-        """References the platform can resolve; the operator reports the rest."""
+        """References the platform can resolve; the controller reports the rest."""
         return [cls.of(roles[ref.name]) for ref in refs if ref.name in roles]
 
 
@@ -81,5 +81,5 @@ class GroupRef(ApiModel):
 
     @classmethod
     def resolve(cls, refs: Sequence[ObjectRef | ResolvedRef], groups: Mapping[str, Group]) -> list[Self]:
-        """References the platform can resolve; the operator reports the rest."""
+        """References the platform can resolve; the controller reports the rest."""
         return [cls.of(groups[ref.name], groups) for ref in refs if ref.name in groups]

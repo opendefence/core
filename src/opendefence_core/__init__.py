@@ -1,4 +1,4 @@
-"""Runs core operators and REST API for OpenDefence operational platform"""
+"""Runs core controllers and REST API for OpenDefence operational platform"""
 
 from importlib.metadata import version
 

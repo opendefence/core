@@ -17,9 +17,9 @@ from lib_opendefence_core.models.v1alpha1 import (
     is_synced,
 )
 from lib_opendefence_core.models.v1alpha1.user import normalize_callsign
-from opendefence_core.k8s_operator.controllers._certificates import reconcile_certificate
-from opendefence_core.k8s_operator.controllers._events import recorder
-from opendefence_core.k8s_operator.controllers._refs import (
+from opendefence_core.k8s_controller.controllers._certificates import reconcile_certificate
+from opendefence_core.k8s_controller.controllers._events import recorder
+from opendefence_core.k8s_controller.controllers._refs import (
     effective_groups,
     effective_roles,
     mark_resolved,

@@ -5,7 +5,7 @@ from cloudcoil.models.kubernetes.core.v1 import Service, ServicePort, ServiceSpe
 
 from lib_opendefence_core.models.v1alpha1 import Integration
 from lib_opendefence_core.models.v1alpha1.integration import IntegrationPort
-from opendefence_core.k8s_operator.controllers._refs import CachedStore
+from opendefence_core.k8s_controller.controllers._refs import CachedStore
 
 # Most ports that one entry can cover. Each port of a range is one port of the Service.
 MAX_PORT_RANGE = 256

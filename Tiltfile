@@ -21,10 +21,10 @@ for obj in objects:
         # uvicorn reloads source that Tilt syncs in, so the filesystem must be writable
         container['args'] = ['api', 'run', '--reload', '--reload-dir', '/app/src']
         container['securityContext']['readOnlyRootFilesystem'] = False
-    elif obj['metadata']['name'] == 'core-operator':
-        # The operator can't reload in place; give it its own image so Tilt
+    elif obj['metadata']['name'] == 'core-controller':
+        # The controller can't reload in place; give it its own image so Tilt
         # rebuilds and restarts it on change instead of syncing files
-        container['image'] = 'ghcr.io/opendefence/core-operator'
+        container['image'] = 'ghcr.io/opendefence/core-controller'
     elif obj['metadata']['name'] == 'core-ui':
         # Vite serves and hot-reloads the synced source instead of nginx, as
         # the node user, and writes its cache and the generated route tree
@@ -58,7 +58,7 @@ docker_build(
     ],
     **dev_build
 )
-docker_build('ghcr.io/opendefence/core-operator', **dev_build)
+docker_build('ghcr.io/opendefence/core-controller', **dev_build)
 
 docker_build(
     'ghcr.io/opendefence/core-ui-dev',
@@ -74,5 +74,5 @@ docker_build(
 )
 
 k8s_resource('core-api', port_forwards='8000')
-k8s_resource('core-operator', labels=['operator'])
+k8s_resource('core-controller', labels=['controller'])
 k8s_resource('core-ui', labels=['ui'])

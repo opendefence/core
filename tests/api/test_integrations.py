@@ -169,8 +169,8 @@ def test_version_comes_from_the_package(integrations: list[Integration]) -> None
     assert body["version"] == "1.0.0"
 
 
-def test_state_reports_what_the_operator_did(integrations: list[Integration]) -> None:
-    """An integration the operator has not reported on is pending, not ready."""
+def test_state_reports_what_the_controller_did(integrations: list[Integration]) -> None:
+    """An integration the controller has not reported on is pending, not ready."""
     _ = integrations
     cards = {card["name"]: card["state"] for card in client.get("/api/v3/integrations").json()}
     assert cards == {"example": "ready", "example-two": "pending", "example-three": "pending"}

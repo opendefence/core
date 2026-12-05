@@ -4,8 +4,8 @@ from cloudcoil.admission import AdmissionDenied, AdmissionRequest
 from cloudcoil.controller import Context, Controller
 
 from lib_opendefence_core.models.v1alpha1 import Group, Invite, Role, User
-from opendefence_core.k8s_operator.controllers._events import recorder
-from opendefence_core.k8s_operator.controllers._refs import mark_resolved, named_by, reported
+from opendefence_core.k8s_controller.controllers._events import recorder
+from opendefence_core.k8s_controller.controllers._refs import mark_resolved, named_by, reported
 
 roles = Controller(Role, name="roles", events=recorder("roles"))
 

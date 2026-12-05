@@ -132,7 +132,7 @@ export function SystemStatusPopover() {
     return new Date(dataUpdatedAt).toLocaleString();
   };
 
-  // Pending means the operator has not settled the product yet, so its real
+  // Pending means the controller has not settled the product yet, so its real
   // state is no more known than a stale one's.
   const stateOf = (product: Product): ProductState => {
     if (isStale) return "unknown";
