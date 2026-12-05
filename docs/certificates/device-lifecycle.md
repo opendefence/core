@@ -62,6 +62,9 @@ sequenceDiagram
 Approval of the person or of another device never admits a new enrollment. Deployment policy controls approval of subsequent core rollovers. A recovery code permits one download from an existing
 enrollment. Give enrollment and recovery codes distinct purposes and reject cross-use.
 
+For a managed device, an authorized inventory assignment can pre-approve one initial issuance.
+Use the [MDM inventory flow](mdm-inventory.md) to bind that decision to the first device CSR.
+
 ## Core rollover policy
 
 The device authenticates with its active core certificate and submits a signed replacement CSR for its
