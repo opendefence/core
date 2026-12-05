@@ -10,7 +10,12 @@ from cloudcoil.errors import ResourceNotFound
 from cloudcoil.models.kubernetes.core.v1 import Service
 from cloudcoil.resources import Resource
 
-from lib_opendefence_core.models.v1alpha1 import PORTS_READY_CONDITION, Integration, Role, RoleSpec
+from lib_opendefence_core.models.v1alpha1 import (
+    PORTS_READY_CONDITION,
+    Integration,
+    Role,
+    RoleSpec,
+)
 from lib_opendefence_core.models.v1alpha1.integration import IntegrationHttpRoute
 from opendefence_core.config import get_core_config
 from opendefence_core.k8s_operator.config import get_operator_config
@@ -156,6 +161,17 @@ def _owned_by(resource: Resource, integration: Integration) -> bool:
     return any(
         ref.controller and ref.uid == owner.uid and ref.kind == "Integration" for ref in metadata.owner_references or []
     )
+
+
+@integrations.validate(operations=("UPDATE",))
+async def validate_integration_spec_unchanged(request: AdmissionRequest[Integration]) -> None:
+    """Reject a change to the spec, so that an integration cannot ask for more routes or ports after its install."""
+    obj, old = request.resource, request.old_resource
+    if obj is not None and old is not None and obj.spec != old.spec:
+        raise AdmissionDenied(
+            f"The spec of integration {obj.name} cannot change. Delete the Integration and create it again",
+            reason="SpecImmutable",
+        )
 
 
 async def _delete_unwanted(

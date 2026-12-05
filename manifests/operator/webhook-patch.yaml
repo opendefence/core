@@ -30,3 +30,6 @@ webhooks:
   - name: validate-6.core-operator.opendefence-system.cloudcoil.io
     clientConfig:
       caBundle: null
+  - name: validate-7.core-operator.opendefence-system.cloudcoil.io
+    clientConfig:
+      caBundle: null

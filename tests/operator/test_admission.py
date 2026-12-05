@@ -6,7 +6,12 @@ import pytest
 from cloudcoil.admission import AdmissionDenied, AdmissionRequest
 from cloudcoil.resources import Resource
 
-from lib_opendefence_core.models.v1alpha1 import Group, Integration, Role, User
+from lib_opendefence_core.models.v1alpha1 import (
+    Group,
+    Integration,
+    Role,
+    User,
+)
 from lib_opendefence_core.models.v1alpha1.integration import (
     IntegrationHttpRoute,
     IntegrationPort,
@@ -19,6 +24,7 @@ from opendefence_core.k8s_operator.controllers.integrations import (
     validate_integration_entry,
     validate_integration_paths,
     validate_integration_ports,
+    validate_integration_spec_unchanged,
 )
 from opendefence_core.k8s_operator.controllers.roles import validate_role_delete
 from opendefence_core.k8s_operator.controllers.users import validate_user_callsign, validate_user_delete
@@ -501,6 +507,27 @@ async def test_integration_update_that_keeps_its_ports_is_not_checked() -> None:
     )
     await _validate_integration_ports(request)
     assert request.client_calls == 0
+
+
+async def test_integration_spec_cannot_change() -> None:
+    """A write that changes the spec is refused, so an integration cannot ask for more ports after its install."""
+    old = make_integration("example")
+    new = old.model_copy(deep=True)
+    new.spec.network.ingress.ports = _with_ports("example", ("TCP", 5000)).spec.network.ingress.ports
+    request = FakeAdmissionRequest(operation="UPDATE", resource=new, old_resource=old)
+    with pytest.raises(AdmissionDenied) as raised:
+        await validate_integration_spec_unchanged(cast(AdmissionRequest[Integration], request))
+    assert raised.value.reason == "SpecImmutable"
+
+
+async def test_integration_write_that_keeps_the_spec_is_granted() -> None:
+    """A write that leaves the spec alone, such as a new label, is granted."""
+    old = make_integration("example")
+    new = old.model_copy(deep=True)
+    assert new.metadata is not None
+    new.metadata.labels = {"team": "comms"}
+    request = FakeAdmissionRequest(operation="UPDATE", resource=new, old_resource=old)
+    await validate_integration_spec_unchanged(cast(AdmissionRequest[Integration], request))
 
 
 def _with_entry(name: str, entry: str) -> Integration:

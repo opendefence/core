@@ -143,6 +143,7 @@ def test_webhooks_have_ca_injected() -> None:
         ("users", frozenset({"DELETE"})),
         ("roles", frozenset({"DELETE"})),
         ("integrations", frozenset({"CREATE", "UPDATE"})),
+        ("integrations", frozenset({"UPDATE"})),
     }
 
 
