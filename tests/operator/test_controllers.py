@@ -27,8 +27,6 @@ from lib_opendefence_core.models.v1alpha1 import (
 from lib_opendefence_core.models.v1alpha1.integration import (
     IntegrationHttpRoute,
     IntegrationPort,
-    IntegrationPortStatus,
-    IntegrationStatus,
 )
 from opendefence_core.k8s_operator.config import get_operator_config
 from opendefence_core.k8s_operator.controllers import groups, integrations, invites, users
@@ -466,8 +464,8 @@ def test_userbinding_changed_requeues_named_user(monkeypatch: pytest.MonkeyPatch
 
 
 @pytest.mark.parametrize("service_type", ["LoadBalancer", "NodePort"])
-async def test_reconcile_integration_opens_pinned_ports(monkeypatch: pytest.MonkeyPatch, service_type: str) -> None:
-    """One <service>-external Service carries every pinned port of a backend. A dropped one is deleted."""
+async def test_reconcile_integration_opens_ports(monkeypatch: pytest.MonkeyPatch, service_type: str) -> None:
+    """One <service>-external Service carries every port of a backend. A dropped one is deleted."""
     monkeypatch.setattr(get_operator_config(), "port_service_type", service_type)
     integration = make_integration("radio")
     integration.spec.network.ingress.ports = [
@@ -493,16 +491,12 @@ async def test_reconcile_integration_opens_pinned_ports(monkeypatch: pytest.Monk
             | ({"nodePort": 5001} if node else {}),
         ],
     }
-    assert ctx.status["ports"] == [
-        IntegrationPortStatus(name="feed", protocol="UDP", public_port=5000),
-        IntegrationPortStatus(name="control", protocol="TCP", public_port=5001),
-    ]
     assert client.deleted == [("radio", "old-external")]
     assert (PORTS_READY_CONDITION, True, "Opened", "") in ctx.conditions
 
 
 async def test_reconcile_integration_waits_for_a_port_backend() -> None:
-    """A port with no backend Service is reported. Its public port is still in status."""
+    """A port with no backend Service is reported."""
     integration = make_integration("radio")
     integration.spec.network.ingress.ports = [
         IntegrationPort(name="feed", protocol="UDP", public_port=5000, service="relay", port=4000)
@@ -510,59 +504,8 @@ async def test_reconcile_integration_waits_for_a_port_backend() -> None:
     ctx = FakeContext()
     with pytest.raises(Wait):
         await reconcile_integration(integration, cast(Context[Integration], ctx))
-    assert ctx.status["ports"] == [IntegrationPortStatus(name="feed", protocol="UDP", public_port=5000)]
     assert ctx.conditions[-1][:3] == (PORTS_READY_CONDITION, False, "BackendNotFound")
     assert ctx.ensured == []
-
-
-async def test_reconcile_integration_assigns_ports_from_the_pool(monkeypatch: pytest.MonkeyPatch) -> None:
-    """An unpinned port keeps the number in status, or takes a free one that no other Integration holds."""
-    monkeypatch.setattr(get_operator_config(), "port_pool_end", 30003)
-    integration = make_integration("radio")
-    integration.spec.network.ingress.ports = [
-        IntegrationPort(name="feed", protocol="UDP", service="relay", port=4000),
-        IntegrationPort(name="control", protocol="TCP", service="relay", port=4001),
-        IntegrationPort(name="admin", protocol="TCP", service="relay", port=4002),
-    ]
-    integration.status = IntegrationStatus(
-        ports=[IntegrationPortStatus(name="admin", protocol="TCP", public_port=30002)]
-    )
-    other = make_integration("beacon")
-    other.status = IntegrationStatus(ports=[IntegrationPortStatus(name="ping", protocol="UDP", public_port=30000)])
-    backend = make_service("relay", "radio", ports=[(4000, "UDP", "feed"), (4001, "TCP", 8001), (4002, "TCP", 8002)])
-    ctx = FakeContext({Service: FakeCache([backend])}, {Integration: FakeClient([integration, other])})
-    await reconcile_integration(integration, cast(Context[Integration], ctx))
-    numbers = {port.name: port.public_port for port in ctx.status["ports"]}
-    assert numbers["admin"] == 30002
-    assert {numbers["feed"], numbers["control"]} == {30001, 30003}
-    [service] = [item for item in ctx.ensured if isinstance(item, Service)]
-    assert service.spec is not None
-    assert [port.name for port in service.spec.ports or []] == [
-        f"udp-{numbers['feed']}",
-        f"tcp-{numbers['control']}",
-        "tcp-30002",
-    ]
-    assert (PORTS_READY_CONDITION, True, "Opened", "") in ctx.conditions
-
-
-async def test_reconcile_integration_reports_an_exhausted_pool(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A number outside the pool is replaced. A port that the pool has no number for is reported."""
-    monkeypatch.setattr(get_operator_config(), "port_pool_end", 30000)
-    integration = make_integration("radio")
-    integration.spec.network.ingress.ports = [
-        IntegrationPort(name="feed", protocol="TCP", service="relay", port=4000),
-        IntegrationPort(name="control", protocol="TCP", service="relay", port=4001),
-    ]
-    integration.status = IntegrationStatus(
-        ports=[IntegrationPortStatus(name="feed", protocol="TCP", public_port=40000)]
-    )
-    backend = make_service("relay", "radio", ports=[(4000, "TCP", 8000), (4001, "TCP", 8001)])
-    ctx = FakeContext({Service: FakeCache([backend])})
-    with pytest.raises(Wait):
-        await reconcile_integration(integration, cast(Context[Integration], ctx))
-    assert ctx.status["ports"] == [IntegrationPortStatus(name="feed", protocol="TCP", public_port=30000)]
-    assert ctx.conditions[-1][:3] == (PORTS_READY_CONDITION, False, "PoolExhausted")
-    assert [item.name for item in ctx.ensured] == ["relay-external"]
 
 
 def test_backend_changed_requeues_the_integration(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -570,7 +513,9 @@ def test_backend_changed_requeues_the_integration(monkeypatch: pytest.MonkeyPatc
     ready = PropertyMock(return_value=False)
     monkeypatch.setattr(Controller, "ready", ready)
     integration = make_integration("radio")
-    integration.spec.network.ingress.ports = [IntegrationPort(name="feed", protocol="UDP", service="relay", port=4000)]
+    integration.spec.network.ingress.ports = [
+        IntegrationPort(name="feed", protocol="UDP", public_port=5000, service="relay", port=4000)
+    ]
     monkeypatch.setattr(integrations, "cached", Mock(return_value=FakeCache([integration])))
     assert backend_changed(make_service("relay", "radio")) == []
 

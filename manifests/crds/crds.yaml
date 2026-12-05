@@ -527,14 +527,12 @@ spec:
                               title: Protocol
                               type: string
                             publicPort:
+                              description: Port that clients connect to. No other
+                                integration can list it on the same protocol.
                               maximum: 65535
                               minimum: 1024
-                              type: integer
-                              default: null
-                              description: Port that clients connect to. Core assigns
-                                one from its pool when this is unset.
                               title: Publicport
-                              nullable: true
+                              type: integer
                             service:
                               description: Name of the Service in the integration
                                 namespace.
@@ -551,6 +549,7 @@ spec:
                           required:
                           - name
                           - protocol
+                          - publicPort
                           - service
                           - port
                           title: IntegrationPort
@@ -628,37 +627,6 @@ spec:
                 description: Most recent metadata.generation observed by the controller.
                 title: Observedgeneration
                 nullable: true
-              ports:
-                description: Public port of each listed port, assigned or pinned.
-                items:
-                  description: Public port of one listed port.
-                  properties:
-                    name:
-                      description: Name of the port in the spec.
-                      title: Name
-                      type: string
-                    protocol:
-                      description: Transport protocol of the port.
-                      enum:
-                      - TCP
-                      - UDP
-                      title: Protocol
-                      type: string
-                    publicPort:
-                      description: Port that clients connect to.
-                      title: Publicport
-                      type: integer
-                  required:
-                  - name
-                  - protocol
-                  - publicPort
-                  title: IntegrationPortStatus
-                  type: object
-                title: Ports
-                type: array
-                x-kubernetes-list-map-keys:
-                - name
-                x-kubernetes-list-type: map
             title: IntegrationStatus
             type: object
             default: null
