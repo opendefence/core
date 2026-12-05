@@ -178,6 +178,10 @@ The remote must keep its CSS below that attribute, and must not include a CSS re
 Content that the remote moves to `document.body` is outside that element.
 Each Linkerd `Server` that a route reaches needs an `AuthorizationPolicy` for the ServiceAccount `traefik` in `traefik-system`.
 
+An integration can report its health with the `Healthy` condition in the status of its own Integration.
+The API shows an Integration as `degraded` while `Healthy` or `PortsReady` is `False`.
+An Integration with no `Healthy` condition is not degraded.
+
 An integration creates one `UserBinding` per User in its own namespace, naming
 the User in `spec.userRef`, and sets the binding's `Synced` condition to
 `True` once the User is provisioned. The condition must include the current
