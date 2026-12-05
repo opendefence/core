@@ -7,7 +7,7 @@ from cloudcoil.pydantic import BaseModel
 from cloudcoil.resources import Resource
 from pydantic import Field
 
-from lib_opendefence_core.models.v1alpha1.common import API_VERSION, ObjectRef, PlatformStatus, ResolvedRef
+from lib_opendefence_core.models.v1alpha1.common import API_VERSION, CATEGORIES, ObjectRef, PlatformStatus, ResolvedRef
 
 
 class GroupSpec(BaseModel):
@@ -60,6 +60,7 @@ class GroupStatus(PlatformStatus):
     plural="groups",
     scope="Cluster",
     short_names=("odgroup",),
+    categories=CATEGORIES,
 )
 class Group(Resource):
     """Cluster-scoped platform group."""

@@ -5,7 +5,7 @@ from cloudcoil.pydantic import BaseModel
 from cloudcoil.resources import Resource
 from pydantic import Field
 
-from lib_opendefence_core.models.v1alpha1.common import API_VERSION, ObjectRef, PlatformStatus
+from lib_opendefence_core.models.v1alpha1.common import API_VERSION, CATEGORIES, ObjectRef, PlatformStatus
 
 SYNCED_CONDITION = "Synced"
 
@@ -28,6 +28,7 @@ class UserBindingStatus(PlatformStatus):
     plural="userbindings",
     scope="Namespaced",
     short_names=("odub",),
+    categories=CATEGORIES,
     columns=(
         PrinterColumn(name="User", json_path=".spec.userRef.name"),
         PrinterColumn(

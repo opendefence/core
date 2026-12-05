@@ -7,7 +7,7 @@ from cloudcoil.pydantic import BaseModel
 from cloudcoil.resources import Resource
 from pydantic import Field
 
-from lib_opendefence_core.models.v1alpha1.common import API_VERSION, PlatformStatus
+from lib_opendefence_core.models.v1alpha1.common import API_VERSION, CATEGORIES, PlatformStatus
 
 # An extra role's name becomes Role metadata.name
 ROLE_NAME_PATTERN = r"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
@@ -258,6 +258,7 @@ class IntegrationStatus(PlatformStatus):
     plural="integrations",
     scope="Cluster",
     short_names=("odintegration",),
+    categories=CATEGORIES,
 )
 class Integration(Resource):
     """Cluster-scoped record of an installed integration."""

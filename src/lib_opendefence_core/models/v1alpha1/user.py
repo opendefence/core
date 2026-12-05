@@ -8,7 +8,7 @@ from cloudcoil.pydantic import BaseModel
 from cloudcoil.resources import Resource
 from pydantic import Field
 
-from lib_opendefence_core.models.v1alpha1.common import API_VERSION, ObjectRef, PlatformStatus, ResolvedRef
+from lib_opendefence_core.models.v1alpha1.common import API_VERSION, CATEGORIES, ObjectRef, PlatformStatus, ResolvedRef
 
 BINDINGS_SYNCED_CONDITION = "BindingsSynced"
 CERTIFICATE_READY_CONDITION = "CertificateReady"
@@ -122,6 +122,7 @@ class UserStatus(PlatformStatus):
     plural="users",
     scope="Cluster",
     short_names=("oduser",),
+    categories=CATEGORIES,
 )
 class User(Resource):
     """Cluster-scoped platform user with an immutable Kubernetes UID.
