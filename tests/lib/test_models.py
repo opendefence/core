@@ -134,8 +134,8 @@ def test_all_custom_resource_fields_have_descriptions(model: type[Resource]) -> 
 def test_invite_status_does_not_duplicate_spec_references() -> None:
     """Invite status only reports common reconciliation state."""
     properties = _schema(Invite)["properties"]["status"]["properties"]
-    assert "groups" not in properties
-    assert "roles" not in properties
+    assert "effectiveGroups" not in properties
+    assert "effectiveRoles" not in properties
 
 
 def _example_documents() -> list[tuple[Path, dict[str, Any]]]:
