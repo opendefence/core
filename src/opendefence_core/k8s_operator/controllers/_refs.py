@@ -2,14 +2,20 @@
 
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
+from functools import wraps
 from typing import Any, Literal, NoReturn, Protocol
 
 from cloudcoil.admission import AdmissionRequest
-from cloudcoil.controller import ResourceKey, TerminalError, Wait
+from cloudcoil.controller import Context, ResourceKey, TerminalError, Wait
 from cloudcoil.resources import Resource
 
 from lib_opendefence_core.models.v1alpha1 import Group, User
-from lib_opendefence_core.models.v1alpha1.common import REFERENCES_RESOLVED_CONDITION, ObjectRef, ResolvedRef
+from lib_opendefence_core.models.v1alpha1.common import (
+    READY_CONDITION,
+    REFERENCES_RESOLVED_CONDITION,
+    ObjectRef,
+    ResolvedRef,
+)
 
 type ResourceRefs = Sequence[ObjectRef] | ObjectRef | None
 
@@ -26,6 +32,31 @@ class RefContext(Protocol):
     def cached[U: Resource](self, resource: type[U]) -> CachedStore[U]: ...
 
     def condition(self, name: str, status: bool | Literal["Unknown"], *, reason: str, message: str = "") -> None: ...
+
+
+def reported[T: Resource](
+    handler: Callable[[T, Context[T]], Awaitable[None]],
+) -> Callable[[T, Context[T]], Awaitable[None]]:
+    """Record the generation that a reconcile read and whether it completed; the API reads both.
+
+    Cloudcoil saves the status also when the handler waits or fails, and those leave the
+    conditions of the last good reconcile in place.
+    """
+
+    @wraps(handler)
+    async def wrapper(obj: T, ctx: Context[T]) -> None:
+        ctx.set_status(observed_generation=obj.metadata.generation if obj.metadata else None)
+        try:
+            await handler(obj, ctx)
+        except Wait as wait:
+            ctx.condition(READY_CONDITION, False, reason=wait.reason, message=wait.message)
+            raise
+        except Exception:
+            ctx.condition(READY_CONDITION, False, reason="ReconcileFailed")
+            raise
+        ctx.condition(READY_CONDITION, True, reason="Reconciled")
+
+    return wrapper
 
 
 def ref_names(refs: ResourceRefs) -> list[str]:

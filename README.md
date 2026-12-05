@@ -110,6 +110,10 @@ reconciles them:
   deletion of a Role that a User, a Group, or an Invite names in `assignedRoles`,
   unless an Integration owns the Role. With `failurePolicy: Fail`, those
   writes are rejected while the operator is down.
+- Each time the operator reconciles an object, it sets `status.observedGeneration`
+  to the generation that it read. It also sets this field when it must wait or
+  when an error occurs. The `Ready` condition is `True` when the operator
+  completed its work for that generation. The other conditions give the result.
 
 The **REST API** (`opendefence_core api run`, Deployment `core-api`) serves
 under `/api/v3`:
@@ -183,7 +187,7 @@ For that, the integration gives its ServiceAccount a ClusterRole with the `patch
 Kubernetes ignores a change to `spec` in a status write, so this role cannot change the routes or the ports.
 The `spec` of an Integration cannot change after its creation, so an integration cannot ask for more routes or ports later.
 To change the `spec`, delete the Integration and create it again.
-The API shows an Integration as `degraded` while `Healthy` or `PortsReady` is `False`.
+The API shows an Integration as `degraded` while `Healthy`, `PortsReady`, or `Ready` is `False`.
 An Integration with no `Healthy` condition is not degraded.
 
 An integration creates one `UserBinding` per User in its own namespace, naming

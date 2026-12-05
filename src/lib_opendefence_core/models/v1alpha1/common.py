@@ -11,6 +11,8 @@ API_VERSION = "platform.opendefence.fi/v1alpha1"
 
 # Condition every platform resource reports once its name refs resolve
 REFERENCES_RESOLVED_CONDITION = "ReferencesResolved"
+# Condition the operator sets: True when its last reconcile of this generation completed
+READY_CONDITION = "Ready"
 
 
 class PlatformCondition(Condition):
@@ -62,7 +64,11 @@ class ResolvedRef(BaseModel):
 
 
 class PlatformStatus(BaseModel):
-    """Ready conditions and observedGeneration for platform resources."""
+    """Ready conditions and observedGeneration for platform resources.
+
+    Not a cloudcoil ReconcileStatus: that turns on status reporting in every controller of the kind,
+    also in the controller of an integration. Core's operator writes both fields itself.
+    """
 
     conditions: Annotated[list[PlatformCondition], ListType("map", keys=("type",))] = Field(
         default_factory=list,
