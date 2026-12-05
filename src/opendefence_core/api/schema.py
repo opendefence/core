@@ -70,7 +70,7 @@ class GroupRef(ApiModel):
     @classmethod
     def of(cls, group: Group, groups: Mapping[str, Group]) -> Self:
         """Reference to the Group resource, naming its parent by id."""
-        parent = group.spec.parent_ref
+        parent = group.spec.assigned_parent
         target = groups.get(parent.name) if parent else None
         return cls(
             id=id_of(group),

@@ -347,7 +347,7 @@ def test_referrers_of_matches_name_refs() -> None:
     """Reverse mapping finds objects that name the target."""
     alice = make_user("alice", roles=["superadmin"])
     bob = make_user("bob", roles=["group-admin"])
-    keys = referrers_of([alice, bob], lambda user: user.spec.role_refs, make_role("superadmin"))
+    keys = referrers_of([alice, bob], lambda user: user.spec.assigned_roles, make_role("superadmin"))
     assert keys == [ResourceKey("alice")]
 
 

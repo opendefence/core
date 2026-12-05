@@ -18,19 +18,19 @@ class GroupSpec(BaseModel):
         alias="displayName",
         description="Human-readable name of the group.",
     )
-    parent_ref: ObjectRef | None = Field(
+    assigned_parent: ObjectRef | None = Field(
         default=None,
-        alias="parentRef",
+        alias="assignedParent",
         description="Reference to the group that contains this group; omit for a top-level group.",
     )
-    manager_refs: Annotated[list[ObjectRef], ListType("map", keys=("name",))] = Field(
+    assigned_managers: Annotated[list[ObjectRef], ListType("map", keys=("name",))] = Field(
         default_factory=list,
-        alias="managerRefs",
+        alias="assignedManagers",
         description="References to users who manage the group.",
     )
-    role_refs: Annotated[list[ObjectRef], ListType("map", keys=("name",))] = Field(
+    assigned_roles: Annotated[list[ObjectRef], ListType("map", keys=("name",))] = Field(
         default_factory=list,
-        alias="roleRefs",
+        alias="assignedRoles",
         description="References to roles assigned to the group.",
     )
 

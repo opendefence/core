@@ -12,7 +12,7 @@ roles = Controller(Role, name="roles", events=recorder("roles"))
 
 @roles.validate(operations=("DELETE",))
 async def validate_role_delete(request: AdmissionRequest[Role]) -> None:
-    """Reject Role deletes while a User, Group, or Invite names this role in roleRefs."""
+    """Reject Role deletes while a User, Group, or Invite names this role in assignedRoles."""
     name = request.name
     if not name:
         return
@@ -21,9 +21,9 @@ async def validate_role_delete(request: AdmissionRequest[Role]) -> None:
     if any(ref.kind == "Integration" and ref.controller for ref in owners or []):
         return  # Removing an Integration must remove its Roles
     holders = [
-        *await named_by(request, User, lambda obj: obj.spec.role_refs, name),
-        *await named_by(request, Group, lambda obj: obj.spec.role_refs, name),
-        *await named_by(request, Invite, lambda obj: obj.spec.role_refs, name),
+        *await named_by(request, User, lambda obj: obj.spec.assigned_roles, name),
+        *await named_by(request, Group, lambda obj: obj.spec.assigned_roles, name),
+        *await named_by(request, Invite, lambda obj: obj.spec.assigned_roles, name),
     ]
     if holders:
         raise AdmissionDenied(f"Role is still named by: {', '.join(sorted(holders))}", reason="StillReferenced")
