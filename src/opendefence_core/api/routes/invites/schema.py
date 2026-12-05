@@ -84,5 +84,5 @@ class InviteResponse(ApiModel):
 
 
 def _ids(refs: Sequence[ObjectRef], ids: Mapping[str, str]) -> list[str]:
-    """Ids of the referenced objects that exist; the operator reports the rest."""
+    """Ids of the referenced objects that exist; the controller reports the rest."""
     return [ids[ref.name] for ref in refs if ref.name in ids]

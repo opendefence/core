@@ -101,7 +101,7 @@ export function useUpdateGroup(options?: Options<Group, GroupChange>) {
   });
 }
 
-/** Delete a group. The operator refuses while the group has children. */
+/** Delete a group. The controller refuses while the group has children. */
 export function useDeleteGroup(options?: Options<void, string>) {
   return useMutation({
     mutationFn: async (groupId: string) => {
@@ -258,7 +258,7 @@ export function ancestorsOf(group: Group, groups: Group[]): Group[] {
   let parentId = group.parentId;
   while (parentId) {
     const parent = groups.find((candidate) => candidate.id === parentId);
-    // The operator rejects cycles, but never trust one into an endless loop.
+    // The controller rejects cycles, but never trust one into an endless loop.
     if (!parent || found.includes(parent)) break;
     found.push(parent);
     parentId = parent.parentId;

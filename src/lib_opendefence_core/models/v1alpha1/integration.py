@@ -241,7 +241,7 @@ class IntegrationSpec(BaseModel):
     extra_roles: Annotated[list[IntegrationRole], ListType("map", keys=("name",))] = Field(
         default_factory=list,
         alias="extraRoles",
-        description="Roles this integration adds. The operator creates each as a cluster Role.",
+        description="Roles this integration adds. The controller creates each as a cluster Role.",
     )
     network: IntegrationNetwork = Field(
         default_factory=IntegrationNetwork,

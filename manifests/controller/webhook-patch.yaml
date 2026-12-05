@@ -1,0 +1,32 @@
+# cert-manager injects the CA from the controller's Certificate, so drop the
+# placeholder caBundle that cloudcoil needs to render the webhooks.
+# One entry per webhook the controller registers; add one when a controller
+# gains an admission handler.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingWebhookConfiguration
+metadata:
+  name: core-controller.opendefence-system.cloudcoil.io
+  annotations:
+    cert-manager.io/inject-ca-from: opendefence-system/core-controller-tls
+webhooks:
+  - name: validate-0.core-controller.opendefence-system.cloudcoil.io
+    clientConfig:
+      caBundle: null
+  - name: validate-1.core-controller.opendefence-system.cloudcoil.io
+    clientConfig:
+      caBundle: null
+  - name: validate-2.core-controller.opendefence-system.cloudcoil.io
+    clientConfig:
+      caBundle: null
+  - name: validate-3.core-controller.opendefence-system.cloudcoil.io
+    clientConfig:
+      caBundle: null
+  - name: validate-4.core-controller.opendefence-system.cloudcoil.io
+    clientConfig:
+      caBundle: null
+  - name: validate-5.core-controller.opendefence-system.cloudcoil.io
+    clientConfig:
+      caBundle: null
+  - name: validate-6.core-controller.opendefence-system.cloudcoil.io
+    clientConfig:
+      caBundle: null

@@ -1,4 +1,4 @@
-"""Rendered operator manifests: in sync with the code, hardened, and consistent with the package."""
+"""Rendered controller manifests: in sync with the code, hardened, and consistent with the package."""
 
 import json
 import re
@@ -8,8 +8,8 @@ from typing import Any
 
 import yaml
 
-from opendefence_core.k8s_operator.render import CRDS_PATH, IMAGE, OPERATOR_PATH, render
-from opendefence_core.naming import CLIENT_CERT_NAMESPACE, OPERATOR_NAME, OPERATOR_TLS_SECRET, SYSTEM_NAMESPACE
+from opendefence_core.k8s_controller.render import CONTROLLER_PATH, CRDS_PATH, IMAGE, render
+from opendefence_core.naming import CLIENT_CERT_NAMESPACE, CONTROLLER_NAME, CONTROLLER_TLS_SECRET, SYSTEM_NAMESPACE
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -18,8 +18,8 @@ def _documents(path: Path) -> list[dict[str, Any]]:
     return list(yaml.safe_load_all(render()[path]))
 
 
-def _kustomized(path: Path = ROOT / OPERATOR_PATH.parent) -> list[dict[str, Any]]:
-    """The operator manifests as Zarf deploys them, hardened by manifests/operator/kustomization.yaml."""
+def _kustomized(path: Path = ROOT / CONTROLLER_PATH.parent) -> list[dict[str, Any]]:
+    """The controller manifests as Zarf deploys them, hardened by manifests/controller/kustomization.yaml."""
     output = subprocess.run(  # nosec B603 B607
         ["kubectl", "kustomize", str(path)], check=True, capture_output=True, text=True
     ).stdout
@@ -56,43 +56,43 @@ def test_crds() -> None:
     assert "callsign" in schema["properties"]["spec"]["properties"]
 
 
-def test_operator_deployment_is_hardened() -> None:
+def test_controller_deployment_is_hardened() -> None:
     """Non-root, read-only, labelled, and started through the image entrypoint."""
     deployment = _one(_kustomized(), "Deployment")
-    assert deployment["metadata"]["name"] == OPERATOR_NAME
+    assert deployment["metadata"]["name"] == CONTROLLER_NAME
     assert deployment["metadata"]["labels"]["app.kubernetes.io/part-of"] == "opendefence"
     pod = deployment["spec"]["template"]["spec"]
     container = pod["containers"][0]
     assert container["image"] == IMAGE
     assert "command" not in container
-    assert container["args"] == ["operator", "run"]
+    assert container["args"] == ["controller", "run"]
     assert pod["securityContext"]["runAsNonRoot"] is True
     assert container["securityContext"]["readOnlyRootFilesystem"] is True
     assert {mount["name"] for mount in container["volumeMounts"]} == {"webhook-tls", "tmp"}
     volumes = {volume["name"]: volume for volume in pod["volumes"]}
-    assert volumes["webhook-tls"]["secret"]["secretName"] == OPERATOR_TLS_SECRET
+    assert volumes["webhook-tls"]["secret"]["secretName"] == CONTROLLER_TLS_SECRET
 
 
 def test_certificate_settings_are_overridable(tmp_path: Path) -> None:
     """Kustomize changes both the configured lifetime and the Deployment's hashed reference."""
     package = yaml.safe_load((ROOT / "zarf.yaml").read_text())
-    operator = next(component for component in package["components"] if component["name"] == "operator")
-    assert operator["manifests"] == [{"name": "operator", "kustomizations": ["manifests/operator"]}]
+    controller = next(component for component in package["components"] if component["name"] == "controller")
+    assert controller["manifests"] == [{"name": "controller", "kustomizations": ["manifests/controller"]}]
     base = _kustomized()
     config = _one(base, "ConfigMap")
-    assert config["data"] == {"CORE_OPERATOR_USER_CERTIFICATE_DURATION": "2880h"}
+    assert config["data"] == {"CORE_CONTROLLER_USER_CERTIFICATE_DURATION": "2880h"}
     (tmp_path / "kustomization.yaml").write_text(
         yaml.safe_dump(
             {
                 "apiVersion": "kustomize.config.k8s.io/v1beta1",
                 "kind": "Kustomization",
-                "resources": [str((ROOT / OPERATOR_PATH.parent).relative_to(tmp_path, walk_up=True))],
+                "resources": [str((ROOT / CONTROLLER_PATH.parent).relative_to(tmp_path, walk_up=True))],
                 "configMapGenerator": [
                     {
-                        "name": "core-operator-config",
+                        "name": "core-controller-config",
                         "namespace": SYSTEM_NAMESPACE,
                         "behavior": "merge",
-                        "literals": ["CORE_OPERATOR_USER_CERTIFICATE_DURATION=1440h"],
+                        "literals": ["CORE_CONTROLLER_USER_CERTIFICATE_DURATION=1440h"],
                     }
                 ],
             }
@@ -100,7 +100,7 @@ def test_certificate_settings_are_overridable(tmp_path: Path) -> None:
     )
     overlay = _kustomized(tmp_path)
     overridden = _one(overlay, "ConfigMap")
-    assert overridden["data"]["CORE_OPERATOR_USER_CERTIFICATE_DURATION"] == "1440h"
+    assert overridden["data"]["CORE_CONTROLLER_USER_CERTIFICATE_DURATION"] == "1440h"
     assert overridden["metadata"]["name"] != config["metadata"]["name"]
     container = _one(overlay, "Deployment")["spec"]["template"]["spec"]["containers"][0]
     assert [source["configMapRef"]["name"] for source in container["envFrom"]] == [
@@ -109,11 +109,11 @@ def test_certificate_settings_are_overridable(tmp_path: Path) -> None:
     ]
 
 
-def test_operator_rbac() -> None:
+def test_controller_rbac() -> None:
     """Leases for leader election, read-only UserBindings, and no access to private keys."""
-    documents = _documents(OPERATOR_PATH)
+    documents = _documents(CONTROLLER_PATH)
     cluster_role = _one(documents, "ClusterRole")
-    assert cluster_role["metadata"]["name"] == f"{OPERATOR_NAME}.{SYSTEM_NAMESPACE}"
+    assert cluster_role["metadata"]["name"] == f"{CONTROLLER_NAME}.{SYSTEM_NAMESPACE}"
     rules = {tuple(rule["resources"]): rule["verbs"] for rule in cluster_role["rules"]}
     assert rules[("userbindings",)] == ["get", "list", "watch"]
     assert ("userbindings/status",) not in rules
@@ -132,7 +132,7 @@ def test_webhooks_have_ca_injected() -> None:
     """cert-manager injects the webhook CA into each webhook: Group, User, Role and Integration checks."""
     webhook = _one(_kustomized(), "ValidatingWebhookConfiguration")
     annotations = webhook["metadata"]["annotations"]
-    assert annotations["cert-manager.io/inject-ca-from"] == f"{SYSTEM_NAMESPACE}/{OPERATOR_TLS_SECRET}"
+    assert annotations["cert-manager.io/inject-ca-from"] == f"{SYSTEM_NAMESPACE}/{CONTROLLER_TLS_SECRET}"
     assert all("caBundle" not in hook["clientConfig"] for hook in webhook["webhooks"])
     policies = {
         (hook["rules"][0]["resources"][0], frozenset(hook["rules"][0]["operations"])) for hook in webhook["webhooks"]
@@ -146,8 +146,8 @@ def test_webhooks_have_ca_injected() -> None:
     }
 
 
-def test_api_runs_the_operator_image() -> None:
-    """The API Deployment pins the same image as the operator; bump-my-version updates both."""
+def test_api_runs_the_controller_image() -> None:
+    """The API Deployment pins the same image as the controller; bump-my-version updates both."""
     deployment = (ROOT / "manifests" / "api" / "deployment.yaml").read_text()
     assert re.findall(r"image: (\S+)", deployment) == [IMAGE]
 

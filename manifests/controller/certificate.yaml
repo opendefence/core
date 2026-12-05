@@ -1,15 +1,15 @@
-# Serving certificate for the operator's admission webhook. cert-manager
+# Serving certificate for the controller's admission webhook. cert-manager
 # injects its CA into the ValidatingWebhookConfiguration (inject-ca-from).
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
-  name: core-operator-tls
+  name: core-controller-tls
   namespace: opendefence-system
 spec:
-  secretName: core-operator-tls # pragma: allowlist secret
+  secretName: core-controller-tls # pragma: allowlist secret
   dnsNames:
-    - core-operator.opendefence-system.svc
-    - core-operator.opendefence-system.svc.cluster.local
+    - core-controller.opendefence-system.svc
+    - core-controller.opendefence-system.svc.cluster.local
   privateKey:
     algorithm: ECDSA
     size: 256

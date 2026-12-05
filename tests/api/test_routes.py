@@ -233,7 +233,7 @@ def test_csr_stored_on_the_callers_user(monkeypatch: pytest.MonkeyPatch, as_user
 
 @pytest.mark.parametrize("state", ["unready", "not-ready", "revoked", "missing", "pending"])
 def test_pem_not_issued(monkeypatch: pytest.MonkeyPatch, as_user: None, state: str) -> None:
-    """Only a certificate the operator accepted is served."""
+    """Only a certificate the controller accepted is served."""
     _ = as_user
     user = _user(approved=True)
     if state != "unready":

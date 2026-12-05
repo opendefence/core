@@ -1,4 +1,4 @@
-"""Projection of operator conditions into the state the API publishes."""
+"""Projection of controller conditions into the state the API publishes."""
 
 from lib_opendefence_core.models.v1alpha1 import HEALTHY_CONDITION, REFERENCES_RESOLVED_CONDITION, PlatformStatus
 from opendefence_core.api.lib.reconciliation import state_of
@@ -14,7 +14,7 @@ def status(*, resolved: bool, reason: str, observed: int | None = 1) -> Platform
 
 
 def test_missing_status_is_pending() -> None:
-    """A resource the operator has not reported on yet is pending, not degraded."""
+    """A resource the controller has not reported on yet is pending, not degraded."""
     assert state_of(None, 1) == "pending"
 
 
@@ -24,17 +24,17 @@ def test_empty_conditions_are_pending() -> None:
 
 
 def test_resolved_references_are_ready() -> None:
-    """The operator resolved everything the resource declares."""
+    """The controller resolved everything the resource declares."""
     assert state_of(status(resolved=True, reason="Resolved"), 1) == "ready"
 
 
 def test_missing_reference_is_pending() -> None:
-    """An unresolved reference is the operator waiting, not the operator failing."""
+    """An unresolved reference is the controller waiting, not the controller failing."""
     assert state_of(status(resolved=False, reason="MissingReference"), 1) == "pending"
 
 
 def test_other_failures_are_degraded() -> None:
-    """A failure the operator cannot wait out needs changed input."""
+    """A failure the controller cannot wait out needs changed input."""
     assert state_of(status(resolved=False, reason="InvalidSpec"), 1) == "degraded"
 
 

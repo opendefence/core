@@ -3,8 +3,8 @@
 from cloudcoil.controller import Context, Controller, ResourceKey
 
 from lib_opendefence_core.models.v1alpha1 import Group, Invite, Role
-from opendefence_core.k8s_operator.controllers._events import recorder
-from opendefence_core.k8s_operator.controllers._refs import mark_resolved, referrers_of, reported, resolve_refs
+from opendefence_core.k8s_controller.controllers._events import recorder
+from opendefence_core.k8s_controller.controllers._refs import mark_resolved, referrers_of, reported, resolve_refs
 
 invites = Controller(Invite, name="invites", events=recorder("invites"))
 

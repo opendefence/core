@@ -156,12 +156,12 @@ def test_condition_status_allows_only_the_kubernetes_values(model: type[Resource
 
 @pytest.mark.parametrize("model", [User, Group, Role, Invite, Integration])
 def test_reconciled_kinds_print_the_ready_condition(model: type[Resource]) -> None:
-    """kubectl shows Ready for the kinds that the operator reconciles."""
+    """kubectl shows Ready for the kinds that the controller reconciles."""
     columns = {column["name"]: column for column in _version(CRD(model).manifest())["additionalPrinterColumns"]}
     assert columns["Ready"]["jsonPath"] == '.status.conditions[?(@.type=="Ready")].status'
 
 
-def test_status_model_leaves_the_status_report_to_the_operator() -> None:
+def test_status_model_leaves_the_status_report_to_the_controller() -> None:
     """Cloudcoil reports status by itself for a ReconcileStatus model, also in the controller of an integration.
 
     That controller would write the status of a kind that core owns, and would ignore changes that are only in the status.

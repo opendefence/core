@@ -7,14 +7,14 @@ from cloudcoil.controller import EventRecorder
 from cloudcoil.resources import Resource
 
 
-class OperatorEventRecorder(EventRecorder):
-    """Record Events in the operator namespace for cluster-scoped objects.
+class ControllerEventRecorder(EventRecorder):
+    """Record Events in the controller namespace for cluster-scoped objects.
 
     Kubernetes rejects ``events.k8s.io/v1`` Events whose ``regarding.namespace``
     is empty unless they live in ``default`` or ``kube-system``. Cloudcoil omits
     that field for cluster-scoped objects, then posts the Event into
-    ``Config.namespace`` (the operator namespace), which the API rejects. Copy
-    the operator namespace onto a throwaway object so ``regarding.namespace``
+    ``Config.namespace`` (the controller namespace), which the API rejects. Copy
+    the controller namespace onto a throwaway object so ``regarding.namespace``
     matches the Event namespace.
     """
 
@@ -31,6 +31,6 @@ class OperatorEventRecorder(EventRecorder):
         return await super().emit(resource, reason, message, **kwargs)
 
 
-def recorder(name: str) -> OperatorEventRecorder:
+def recorder(name: str) -> ControllerEventRecorder:
     """Return the EventRecorder cloudcoil would create for a named controller."""
-    return OperatorEventRecorder(f"opendefence/{name}")
+    return ControllerEventRecorder(f"opendefence/{name}")

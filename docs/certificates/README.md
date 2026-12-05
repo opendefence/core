@@ -11,7 +11,7 @@ The client generates the key pair, and the server never holds a private key.
 2. An administrator checks the approval code and sets `approvedAt`.
 3. `GET /api/v3/enrollment` returns `certificateCommonName` and `certificateUri` after approval.
 4. The client sends a CSR for that identity with `POST /api/v3/certificates/csr`.
-5. The operator consumes the approval and creates the CertificateRequest `user-<resource-name>`
+5. The controller consumes the approval and creates the CertificateRequest `user-<resource-name>`
    in `opendefence-client-certs`. cert-manager signs it with `core-client-issuer`.
 6. `GET /api/v3/certificates/chain.pem` returns the leaf certificate and the CA.
 7. `GET https://app.<domain>/api/v3/users/me` with the client certificate returns the caller.
@@ -112,7 +112,7 @@ The `CertificateReady` condition reason associated with a `User` shows progress:
 | ---------------------------- | ------------------------------------------------------------------- |
 | `PendingApproval`            | The User is not approved.                                           |
 | `Revoked`                    | The User is revoked.                                                |
-| `AwaitingRequest`            | The approval is fresh. The operator waits for a CSR.                |
+| `AwaitingRequest`            | The approval is fresh. The controller waits for a CSR.              |
 | `InvalidRequest`             | The stored CSR is not valid. The message tells why. Send a new CSR. |
 | `Issuing`                    | cert-manager has not signed the request yet.                        |
 | `Issued`                     | The certificate is verified and accepted.                           |
@@ -129,7 +129,7 @@ keep the certificate. A new User UID needs a new certificate.
 
 ## Accepted credentials
 
-The operator sets `platform.opendefence.fi/accepted-credentials` on the User to `{"version":1,"accepted":[...]}`.
+The controller sets `platform.opendefence.fi/accepted-credentials` on the User to `{"version":1,"accepted":[...]}`.
 Each record has `fingerprintSha256` (SHA-256 of the leaf DER), `serial` (lowercase hex),
 `issuerId` (`sha256:` and SHA-256 of the CA public key SPKI), `notBefore`, and `notAfter` (RFC 3339).
 Integrations accept only a certificate with a listed fingerprint, inside its validity window.
@@ -144,11 +144,11 @@ The default duration is `2880h` (120 days). Override it in a Kustomize overlay:
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - ../../manifests/operator
+  - ../../manifests/controller
 configMapGenerator:
-  - name: core-operator-config
+  - name: core-controller-config
     namespace: opendefence-system
     behavior: merge
     literals:
-      - CORE_OPERATOR_USER_CERTIFICATE_DURATION=2880h
+      - CORE_CONTROLLER_USER_CERTIFICATE_DURATION=2880h
 ```

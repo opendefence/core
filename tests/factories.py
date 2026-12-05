@@ -79,7 +79,7 @@ def make_user(
     """User with a stable UUID and resource version.
 
     The callsign is independent of the name; pass it when it matters.
-    The effective roles and groups go in the status, as the operator writes them.
+    The effective roles and groups go in the status, as the controller writes them.
     """
     return User(
         api_version=API_VERSION,
@@ -125,7 +125,7 @@ def make_client_certificate(
 
 
 def accept_certificate(user: User, certificate: x509.Certificate) -> None:
-    """Publish the certificate as the user's accepted credential, as the operator does."""
+    """Publish the certificate as the user's accepted credential, as the controller does."""
     assert user.metadata is not None
     entry = {
         "fingerprintSha256": certificate.fingerprint(hashes.SHA256()).hex(),

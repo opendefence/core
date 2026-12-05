@@ -240,7 +240,7 @@ def test_manager_must_be_a_user(groups: list[Group]) -> None:
 
 
 def test_admission_denial_is_a_conflict(groups: list[Group], monkeypatch: pytest.MonkeyPatch) -> None:
-    """The operator rejecting a parent cycle is a conflict, not a 500."""
+    """The controller rejecting a parent cycle is a conflict, not a 500."""
     _ = groups
 
     async def denied(self: Group, dry_run: bool = False) -> Group:
