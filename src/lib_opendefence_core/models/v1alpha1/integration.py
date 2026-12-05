@@ -163,12 +163,11 @@ class IntegrationPort(BaseModel):
     protocol: Literal["TCP", "UDP"] = Field(
         description="Transport protocol of the port.",
     )
-    public_port: int | None = Field(
-        default=None,
+    public_port: int = Field(
         alias="publicPort",
         ge=1024,
         le=65535,
-        description="Port that clients connect to. Core assigns one from its pool when this is unset.",
+        description="Port that clients connect to. No other integration can list it on the same protocol.",
     )
     service: str = Field(
         min_length=1,
@@ -238,21 +237,8 @@ class IntegrationSpec(BaseModel):
     )
 
 
-class IntegrationPortStatus(BaseModel):
-    """Public port of one listed port."""
-
-    name: str = Field(description="Name of the port in the spec.")
-    protocol: Literal["TCP", "UDP"] = Field(description="Transport protocol of the port.")
-    public_port: int = Field(alias="publicPort", description="Port that clients connect to.")
-
-
 class IntegrationStatus(PlatformStatus):
-    """Ready conditions and public ports of an integration. Integrations have no outgoing references."""
-
-    ports: Annotated[list[IntegrationPortStatus], ListType("map", keys=("name",))] = Field(
-        default_factory=list,
-        description="Public port of each listed port, assigned or pinned.",
-    )
+    """Ready conditions of an integration. Integrations have no outgoing references."""
 
 
 @custom_resource(

@@ -10,8 +10,6 @@ from lib_opendefence_core.models.v1alpha1 import Group, Integration, Role, User
 from lib_opendefence_core.models.v1alpha1.integration import (
     IntegrationHttpRoute,
     IntegrationPort,
-    IntegrationPortStatus,
-    IntegrationStatus,
     ProductInfo,
     ProductModuleFederation,
     ProductUi,
@@ -419,7 +417,7 @@ async def test_integration_blocks_only_paths_below_its_route(blocked: str, grant
         assert raised.value.reason == "PathReserved"
 
 
-def _with_ports(name: str, *ports: tuple[str, int | None]) -> Integration:
+def _with_ports(name: str, *ports: tuple[str, int]) -> Integration:
     """Integration with one port to a made-up Service for each protocol and public port."""
     integration = make_integration(name)
     integration.spec.network.ingress.ports = [
@@ -435,18 +433,17 @@ async def _validate_integration_ports(request: FakeAdmissionRequest[Integration]
     await validate_integration_ports(cast(AdmissionRequest[Integration], request))
 
 
-async def test_integration_may_pin_a_free_port() -> None:
-    """A port that no other Integration sets is granted, also in the pool. The same number on the other protocol is free."""
-    wanted = _with_ports("example", ("TCP", 5000), ("UDP", 5000), ("TCP", 30000), ("TCP", None))
-    other = _with_ports("other", ("UDP", 5001), ("TCP", None))
+async def test_integration_may_list_a_free_port() -> None:
+    """A port that no other Integration lists is granted. One Integration can list a number on both protocols."""
+    wanted = _with_ports("example", ("TCP", 5000), ("UDP", 5000), ("TCP", 30000))
+    other = _with_ports("other", ("UDP", 5001), ("UDP", 30001))
     await _validate_integration_ports(FakeAdmissionRequest(resource=wanted, objects=[other, wanted]))
 
 
-@pytest.mark.parametrize("own", [[("TCP", 5000), ("TCP", 5000)], [("TCP", 5001)], [("TCP", 30000)]])
-async def test_integration_cannot_pin_a_taken_port(own: list[tuple[str, int]]) -> None:
-    """A protocol and port that is listed twice, or that another Integration sets or holds from the pool, is refused."""
-    other = _with_ports("other", ("TCP", 5001), ("TCP", None))
-    other.status = IntegrationStatus(ports=[IntegrationPortStatus(name="port-1", protocol="TCP", public_port=30000)])
+@pytest.mark.parametrize("own", [[("TCP", 5000), ("TCP", 5000)], [("TCP", 5001)], [("UDP", 5001)]])
+async def test_integration_cannot_list_a_taken_port(own: list[tuple[str, int]]) -> None:
+    """A protocol and port that is listed twice is refused. So is a number that another Integration lists."""
+    other = _with_ports("other", ("TCP", 5001))
     with pytest.raises(AdmissionDenied) as raised:
         await _validate_integration_ports(FakeAdmissionRequest(resource=_with_ports("example", *own), objects=[other]))
     assert raised.value.reason == "PortTaken"
