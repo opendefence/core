@@ -8,7 +8,7 @@ from cloudcoil.pydantic import BaseModel
 from cloudcoil.resources import Resource
 from pydantic import Field
 
-from lib_opendefence_core.models.v1alpha1.common import API_VERSION, ObjectRef, PlatformStatus
+from lib_opendefence_core.models.v1alpha1.common import API_VERSION, CATEGORIES, ObjectRef, PlatformStatus
 
 
 class InviteSpec(BaseModel):
@@ -63,6 +63,7 @@ class InviteStatus(PlatformStatus):
     plural="invites",
     scope="Cluster",
     short_names=("odinvite",),
+    categories=CATEGORIES,
 )
 class Invite(Resource):
     """Cluster-scoped platform invite."""

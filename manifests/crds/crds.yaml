@@ -14,6 +14,8 @@ spec:
     listKind: GroupList
     shortNames:
     - odgroup
+    categories:
+    - opendefence
   versions:
   - name: v1alpha1
     served: true
@@ -130,6 +132,10 @@ spec:
                       type: string
                     status:
                       description: Whether the condition is True, False, or Unknown.
+                      enum:
+                      - 'True'
+                      - 'False'
+                      - Unknown
                       title: Status
                       type: string
                     type:
@@ -242,6 +248,10 @@ spec:
       type: string
       priority: 0
       jsonPath: .spec.displayName
+    - name: Ready
+      type: string
+      priority: 0
+      jsonPath: .status.conditions[?(@.type=="Ready")].status
     - name: Age
       type: date
       priority: 0
@@ -261,6 +271,8 @@ spec:
     listKind: IntegrationList
     shortNames:
     - odintegration
+    categories:
+    - opendefence
   versions:
   - name: v1alpha1
     served: true
@@ -614,6 +626,10 @@ spec:
                       type: string
                     status:
                       description: Whether the condition is True, False, or Unknown.
+                      enum:
+                      - 'True'
+                      - 'False'
+                      - Unknown
                       title: Status
                       type: string
                     type:
@@ -658,6 +674,10 @@ spec:
       type: string
       priority: 0
       jsonPath: .spec.version
+    - name: Ready
+      type: string
+      priority: 0
+      jsonPath: .status.conditions[?(@.type=="Ready")].status
     - name: Age
       type: date
       priority: 0
@@ -677,6 +697,8 @@ spec:
     listKind: InviteList
     shortNames:
     - odinvite
+    categories:
+    - opendefence
   versions:
   - name: v1alpha1
     served: true
@@ -813,6 +835,10 @@ spec:
                       type: string
                     status:
                       description: Whether the condition is True, False, or Unknown.
+                      enum:
+                      - 'True'
+                      - 'False'
+                      - Unknown
                       title: Status
                       type: string
                     type:
@@ -863,6 +889,10 @@ spec:
       type: date
       priority: 0
       jsonPath: .spec.validUntil
+    - name: Ready
+      type: string
+      priority: 0
+      jsonPath: .status.conditions[?(@.type=="Ready")].status
     - name: Used
       type: integer
       priority: 0
@@ -886,6 +916,8 @@ spec:
     listKind: RoleList
     shortNames:
     - odrole
+    categories:
+    - opendefence
   versions:
   - name: v1alpha1
     served: true
@@ -946,6 +978,10 @@ spec:
                       type: string
                     status:
                       description: Whether the condition is True, False, or Unknown.
+                      enum:
+                      - 'True'
+                      - 'False'
+                      - Unknown
                       title: Status
                       type: string
                     type:
@@ -986,6 +1022,10 @@ spec:
       type: string
       priority: 0
       jsonPath: .spec.displayName
+    - name: Ready
+      type: string
+      priority: 0
+      jsonPath: .status.conditions[?(@.type=="Ready")].status
     - name: Age
       type: date
       priority: 0
@@ -1005,6 +1045,8 @@ spec:
     listKind: UserBindingList
     shortNames:
     - odub
+    categories:
+    - opendefence
   versions:
   - name: v1alpha1
     served: true
@@ -1083,6 +1125,10 @@ spec:
                       type: string
                     status:
                       description: Whether the condition is True, False, or Unknown.
+                      enum:
+                      - 'True'
+                      - 'False'
+                      - Unknown
                       title: Status
                       type: string
                     type:
@@ -1146,6 +1192,8 @@ spec:
     listKind: UserList
     shortNames:
     - oduser
+    categories:
+    - opendefence
   versions:
   - name: v1alpha1
     served: true
@@ -1295,6 +1343,10 @@ spec:
                       type: string
                     status:
                       description: Whether the condition is True, False, or Unknown.
+                      enum:
+                      - 'True'
+                      - 'False'
+                      - Unknown
                       title: Status
                       type: string
                     type:
@@ -1443,6 +1495,10 @@ spec:
       type: date
       priority: 0
       jsonPath: .spec.approvedAt
+    - name: Ready
+      type: string
+      priority: 0
+      jsonPath: .status.conditions[?(@.type=="Ready")].status
     - name: Age
       type: date
       priority: 0
