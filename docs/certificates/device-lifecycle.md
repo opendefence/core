@@ -1,0 +1,111 @@
+# Certificate lifecycle for device enrollments
+
+This document defines the target behavior. The CloudCoil schemas define the storage contract.
+The existing certificate endpoints and controllers still implement the [single-certificate flow](README.md).
+
+## Identity and issuance
+
+One User represents a person. The User owns the callsign, roles and group memberships.
+Each device has a separate enrollment under that User. Core assigns the enrollment ID.
+Bind enrollment and recovery to the immutable User UID and the device ID.
+Authorize a new enrollment before issuing credentials. Give each device its own keypair.
+Two copies of the same PFX identify the same enrollment.
+
+Store enrollments in `User.spec.enrollments`. Each enrollment has its own CSR, approval and revocation time.
+Keep the existing fields readable during migration. Assign the existing verified unnumbered request
+to the first enrollment as counter zero. Preserve existing client access during this transition.
+
+Core issues one cert-manager CertificateRequest per approved issuance. Name it
+`<user_id>-<counter>`, using the immutable User resource name. Allocate counters across all devices of
+that User. Reserve the next counter and the device's pending issuance together with a guarded update.
+Record the consumed approval so a retry uses the reservation exactly once. Never reuse a deleted counter.
+Bind each request and any key Secret to the User UID, enrollment and issuance.
+Keep private keys in protected storage. Store only references and public metadata in the CRDs.
+
+## Independent rollover
+
+Each device has one current certificate per issuer. During a configurable overlap, its current and
+pending certificates can both authenticate. Downloading a replacement does not confirm installation.
+
+| Issuer | Confirmation                                                                                                                                                                                               | Retirement                                                                                                                 |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Core   | The user confirms through the enrollment UI, or a native helper calls the confirmation endpoint. Bind confirmation to proof of possession of the pending core credential, for example mTLS with that leaf. | Core promotes the pending counter and withdraws and deletes the previous core request for this device.                     |
+| TAK    | The device downloads and imports its new TAK client ZIP. TAK observes a successful authenticated connection with the pending TAK fingerprint.                                                              | TAK promotes that certificate and withdraws and deletes its previous credential for this device. No extra click is needed. |
+
+Match confirmation to the exact User UID, enrollment, issuer and pending issuance.
+Use a guarded update so retries are harmless and delayed confirmations cannot retire a later credential.
+If the overlap expires, withdraw the unconfirmed replacement and keep the current certificate until
+its own expiry or revocation. A phone can finish TAK rollover while its core rollover is pending.
+Neither event changes the tablet. The [native helper prototype](https://github.com/pvarki/native_mobile_app_test)
+illustrates device-local key handling.
+
+## Download and recovery
+
+For enrollment and recovery downloads, select the highest numeric **eligible core counter on the selected device**.
+Check the live request, ownership, approval, certificate validity and current or pending state.
+Serve the previous eligible certificate while issuance is incomplete. If none qualifies, return the existing
+certificate-unavailable response. Keep the existing PEM endpoint compatible.
+
+If core holds the matching private key, return a password-protected PFX with the leaf, chain and key.
+Use the User's callsign at download time for both first download and recovery. If a recorded core-held key
+is missing or does not match, fail before consuming a recovery grant. For client-held keys return the PEM chain.
+A lost client-held key requires a new CSR.
+
+An admin can grant one download to an active enrollment. Bind the code to its User UID and device ID.
+Generate a high-entropy code, return it once and store only its digest and expiry in protected core state.
+Keep the plaintext out of URLs, logs and annotations. Allow one outstanding code per enrollment.
+A replacement invalidates the previous grant. At redemption, check expiry and revocation and resolve the
+latest eligible credential again. Prepare the payload, then atomically consume the grant before sending it.
+Concurrent redemption must yield at most one download. An admin can replace a grant after a lost response.
+The proposed initial lifetime is 15 minutes.
+
+## Revocation and integration ownership
+
+Deleting a certificate resource revokes that issuance. Device revocation withdraws both current and
+pending core credentials for that enrollment. Whole-User revocation immediately denies all core credentials,
+downloads and recovery grants. Core reconciles deletion of all owned certificate requests and associated
+key material, including legacy and pending issuances. Retry cleanup after partial failures.
+
+Each integration runs its own namespaced issuer under the deployment root, on a separate branch from the
+User CA. It owns its certificate resources and its entries in `Integration.status.acceptedCredentials`.
+Each entry identifies the person, device, leaf fingerprint, rollover phase and immutable request reference.
+Resolve the request only in the integration's own namespace. Preserve these entries when core updates health.
+User fingerprint annotations are a derived view for consumers such as TAKServer to map certificates to
+callsigns and groups. Never use annotations as evidence of validity.
+
+Integrations disconnect existing sessions. Without a wipe feature, withdraw credentials, delete resources and
+disconnect immediately on revocation. With remote wipe, retain only the access needed for delivery.
+On confirmed delivery, withdraw credentials, delete resources and disconnect. Each integration sets its
+own configurable deadline and handles offline devices. A still-accepted integration credential can remain
+valid through User revocation or deletion while the integration completes its wipe.
+
+## OCSP and TLS
+
+Core signs every OCSP response. Each integration issuer can delegate OCSP signing to a core-controlled
+responder key. The integration keeps its CA key. Identify an issuer by the OCSP issuer hashes and look up
+the serial within that issuer. Verify the leaf fingerprint against the live public certificate. For core
+certificates also check User and enrollment validity. For integration certificates require both the owning
+integration's acceptance entry and its live verified resource. Reject an absent credential for a known
+issuer. A source outage produces a responder error. An unrelated issuer cannot attest to the same serial.
+See [RFC 6960](https://www.rfc-editor.org/rfc/rfc6960).
+
+Prefer rejection at TLS negotiation before the API receives a request. Require a fresh GOOD verdict.
+Start evaluation with response caching disabled and 30-second signed validity. Target rejection on new
+connections within 60 seconds of authoritative withdrawal. Bound any cache by its configured limit
+and the signed nextUpdate. Verify full and resumed handshakes, clock tolerance, load and fail-closed
+behavior on the actual TLS listener. Application checks provide a second line of enforcement.
+
+Expose all timeouts and lifetimes through environment or equivalent deployment settings. Include certificate
+and delegation lifetimes, rollover overlap, grant expiry, OCSP validity, cache duration, lookup timeout and
+each integration's wipe deadline. The timing values above are evaluation defaults.
+
+## Acceptance checks for implementation
+
+- Rotate the phone's TAK certificate while the phone's core and tablet's credentials remain usable.
+  Then confirm core rollover twice and deliver a stale confirmation for a previous issuance.
+- Race counter reservations and recovery redemptions. Test a pending timeout and deletion of the latest
+  request. Recover the selected device after a callsign change and verify the PFX key matches its leaf.
+- Revoke a person with multiple devices. Verify core cleanup, independent wipe delivery and subsequent
+  withdrawal of the integration certificate. Leave stale annotations in place during the test.
+- Use equal serials under different issuers. Test deletion, status withdrawal and source outage.
+  Measure the last successful TLS handshake after revocation and check that rejected traffic never reaches the API.

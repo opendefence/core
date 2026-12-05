@@ -878,6 +878,65 @@ spec:
                 description: Most recent metadata.generation observed by the controller.
                 title: Observedgeneration
                 nullable: true
+              acceptedCredentials:
+                description: Integration-owned device certificate fingerprints.
+                items:
+                  description: A live device credential accepted by this integration.
+                  properties:
+                    userUid:
+                      description: Immutable UID of the person.
+                      minLength: 1
+                      title: Useruid
+                      type: string
+                    deviceId:
+                      description: Stable device enrollment ID under this User.
+                      minLength: 1
+                      title: Deviceid
+                      type: string
+                    fingerprintSha256:
+                      description: Lowercase SHA-256 digest of the DER leaf.
+                      pattern: ^[0-9a-f]{64}$
+                      title: Fingerprintsha256
+                      type: string
+                    requestRef:
+                      description: Name and UID of the issuing CertificateRequest
+                        in the integration namespace.
+                      properties:
+                        name:
+                          description: Kubernetes resource name of the platform object.
+                          minLength: 1
+                          title: Name
+                          type: string
+                        uid:
+                          description: Kubernetes UID of the platform object.
+                          minLength: 1
+                          title: Uid
+                          type: string
+                      required:
+                      - name
+                      - uid
+                      title: ResolvedRef
+                      type: object
+                    phase:
+                      description: Rollover state assigned by the issuing integration.
+                      enum:
+                      - Current
+                      - Pending
+                      title: Phase
+                      type: string
+                  required:
+                  - userUid
+                  - deviceId
+                  - fingerprintSha256
+                  - requestRef
+                  - phase
+                  title: IntegrationCredential
+                  type: object
+                title: Acceptedcredentials
+                type: array
+                x-kubernetes-list-map-keys:
+                - fingerprintSha256
+                x-kubernetes-list-type: map
             title: IntegrationStatus
             type: object
             default: null
@@ -1409,6 +1468,47 @@ spec:
           spec:
             description: Desired configuration of the user.
             properties:
+              enrollments:
+                description: Devices that belong to this person, keyed by stable enrollment
+                  ID.
+                items:
+                  description: One device enrolled for this User.
+                  properties:
+                    deviceId:
+                      description: Stable ID assigned to this enrollment by core.
+                      minLength: 1
+                      title: Deviceid
+                      type: string
+                    revokedAt:
+                      format: date-time
+                      type: string
+                      default: null
+                      description: Time of device revocation.
+                      title: Revokedat
+                      nullable: true
+                    certificateApprovedAt:
+                      format: date-time
+                      type: string
+                      default: null
+                      description: Time of approval for one core certificate issuance.
+                      title: Certificateapprovedat
+                      nullable: true
+                    certificateSigningRequest:
+                      maxLength: 8192
+                      type: string
+                      default: null
+                      description: Pending PEM CSR for this device.
+                      title: Certificatesigningrequest
+                      nullable: true
+                  required:
+                  - deviceId
+                  title: DeviceEnrollment
+                  type: object
+                title: Enrollments
+                type: array
+                x-kubernetes-list-map-keys:
+                - deviceId
+                x-kubernetes-list-type: map
               callsign:
                 description: Mutable callsign displayed for the user, stored as typed
                   and unique without regard to case. It starts with a letter or a
@@ -1559,6 +1659,61 @@ spec:
                 description: Most recent metadata.generation observed by the controller.
                 title: Observedgeneration
                 nullable: true
+              lastCertificateCounter:
+                minimum: 0
+                type: integer
+                default: null
+                description: Largest core issuance counter reserved for this User.
+                title: Lastcertificatecounter
+                nullable: true
+              deviceCertificates:
+                description: Core issuance state for each device.
+                items:
+                  description: Core issuance counters for one enrollment.
+                  properties:
+                    deviceId:
+                      description: ID of the device enrollment.
+                      minLength: 1
+                      title: Deviceid
+                      type: string
+                    consumedApprovalAt:
+                      format: date-time
+                      type: string
+                      default: null
+                      description: Device approval consumed by the last counter reservation.
+                      title: Consumedapprovalat
+                      nullable: true
+                    currentCounter:
+                      minimum: 0
+                      type: integer
+                      default: null
+                      description: Counter of the active core certificate. Zero is
+                        legacy.
+                      title: Currentcounter
+                      nullable: true
+                    pendingCounter:
+                      minimum: 1
+                      type: integer
+                      default: null
+                      description: Reserved counter of the proposed replacement.
+                      title: Pendingcounter
+                      nullable: true
+                    pendingExpiresAt:
+                      format: date-time
+                      type: string
+                      default: null
+                      description: Deadline for confirmation of the pending certificate.
+                      title: Pendingexpiresat
+                      nullable: true
+                  required:
+                  - deviceId
+                  title: DeviceCertificateStatus
+                  type: object
+                title: Devicecertificates
+                type: array
+                x-kubernetes-list-map-keys:
+                - deviceId
+                x-kubernetes-list-type: map
               publicKey:
                 type: string
                 default: null

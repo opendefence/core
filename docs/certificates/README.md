@@ -5,6 +5,8 @@
 Each approved User gets one client certificate.
 The client generates the key pair, and the server never holds a private key.
 
+For the planned per-device issuance and recovery flow, see the [device certificate lifecycle](device-lifecycle.md).
+
 ## Flow
 
 1. `POST /api/v3/enrollment` redeems an invite and returns a JWT.
