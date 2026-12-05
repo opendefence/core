@@ -898,6 +898,14 @@ spec:
                       pattern: ^[0-9a-f]{64}$
                       title: Fingerprintsha256
                       type: string
+                    authorizingCoreFingerprintSha256:
+                      pattern: ^[0-9a-f]{64}$
+                      type: string
+                      default: null
+                      description: SHA-256 fingerprint of the active core leaf used
+                        to authorize this issuance on download.
+                      title: Authorizingcorefingerprintsha256
+                      nullable: true
                     requestRef:
                       description: Name and UID of the issuing CertificateRequest
                         in the integration namespace.
@@ -1483,7 +1491,7 @@ spec:
                       description: Approval of the first issuance for this device.
                       properties:
                         approvedAt:
-                          description: Time of the administrator's enrollment decision.
+                          description: Time of the administrator's decision.
                           format: date-time
                           title: Approvedat
                           type: string
@@ -1502,7 +1510,7 @@ spec:
                       - approvedAt
                       - approvedByUid
                       - csrSha256
-                      title: DeviceEnrollmentApproval
+                      title: DeviceCsrApproval
                       type: object
                       default: null
                       nullable: true
@@ -1513,13 +1521,33 @@ spec:
                       description: Time of device revocation.
                       title: Revokedat
                       nullable: true
-                    certificateApprovedAt:
-                      format: date-time
-                      type: string
+                    rolloverApproval:
+                      description: Admin approval for one replacement CSR in this
+                        enrollment.
+                      properties:
+                        approvedAt:
+                          description: Time of the administrator's decision.
+                          format: date-time
+                          title: Approvedat
+                          type: string
+                        approvedByUid:
+                          description: UID of the approving administrator.
+                          minLength: 1
+                          title: Approvedbyuid
+                          type: string
+                        csrSha256:
+                          description: Lowercase SHA-256 digest of the approved DER
+                            CSR.
+                          pattern: ^[0-9a-f]{64}$
+                          title: Csrsha256
+                          type: string
+                      required:
+                      - approvedAt
+                      - approvedByUid
+                      - csrSha256
+                      title: DeviceCsrApproval
+                      type: object
                       default: null
-                      description: Time of approval for one subsequent core certificate
-                        rollover.
-                      title: Certificateapprovedat
                       nullable: true
                     certificateSigningRequest:
                       maxLength: 8192
