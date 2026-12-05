@@ -141,6 +141,26 @@ def test_all_custom_resource_fields_have_descriptions(model: type[Resource]) -> 
     assert _missing_descriptions(properties["status"], "status") == []
 
 
+@pytest.mark.parametrize("model", MODELS.values())
+def test_crds_share_the_opendefence_category(model: type[Resource]) -> None:
+    """`kubectl get opendefence` lists every platform kind."""
+    assert CRD(model).manifest()["spec"]["names"]["categories"] == ["opendefence"]
+
+
+@pytest.mark.parametrize("model", MODELS.values())
+def test_condition_status_allows_only_the_kubernetes_values(model: type[Resource]) -> None:
+    """The API server rejects a condition status such as `true`, which no reader counts as True."""
+    condition = _schema(model)["properties"]["status"]["properties"]["conditions"]["items"]
+    assert condition["properties"]["status"]["enum"] == ["True", "False", "Unknown"]
+
+
+@pytest.mark.parametrize("model", [User, Group, Role, Invite, Integration])
+def test_reconciled_kinds_print_the_ready_condition(model: type[Resource]) -> None:
+    """kubectl shows Ready for the kinds that the operator reconciles."""
+    columns = {column["name"]: column for column in _version(CRD(model).manifest())["additionalPrinterColumns"]}
+    assert columns["Ready"]["jsonPath"] == '.status.conditions[?(@.type=="Ready")].status'
+
+
 def test_status_model_leaves_the_status_report_to_the_operator() -> None:
     """Cloudcoil reports status by itself for a ReconcileStatus model, also in the controller of an integration.
 

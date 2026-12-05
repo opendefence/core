@@ -7,7 +7,7 @@ from cloudcoil.pydantic import BaseModel
 from cloudcoil.resources import Resource
 from pydantic import Field
 
-from lib_opendefence_core.models.v1alpha1.common import API_VERSION, PlatformStatus
+from lib_opendefence_core.models.v1alpha1.common import API_VERSION, CATEGORIES, PlatformStatus
 
 
 class RoleSpec(BaseModel):
@@ -29,6 +29,7 @@ class RoleStatus(PlatformStatus):
     plural="roles",
     scope="Cluster",
     short_names=("odrole",),
+    categories=CATEGORIES,
 )
 class Role(Resource):
     """Cluster-scoped platform role."""

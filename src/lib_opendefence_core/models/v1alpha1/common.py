@@ -3,11 +3,13 @@
 from typing import Annotated
 
 from cloudcoil.apimachinery import Condition, Time
-from cloudcoil.crd import ListType
+from cloudcoil.crd import ListType, PrinterColumn
 from cloudcoil.pydantic import BaseModel
 from pydantic import Field
 
 API_VERSION = "platform.opendefence.fi/v1alpha1"
+# `kubectl get opendefence` lists every platform kind
+CATEGORIES = ("opendefence",)
 
 # Condition every platform resource reports once its name refs resolve
 REFERENCES_RESOLVED_CONDITION = "ReferencesResolved"
@@ -35,6 +37,7 @@ class PlatformCondition(Condition):
     )
     status: str = Field(
         description="Whether the condition is True, False, or Unknown.",
+        json_schema_extra={"enum": ["True", "False", "Unknown"]},
     )
     type: str = Field(
         description="Machine-readable type identifying the condition.",
@@ -70,7 +73,15 @@ class PlatformStatus(BaseModel):
     also in the controller of an integration. Core's operator writes both fields itself.
     """
 
-    conditions: Annotated[list[PlatformCondition], ListType("map", keys=("type",))] = Field(
+    conditions: Annotated[
+        list[PlatformCondition],
+        ListType("map", keys=("type",)),
+        PrinterColumn(
+            name=READY_CONDITION,
+            json_path=f'.status.conditions[?(@.type=="{READY_CONDITION}")].status',
+            type="string",  # required, because the field itself is a list
+        ),
+    ] = Field(
         default_factory=list,
         description="Conditions describing the resource's current reconciliation state.",
     )
