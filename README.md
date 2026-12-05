@@ -168,6 +168,10 @@ Base lists the TLS ports in its `traefik.tlsPorts` value.
 An HTTPS port is a TCP port: the operator refuses one that the Integration lists twice, or that another Integration lists on either protocol.
 `backendTLS.caSecret` names a Secret in the integration namespace whose `ca.crt` verifies a backend that serves TLS itself.
 `clientCert: Required` makes the handshake demand a platform client certificate.
+The operator serves each HTTPS port with an `IngressRoute` named `<name>-tls-<publicPort>` on the Traefik entrypoint `tls-<publicPort>`, for every path on `<domain>`.
+With `backendTLS`, a `ServersTransport` of the same name verifies the backend as `<service>.<namespace>.svc`.
+With `clientCert: Required`, the port takes the TLS options and the client certificate header of the `App` host.
+`PortsReady` is `False` with the reason `EntrypointNotFound` while Traefik's Service has no port for the entrypoint.
 
 The operator serves the routes with one `IngressRoute` for each host, named `<name>-public` and `<name>-app`, in the namespace named after the Integration.
 A backend on the `App` host gets the verified client certificate in the `X-Forwarded-Tls-Client-Cert` header.

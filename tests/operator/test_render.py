@@ -120,6 +120,7 @@ def test_operator_rbac() -> None:
     assert ("certificates",) not in rules
     assert ("secrets",) not in rules
     assert "delete" in rules[("certificaterequests",)]
+    assert "delete" in rules[("serverstransports",)]
     assert not any(
         document["kind"] == "Role" and document["metadata"].get("namespace") == CLIENT_CERT_NAMESPACE
         for document in documents

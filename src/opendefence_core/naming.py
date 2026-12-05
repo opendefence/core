@@ -26,6 +26,9 @@ SUPERADMIN_ROLE = "superadmin"
 TRAEFIK_NAMESPACE = "traefik-system"
 """Namespace of Traefik and of the middlewares that every route uses."""
 
+TRAEFIK_SERVICE = "traefik"
+"""Service of Traefik in TRAEFIK_NAMESPACE. It has a port named after each entrypoint, such as tls-8443."""
+
 STRIP_IDENTITY_HEADERS_MIDDLEWARE = "strip-identity-headers"
 """Middleware that clears the identity headers a client sends."""
 
