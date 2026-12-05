@@ -12,7 +12,7 @@ This repository holds OpenDefence core: a cloudcoil operator and a FastAPI REST 
 - `Taskfile.yaml` orchestrates local development on base's kind cluster and registries. It includes base's taskfiles from `BASE_REF` (default `main`) and installs base `BASE_VERSION` (default `latest`).
 - `taskfiles/core.yaml` installs a published core package or applies the CRDs. It must stay remote-safe: integration repositories include it by URL without a checkout, so it can't reference companion files.
 - `taskfiles/build.yaml` works on the checkout: Zarf lint, inspect, deploy and package, the image build, and manifest rendering.
-- `tests/` uses `fakes.py` (cloudcoil clients, caches, contexts, admission requests) and `factories.py` (resource builders). Reuse them; don't define per-file copies.
+- `tests/` uses `fakes.py` (cloudcoil clients, caches, contexts, admission requests) and `factories.py` (resource builders). Reuse them; don't define per-file copies. `tests/e2e/` runs against core on the cluster from `task up`; `task test` does not run it.
 
 ## Conventions
 
@@ -44,4 +44,4 @@ task -t taskfiles/core.yaml --list
 task -t taskfiles/build.yaml --list
 ```
 
-Run the relevant checks after each edit, and all of them before finishing. `task lint` runs every pre-commit hook: ruff, pyrefly, bandit, detect-secrets, prettier, and actionlint. Lifecycle tasks (`up`, `env`, `dev`, `down`, `reset`, `build:deploy`, `core:install`) change local clusters and registries; run them only when asked.
+Run the relevant checks after each edit, and all of them before finishing. `task lint` runs every pre-commit hook: ruff, pyrefly, bandit, detect-secrets, prettier, and actionlint. Lifecycle tasks (`up`, `env`, `dev`, `down`, `reset`, `build:deploy`, `core:install`, `test:e2e`) change local clusters and registries; run them only when asked.

@@ -23,6 +23,7 @@ task dev      # Tilt: keep core deployed and hot-reload the API from src/
 task down     # delete the cluster, keep registry data
 task reset    # also delete registry containers and cached images
 task test
+task test:e2e # end-to-end tests against core on the cluster from task up
 task lint
 ```
 
@@ -364,3 +365,9 @@ task --list
 task -t taskfiles/core.yaml --list
 task -t taskfiles/build.yaml --list
 ```
+
+`task test:e2e` runs the tests in `tests/e2e/` against core on the cluster from `task up`.
+`task test` does not run them.
+The tests create the namespace `tak` and apply `examples/demo.yaml`.
+They do not remove these objects.
+The `e2e` job in CI runs `task up` and `task test:e2e`.
