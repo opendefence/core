@@ -17,6 +17,8 @@ ROUTE_PATH_PATTERN = r"^/[A-Za-z0-9._~/-]*$"
 ROUTE_MATCH_PATTERN = r"^(/[A-Za-z0-9._~/-]*|\^/[^`\s]*)$"
 # Condition an Integration reports once its listed ports are open
 PORTS_READY_CONDITION = "PortsReady"
+# Condition an integration sets on its own Integration to report that its product works
+HEALTHY_CONDITION = "Healthy"
 
 
 class IntegrationRole(BaseModel):

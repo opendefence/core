@@ -5,7 +5,7 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
-from lib_opendefence_core.models.v1alpha1 import Integration
+from lib_opendefence_core.models.v1alpha1 import HEALTHY_CONDITION, PORTS_READY_CONDITION, Integration
 from lib_opendefence_core.models.v1alpha1.integration import (
     ProductDescription,
     ProductInfo,
@@ -16,7 +16,7 @@ from lib_opendefence_core.models.v1alpha1.integration import (
 from opendefence_core.api.app import app
 from opendefence_core.api.dependencies import mtls_user
 from opendefence_core.api.lib.uids import compact
-from tests.factories import make_integration, make_user, uid
+from tests.factories import condition, make_integration, make_user, uid
 from tests.fakes import FakeList
 
 client = TestClient(app)
@@ -174,6 +174,16 @@ def test_state_reports_what_the_operator_did(integrations: list[Integration]) ->
     _ = integrations
     cards = {card["name"]: card["state"] for card in client.get("/api/v3/integrations").json()}
     assert cards == {"example": "ready", "example-two": "pending", "example-three": "pending"}
+
+
+@pytest.mark.parametrize("failed", [HEALTHY_CONDITION, PORTS_READY_CONDITION])
+def test_state_is_degraded_while_health_or_ports_fail(integrations: list[Integration], failed: str) -> None:
+    """An integration that reports itself unhealthy, or whose ports are not open, is degraded."""
+    ready = next(item for item in integrations if item.name == "example")
+    assert ready.status is not None
+    ready.status.conditions.append(condition(failed, False, "Failed"))
+    body = client.get(f"/api/v3/integrations/{integration_id('example')}").json()
+    assert body["state"] == "degraded"
 
 
 def test_unknown_integration(integrations: list[Integration]) -> None:
