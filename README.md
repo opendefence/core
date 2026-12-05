@@ -179,6 +179,10 @@ Content that the remote moves to `document.body` is outside that element.
 Each Linkerd `Server` that a route reaches needs an `AuthorizationPolicy` for the ServiceAccount `traefik` in `traefik-system`.
 
 An integration can report its health with the `Healthy` condition in the status of its own Integration.
+For that, the integration gives its ServiceAccount a ClusterRole with the `patch` verb on `integrations/status`, with its own name in `resourceNames`.
+Kubernetes ignores a change to `spec` in a status write, so this role cannot change the routes or the ports.
+The `spec` of an Integration cannot change after its creation, so an integration cannot ask for more routes or ports later.
+To change the `spec`, delete the Integration and create it again.
 The API shows an Integration as `degraded` while `Healthy` or `PortsReady` is `False`.
 An Integration with no `Healthy` condition is not degraded.
 
@@ -194,8 +198,7 @@ ancestor group and the roles that those groups grant. Integrations read them
 when the `ReferencesResolved` condition is `True`.
 
 Integration workloads must not use User or UserBinding identities.
-The current Integration controller manages extra Roles only.
-It does not issue workload credentials.
+Core does not issue workload credentials.
 
 Integration repositories include `taskfiles/core.yaml` remotely, pinned to a
 core commit, and enable the `REMOTE_TASKFILES` experiment like this repository
