@@ -7,6 +7,8 @@ The client generates the key pair, and the server never holds a private key.
 
 For the planned per-device issuance and recovery flow, see the [device certificate lifecycle](device-lifecycle.md).
 
+For unmanaged iOS, see the [ACME signer handoff](acme-signer.md) and [iPhone installation handoff](ios-profile.md).
+
 ## Flow
 
 1. `POST /api/v3/enrollment` redeems an invite and returns a JWT.
