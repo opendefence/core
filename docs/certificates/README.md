@@ -57,6 +57,18 @@ The API accepts the certificate only if its serial and fingerprint are in the ac
 inside the validity window, and the User is not revoked. Otherwise the API returns `401`.
 `<domain>` does not ask for a client certificate. Enrollment browsers do not see a certificate prompt.
 
+```mermaid
+flowchart TD
+    Client["Client connects to the app host"] --> TLS{"Traefik verifies the client chain?"}
+    TLS -->|No| Drop["TLS handshake fails"]
+    TLS -->|Yes| Forward["Strip supplied identity headers and forward verified certificate"]
+    Forward --> User{"URI SAN identifies an active User?"}
+    User -->|No| Reject["Return 401"]
+    User -->|Yes| Leaf{"Accepted serial and fingerprint within validity window?"}
+    Leaf -->|No| Reject
+    Leaf -->|Yes| Allow["Authenticate request as that User"]
+```
+
 The API trusts `X-Forwarded-Tls-Client-Cert` only because Traefik sets it after the TLS handshake.
 The Linkerd policy in `manifests/api/server.yaml` lets only Traefik's ServiceAccount call `core-api`.
 Other callers get `403`. The kubelet probes `/healthz` and `/readyz` stay allowed.

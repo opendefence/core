@@ -40,6 +40,25 @@ Keep private keys in protected storage. Store only references and public metadat
    approved digest. A changed initial request needs fresh review. Consume the approval once when
    reserving the first counter. First download then uses the device-scoped token and the format rules below.
 
+```mermaid
+sequenceDiagram
+    actor Admin
+    participant Core
+    participant Device as New device
+    participant CA as Core issuer
+    Admin->>Core: Start Add device for an active User
+    Core-->>Admin: Return a single-use enrollment code
+    Admin-->>Device: Provide the code
+    Device->>Core: Redeem code with signed CSR
+    Core->>Core: Bind User UID, device ID and CSR digest to the claim
+    Core-->>Device: Return device-scoped token and verification code
+    Admin->>Core: Verify the device and approve this CSR digest
+    Core->>Core: Recheck approval and reserve the User counter once
+    Core->>CA: Submit the numbered CertificateRequest
+    Device->>Core: Request first download with device token
+    Core-->>Device: Return the eligible credential once ready
+```
+
 Approval of the person or of another device never admits a new enrollment. Deployment policy controls approval of subsequent core rollovers. A recovery code permits one download from an existing
 enrollment. Give enrollment and recovery codes distinct purposes and reject cross-use.
 
@@ -82,6 +101,27 @@ Activating a new core leaf or downloading the ZIP leaves the previous TAK certif
 observes the authenticated connection with the exact pending leaf or the old certificate otherwise expires
 or is revoked. TAK uses the core issuance decision without a second admin review.
 
+```mermaid
+sequenceDiagram
+    participant D as Enrolled device
+    participant C as Core
+    actor A as Admin
+    participant T as TAK integration
+    D->>C: Present active core leaf and replacement CSR
+    opt Core rollover approval required
+        A->>C: Approve this device and exact CSR digest
+    end
+    C-->>D: Issue pending core leaf
+    D->>C: Confirm possession of pending leaf
+    C->>C: Promote it and retire the previous core leaf for this device
+    D->>T: Download ZIP with the new active core leaf
+    T->>T: Reserve its fingerprint once or reuse its eligible issuance
+    T-->>D: Return ZIP with the pending TAK certificate
+    Note over D,T: The previous TAK certificate still works during overlap.
+    D->>T: Connect successfully with the pending TAK leaf
+    T->>T: Promote it and retire the previous TAK leaf for this device
+```
+
 Match confirmation to the exact User UID, enrollment, issuer and pending issuance.
 Use a guarded update so retries are harmless and delayed confirmations cannot retire a later credential.
 If the overlap expires, withdraw the unconfirmed replacement and keep the current certificate until
@@ -108,6 +148,23 @@ A replacement invalidates the previous grant. At redemption, check expiry and re
 latest eligible credential again. Prepare the payload, then atomically consume the grant before sending it.
 Concurrent redemption must yield at most one download. An admin can replace a grant after a lost response.
 The proposed initial lifetime is 15 minutes.
+
+```mermaid
+flowchart TD
+    Code["Present a recovery code"] --> Grant{"Valid unused grant for an active User and device?"}
+    Grant -->|No| Deny["Deny download"]
+    Grant -->|Yes| Leaf{"Eligible leaf for this device?"}
+    Leaf -->|No| Wait["Report certificate unavailable"]
+    Leaf -->|Yes| Key{"Who holds the private key?"}
+    Key -->|Device| Chain["Prepare PEM chain"]
+    Key -->|Core| Match{"Stored key matches leaf?"}
+    Match -->|No| Fail["Fail and leave grant unspent"]
+    Match -->|Yes| Pfx["Prepare PFX with current callsign as password"]
+    Pfx --> Consume{"Atomically consume grant?"}
+    Chain --> Consume
+    Consume -->|Yes| Send["Send prepared download"]
+    Consume -->|No| Deny
+```
 
 ## Revocation and integration ownership
 
