@@ -52,6 +52,30 @@ jobs:
       - name: Build the production image
         run: docker build --target production -t core-ui-check ui
 
+  e2e:
+    runs-on: ubuntu-latest
+    name: Deploy to kind and run the end-to-end tests
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: jdx/mise-action@v5.1.1
+        with:
+          cache: true
+      # --yes trusts base's remote taskfiles; the nested base:install reuses that answer
+      - name: Create the cluster, install base, and deploy core
+        run: task --yes up
+      - name: End-to-end tests
+        run: task --yes test:e2e
+      - name: Show the cluster state
+        if: failure()
+        run: |
+          kubectl get pods -A -o wide || true
+          kubectl get events -A --sort-by=.metadata.creationTimestamp | tail -n 200 || true
+          kubectl -n opendefence-system logs deploy/core-operator --all-containers --tail=500 || true
+          kubectl -n opendefence-system logs deploy/core-api --all-containers --tail=500 || true
+          kubectl get users.platform.opendefence.fi,groups.platform.opendefence.fi,roles.platform.opendefence.fi,invites.platform.opendefence.fi,integrations.platform.opendefence.fi -o yaml || true
+          kubectl get validatingwebhookconfigurations,certificates,certificaterequests -A || true
+
   bumpversion-check:
     runs-on: ubuntu-latest
     steps:
