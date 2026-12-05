@@ -155,7 +155,7 @@ spec:
                 description: Most recent metadata.generation observed by the controller.
                 title: Observedgeneration
                 nullable: true
-              parent:
+              effectiveParent:
                 description: Name of the parent group this group belongs to, if configured.
                 properties:
                   name:
@@ -175,7 +175,7 @@ spec:
                 type: object
                 default: null
                 nullable: true
-              managers:
+              effectiveManagers:
                 description: Names and UIDs of the users who manage the group.
                 items:
                   description: Name plus the Kubernetes UID of a resolved platform
@@ -196,12 +196,12 @@ spec:
                   - uid
                   title: ResolvedRef
                   type: object
-                title: Managers
+                title: Effectivemanagers
                 type: array
                 x-kubernetes-list-map-keys:
                 - name
                 x-kubernetes-list-type: map
-              roles:
+              effectiveRoles:
                 description: Names and UIDs of the roles assigned to the group.
                 items:
                   description: Name plus the Kubernetes UID of a resolved platform
@@ -222,7 +222,7 @@ spec:
                   - uid
                   title: ResolvedRef
                   type: object
-                title: Roles
+                title: Effectiveroles
                 type: array
                 x-kubernetes-list-map-keys:
                 - name
@@ -1347,7 +1347,7 @@ spec:
                   observed from the cluster.
                 title: Publickey
                 nullable: true
-              roles:
+              effectiveRoles:
                 description: Names and UIDs of the roles the user holds, directly
                   or through a group.
                 items:
@@ -1369,12 +1369,12 @@ spec:
                   - uid
                   title: ResolvedRef
                   type: object
-                title: Roles
+                title: Effectiveroles
                 type: array
                 x-kubernetes-list-map-keys:
                 - name
                 x-kubernetes-list-type: map
-              groups:
+              effectiveGroups:
                 description: Names and UIDs of the groups the user is in, and of every
                   ancestor of them.
                 items:
@@ -1396,7 +1396,7 @@ spec:
                   - uid
                   title: ResolvedRef
                   type: object
-                title: Groups
+                title: Effectivegroups
                 type: array
                 x-kubernetes-list-map-keys:
                 - name

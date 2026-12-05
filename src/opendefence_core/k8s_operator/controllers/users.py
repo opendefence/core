@@ -79,7 +79,7 @@ async def reconcile_user(user: User, ctx: Context[User]) -> None:
     groups = resolve_refs(ctx, Group, [ObjectRef(name=name) for name in effective_groups(user, by_name)])
     roles = resolve_refs(ctx, Role, [ObjectRef(name=name) for name in effective_roles(user, by_name)])
     mark_resolved(ctx)
-    ctx.set_status(roles=roles, groups=groups)
+    ctx.set_status(effective_roles=roles, effective_groups=groups)
 
 
 def observe_bindings(user: User, bindings: Sequence[UserBinding]) -> tuple[list[BindingObservation], list[str]]:

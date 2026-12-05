@@ -38,16 +38,19 @@ class GroupSpec(BaseModel):
 class GroupStatus(PlatformStatus):
     """Resolved parent, manager, and role UIDs for a group."""
 
-    parent: ResolvedRef | None = Field(
+    effective_parent: ResolvedRef | None = Field(
         default=None,
+        alias="effectiveParent",
         description="Name of the parent group this group belongs to, if configured.",
     )
-    managers: Annotated[list[ResolvedRef], ListType("map", keys=("name",))] = Field(
+    effective_managers: Annotated[list[ResolvedRef], ListType("map", keys=("name",))] = Field(
         default_factory=list,
+        alias="effectiveManagers",
         description="Names and UIDs of the users who manage the group.",
     )
-    roles: Annotated[list[ResolvedRef], ListType("map", keys=("name",))] = Field(
+    effective_roles: Annotated[list[ResolvedRef], ListType("map", keys=("name",))] = Field(
         default_factory=list,
+        alias="effectiveRoles",
         description="Names and UIDs of the roles assigned to the group.",
     )
 

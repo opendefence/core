@@ -58,7 +58,7 @@ MTLSUser = Annotated[User, Depends(mtls_user)]
 
 async def superadmin_user(user: MTLSUser) -> User:
     """Certificate user who holds the superadmin role, directly or through a group; 403 otherwise."""
-    if user.status is None or all(role.name != SUPERADMIN_ROLE for role in user.status.roles):
+    if user.status is None or all(role.name != SUPERADMIN_ROLE for role in user.status.effective_roles):
         raise HTTPException(status.HTTP_403_FORBIDDEN)
     return user
 
