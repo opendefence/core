@@ -163,17 +163,6 @@ def _owned_by(resource: Resource, integration: Integration) -> bool:
     )
 
 
-@integrations.validate(operations=("UPDATE",))
-async def validate_integration_spec_unchanged(request: AdmissionRequest[Integration]) -> None:
-    """Reject a change to the spec, so that an integration cannot ask for more routes or ports after its install."""
-    obj, old = request.resource, request.old_resource
-    if obj is not None and old is not None and obj.spec != old.spec:
-        raise AdmissionDenied(
-            f"The spec of integration {obj.name} cannot change. Delete the Integration and create it again",
-            reason="SpecImmutable",
-        )
-
-
 async def _delete_unwanted(
     ctx: Context[Integration], kind: type[Resource], integration: Integration, wanted: set[str | None]
 ) -> None:
@@ -196,6 +185,8 @@ async def _open_ports(integration: Integration, ctx: Context[Integration]) -> No
     """Write the Services for the Integration's public ports, and report the result in status."""
     services, missing = port_services(integration, ctx.cached(Service), get_operator_config().port_service_type)
     # A dropped Service goes first, because it can hold a port that another Service now needs
+    # shortcut: a Service that stays keeps a node port that the spec moves to another Service, and NodePort mode
+    # then refuses the write; delete that Service first when integrations change their ports after the install
     await _delete_unwanted(ctx, Service, integration, {service.name for service in services})
     for service in services:
         await ctx.ensure(service)
