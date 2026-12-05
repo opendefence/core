@@ -49,6 +49,7 @@ def test_crds() -> None:
         "federationproductstatuses.platform.opendefence.fi",
         "groups.platform.opendefence.fi",
         "roles.platform.opendefence.fi",
+        "inventoryassignments.platform.opendefence.fi",
         "invites.platform.opendefence.fi",
         "userbindings.platform.opendefence.fi",
         "integrations.platform.opendefence.fi",

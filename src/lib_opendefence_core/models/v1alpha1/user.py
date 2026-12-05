@@ -55,6 +55,11 @@ class DeviceEnrollment(BaseModel):
     """One device enrolled for this User."""
 
     device_id: str = Field(alias="deviceId", min_length=1, description="Stable ID assigned to this enrollment by core.")
+    inventory_assignment_ref: ResolvedRef | None = Field(
+        default=None,
+        alias="inventoryAssignmentRef",
+        description="Name and UID of the managed initial enrollment receipt.",
+    )
     enrollment_approval: DeviceCsrApproval | None = Field(
         default=None, alias="enrollmentApproval", description="Approval of the first issuance for this device."
     )
