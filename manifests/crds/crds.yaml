@@ -533,6 +533,16 @@ spec:
                               minimum: 1024
                               title: Publicport
                               type: integer
+                            publicPortEnd:
+                              maximum: 65535
+                              minimum: 1024
+                              type: integer
+                              default: null
+                              description: Last port of a range that starts at publicPort.
+                                Each port of the range goes to the Service port that
+                                is the same distance above port.
+                              title: Publicportend
+                              nullable: true
                             service:
                               description: Name of the Service in the integration
                                 namespace.
@@ -541,7 +551,9 @@ spec:
                               title: Service
                               type: string
                             port:
-                              description: Port of the Service.
+                              description: Port of the Service. With publicPortEnd,
+                                the Service port that the first port of the range
+                                goes to.
                               maximum: 65535
                               minimum: 1
                               title: Port

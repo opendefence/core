@@ -169,6 +169,16 @@ class IntegrationPort(BaseModel):
         le=65535,
         description="Port that clients connect to. No other integration can list it on the same protocol.",
     )
+    public_port_end: int | None = Field(
+        default=None,
+        alias="publicPortEnd",
+        ge=1024,
+        le=65535,
+        description=(
+            "Last port of a range that starts at publicPort. "
+            "Each port of the range goes to the Service port that is the same distance above port."
+        ),
+    )
     service: str = Field(
         min_length=1,
         max_length=54,
@@ -177,7 +187,7 @@ class IntegrationPort(BaseModel):
     port: int = Field(
         ge=1,
         le=65535,
-        description="Port of the Service.",
+        description="Port of the Service. With publicPortEnd, the Service port that the first port of the range goes to.",
     )
 
 
