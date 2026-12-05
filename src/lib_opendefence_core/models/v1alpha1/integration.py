@@ -193,6 +193,63 @@ class IntegrationPort(BaseModel):
     )
 
 
+class IntegrationBackendTLS(BaseModel):
+    """TLS from Traefik to the backend Service."""
+
+    ca_secret: str = Field(
+        min_length=1,
+        max_length=253,
+        alias="caSecret",
+        description=(
+            "Secret in the integration namespace whose ca.crt verifies the backend certificate. "
+            "The certificate must name <service>.<namespace>.svc."
+        ),
+    )
+
+
+class IntegrationHttpsPort(BaseModel):
+    """A TLS port of Traefik that serves a Service in the integration namespace as its own origin."""
+
+    name: str = Field(
+        min_length=1,
+        max_length=63,
+        description="Name of this port, unique in the integration.",
+    )
+    public_port: int = Field(
+        alias="publicPort",
+        ge=1024,
+        le=65535,
+        description=(
+            "Port that clients connect to, at https://<domain>:<publicPort>. It must be one of the TLS ports of base. "
+            "No other integration can list it."
+        ),
+    )
+    service: str = Field(
+        min_length=1,
+        max_length=63,
+        description="Name of the Service in the integration namespace that gets every request on the port.",
+    )
+    port: int = Field(
+        ge=1,
+        le=65535,
+        description="Port of the Service.",
+    )
+    backend_tls: IntegrationBackendTLS | None = Field(
+        default=None,
+        alias="backendTLS",
+        description="TLS to the Service. Unset sends plain HTTP.",
+    )
+    client_cert: Literal["None", "Required"] = Field(
+        default="None",
+        alias="clientCert",
+        description=(
+            "Required makes the TLS handshake demand a platform client certificate, "
+            "and forwards the verified certificate in the X-Forwarded-Tls-Client-Cert header. "
+            "Traefik does not check revocation."
+        ),
+    )
+
+
 class IntegrationIngress(BaseModel):
     """Traffic from outside the cluster."""
 
@@ -204,6 +261,11 @@ class IntegrationIngress(BaseModel):
     ports: Annotated[list[IntegrationPort], ListType("map", keys=("name",))] = Field(
         default_factory=list,
         description="TCP and UDP ports to open.",
+    )
+    https_ports: Annotated[list[IntegrationHttpsPort], ListType("map", keys=("name",))] = Field(
+        default_factory=list,
+        alias="httpsPorts",
+        description="TLS ports of Traefik to claim. Each one serves a Service as the origin https://<domain>:<publicPort>.",
     )
 
 

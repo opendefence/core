@@ -1,6 +1,7 @@
 """Integration controller: write extra roles, routes and port Services, and delete the ones no longer listed."""
 
 import re
+from collections.abc import Iterator
 from contextlib import suppress
 
 from cloudcoil.admission import AdmissionDenied, AdmissionRequest
@@ -93,16 +94,19 @@ async def validate_integration_ports(request: AdmissionRequest[Integration]) -> 
     """Reject a port range that is not valid, and a public port that is listed twice or that another Integration lists.
 
     One Integration can list the same number on TCP and on UDP. A number that another Integration lists is taken on
-    both protocols.
+    both protocols. An HTTPS port is a TCP port: Traefik listens on it on the node, as a port Service can.
     """
     obj = request.resource
     if obj is None:
         return
     ports = obj.spec.network.ingress.ports
+    https_ports = obj.spec.network.ingress.https_ports
     old = request.old_resource
-    if old is not None and old.spec.network.ingress.ports == ports:
+    if old is not None and (old.spec.network.ingress.ports, old.spec.network.ingress.https_ports) == (
+        ports,
+        https_ports,
+    ):
         return  # Other writes leave the ports alone
-    wanted: set[tuple[str, int]] = set()
     for port in ports:
         numbers = public_numbers(port)
         if not 0 < len(numbers) <= MAX_PORT_RANGE or port.port + len(numbers) - 1 > 65535:
@@ -110,10 +114,11 @@ async def validate_integration_ports(request: AdmissionRequest[Integration]) -> 
                 f"Port {port.name} needs a range of 1 to {MAX_PORT_RANGE} ports that ends at or below port 65535",
                 reason="InvalidPortRange",
             )
-        for number in numbers:
-            if (port.protocol, number) in wanted:
-                raise AdmissionDenied(f"{port.protocol} port {number} is listed twice", reason="PortTaken")
-            wanted.add((port.protocol, number))
+    wanted: set[tuple[str, int]] = set()
+    for protocol, number in _public_ports(obj):
+        if (protocol, number) in wanted:
+            raise AdmissionDenied(f"{protocol} port {number} is listed twice", reason="PortTaken")
+        wanted.add((protocol, number))
     if not wanted:
         return
     wanted_numbers = {number for _, number in wanted}
@@ -121,13 +126,22 @@ async def validate_integration_ports(request: AdmissionRequest[Integration]) -> 
     async for other in await client.list():
         if other.name == obj.name:
             continue
-        for taken in other.spec.network.ingress.ports:
-            for number in public_numbers(taken):
-                if number in wanted_numbers:
-                    raise AdmissionDenied(
-                        f"Port {number} is taken by integration {other.name}",
-                        reason="PortTaken",
-                    )
+        for _, number in _public_ports(other):
+            if number in wanted_numbers:
+                raise AdmissionDenied(
+                    f"Port {number} is taken by integration {other.name}",
+                    reason="PortTaken",
+                )
+
+
+def _public_ports(integration: Integration) -> Iterator[tuple[str, int]]:
+    """The protocol and number of each public port that the Integration lists. An HTTPS port is on TCP."""
+    ingress = integration.spec.network.ingress
+    for port in ingress.ports:
+        for number in public_numbers(port):
+            yield port.protocol, number
+    for https_port in ingress.https_ports:
+        yield "TCP", https_port.public_port
 
 
 @integrations.validate(operations=("CREATE", "UPDATE"))

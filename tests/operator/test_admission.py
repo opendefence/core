@@ -14,6 +14,7 @@ from lib_opendefence_core.models.v1alpha1 import (
 )
 from lib_opendefence_core.models.v1alpha1.integration import (
     IntegrationHttpRoute,
+    IntegrationHttpsPort,
     IntegrationPort,
     ProductInfo,
     ProductModuleFederation,
@@ -424,9 +425,13 @@ async def test_integration_blocks_only_paths_below_its_route(blocked: str, grant
 
 
 def _with_ports(name: str, *ports: tuple[str, int] | tuple[str, int, int]) -> Integration:
-    """Integration with one port to a made-up Service for each protocol, public port and optional end of a range."""
+    """Integration with one port to a made-up Service for each protocol, public port and optional end of a range.
+
+    The protocol HTTPS gives an HTTPS port instead.
+    """
     integration = make_integration(name)
-    integration.spec.network.ingress.ports = [
+    ingress = integration.spec.network.ingress
+    ingress.ports = [
         IntegrationPort.model_validate(
             {
                 "name": f"port-{index}",
@@ -438,6 +443,12 @@ def _with_ports(name: str, *ports: tuple[str, int] | tuple[str, int, int]) -> In
             }
         )
         for index, (protocol, number, *end) in enumerate(ports)
+        if protocol != "HTTPS"
+    ]
+    ingress.https_ports = [
+        IntegrationHttpsPort(name=f"https-{index}", public_port=number, service="workload", port=4000)
+        for index, (protocol, number, *_) in enumerate(ports)
+        if protocol == "HTTPS"
     ]
     return integration
 
@@ -457,6 +468,32 @@ async def test_integration_may_list_a_free_port() -> None:
 async def test_integration_cannot_list_a_taken_port(own: list[tuple[str, int]]) -> None:
     """A protocol and port that is listed twice is refused. So is a number that another Integration lists."""
     other = _with_ports("other", ("TCP", 5001))
+    with pytest.raises(AdmissionDenied) as raised:
+        await _validate_integration_ports(FakeAdmissionRequest(resource=_with_ports("example", *own), objects=[other]))
+    assert raised.value.reason == "PortTaken"
+
+
+async def test_integration_may_list_a_free_https_port() -> None:
+    """An HTTPS port that no other Integration lists is granted, beside a UDP port with the same number."""
+    wanted = _with_ports("example", ("HTTPS", 8443), ("UDP", 8443), ("HTTPS", 9443))
+    other = _with_ports("other", ("HTTPS", 8444), ("TCP", 9444))
+    await _validate_integration_ports(FakeAdmissionRequest(resource=wanted, objects=[other, wanted]))
+
+
+@pytest.mark.parametrize(
+    "own",
+    [
+        [("HTTPS", 8443), ("HTTPS", 8443)],
+        [("HTTPS", 8443), ("TCP", 8443)],
+        [("HTTPS", 8444)],
+        [("HTTPS", 5001)],
+        [("TCP", 8444)],
+        [("UDP", 8444)],
+    ],
+)
+async def test_integration_cannot_list_a_taken_https_port(own: list[tuple[str, int]]) -> None:
+    """An HTTPS port takes its number on TCP in the Integration, and on both protocols for every other Integration."""
+    other = _with_ports("other", ("HTTPS", 8444), ("UDP", 5001))
     with pytest.raises(AdmissionDenied) as raised:
         await _validate_integration_ports(FakeAdmissionRequest(resource=_with_ports("example", *own), objects=[other]))
     assert raised.value.reason == "PortTaken"
@@ -498,12 +535,12 @@ async def test_integration_port_range_stays_below_the_last_backend_port() -> Non
 
 async def test_integration_update_that_keeps_its_ports_is_not_checked() -> None:
     """A write that leaves the ports alone passes, even when a port is no longer free."""
-    current = _with_ports("example", ("TCP", 5000))
+    current = _with_ports("example", ("TCP", 5000), ("HTTPS", 8443))
     request = FakeAdmissionRequest(
         operation="UPDATE",
         resource=current,
         old_resource=current.model_copy(deep=True),
-        objects=[_with_ports("other", ("TCP", 5000))],
+        objects=[_with_ports("other", ("TCP", 5000), ("HTTPS", 8443))],
     )
     await _validate_integration_ports(request)
     assert request.client_calls == 0

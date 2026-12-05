@@ -163,6 +163,12 @@ The operator refuses a public port that another Integration lists, on each proto
 The `PortsReady` condition reports the result.
 This traffic does not come through the mesh, so the Linkerd `Server` for the port must allow unauthenticated clients.
 
+`spec.network.ingress.httpsPorts` claims TLS ports of Traefik, each the origin `https://<domain>:<publicPort>` for one Service.
+Base lists the TLS ports in its `traefik.tlsPorts` value.
+An HTTPS port is a TCP port: the operator refuses one that the Integration lists twice, or that another Integration lists on either protocol.
+`backendTLS.caSecret` names a Secret in the integration namespace whose `ca.crt` verifies a backend that serves TLS itself.
+`clientCert: Required` makes the handshake demand a platform client certificate.
+
 The operator serves the routes with one `IngressRoute` for each host, named `<name>-public` and `<name>-app`, in the namespace named after the Integration.
 A backend on the `App` host gets the verified client certificate in the `X-Forwarded-Tls-Client-Cert` header.
 A `path` that starts with `^` is a regular expression. Its plain part before the first special character must be an allowed path.
