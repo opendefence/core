@@ -248,6 +248,14 @@ class IntegrationHttpsPort(BaseModel):
             "Traefik does not check revocation."
         ),
     )
+    tls: Literal["Terminate", "Passthrough"] = Field(
+        default="Terminate",
+        description=(
+            "Terminate ends TLS in Traefik. Passthrough sends the TLS stream to the Service unopened, routed by the SNI "
+            "<domain>: the Service presents a certificate for <domain> and sees any client certificate itself. "
+            "Passthrough cannot set backendTLS or clientCert."
+        ),
+    )
 
 
 class IntegrationIngress(BaseModel):

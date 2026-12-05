@@ -18,6 +18,7 @@ from opendefence_core.naming import (
 )
 
 IngressRoute = get_dynamic_resource("IngressRoute", "traefik.io/v1alpha1")
+IngressRouteTCP = get_dynamic_resource("IngressRouteTCP", "traefik.io/v1alpha1")
 Middleware = get_dynamic_resource("Middleware", "traefik.io/v1alpha1")
 ServersTransport = get_dynamic_resource("ServersTransport", "traefik.io/v1alpha1")
 
@@ -78,8 +79,19 @@ def _https_port_resources(integration: Integration, port: IntegrationHttpsPort, 
     """The IngressRoute that sends every request on the port to its Service, after its ServersTransport if any.
 
     A required client certificate takes the TLS options and middlewares of the App host, on the Public hostname.
+    Passthrough gives one IngressRouteTCP instead, which sends the TLS stream for the SNI <domain> to the Service.
     """
     name = f"{integration.name}-{tls_entrypoint(port)}"
+    if port.tls == "Passthrough":
+        route = {"match": f"HostSNI(`{domain}`)", "services": [{"name": port.service, "port": port.port}]}
+        return [
+            IngressRouteTCP.model_validate(
+                {
+                    "metadata": {"name": name, "namespace": integration.name},
+                    "spec": {"entryPoints": [tls_entrypoint(port)], "routes": [route], "tls": {"passthrough": True}},
+                }
+            )
+        ]
     _, middlewares, tls = _HOSTS["App" if port.client_cert == "Required" else "Public"]
     service: dict[str, Any] = {"name": port.service, "port": port.port}
     resources: list[Unstructured] = []

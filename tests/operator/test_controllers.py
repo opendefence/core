@@ -33,7 +33,12 @@ from lib_opendefence_core.models.v1alpha1.integration import (
 from opendefence_core.k8s_operator.config import get_operator_config
 from opendefence_core.k8s_operator.controllers import groups, integrations, invites, users
 from opendefence_core.k8s_operator.controllers._refs import referrers_of, resolve_refs
-from opendefence_core.k8s_operator.controllers._routes import IngressRoute, Middleware, ServersTransport
+from opendefence_core.k8s_operator.controllers._routes import (
+    IngressRoute,
+    IngressRouteTCP,
+    Middleware,
+    ServersTransport,
+)
 from opendefence_core.k8s_operator.controllers.groups import manager_changed, parent_group_changed, reconcile_group
 from opendefence_core.k8s_operator.controllers.groups import role_changed as group_role_changed
 from opendefence_core.k8s_operator.controllers.integrations import backend_changed, reconcile_integration
@@ -303,13 +308,16 @@ async def test_reconcile_integration_deletes_dropped_routes() -> None:
     ]
     strips = [traefik(Middleware, "matrix-strip-00000000", "matrix")]
     transports = [traefik(ServersTransport, "matrix-tls-8443", "matrix")]
+    tcp_routes = [traefik(IngressRouteTCP, "matrix-tls-9443", "matrix")]
     clients: dict[type[Resource], FakeClient[Any]] = {
         IngressRoute: FakeClient(routes),
+        IngressRouteTCP: FakeClient(tcp_routes),
         Middleware: FakeClient(strips),
         ServersTransport: FakeClient(transports),
     }
     caches: dict[type[Resource], FakeCache[Any]] = {
         IngressRoute: FakeCache(routes),
+        IngressRouteTCP: FakeCache(tcp_routes),
         Middleware: FakeCache(strips),
         ServersTransport: FakeCache(transports),
     }
@@ -318,6 +326,7 @@ async def test_reconcile_integration_deletes_dropped_routes() -> None:
     assert clients[IngressRoute].deleted == [("matrix", "matrix-app")]
     assert clients[Middleware].deleted == [("matrix", "matrix-strip-00000000")]
     assert clients[ServersTransport].deleted == [("matrix", "matrix-tls-8443")]
+    assert clients[IngressRouteTCP].deleted == [("matrix", "matrix-tls-9443")]
 
 
 def _traefik_service(*entrypoints: str) -> Service:
@@ -388,6 +397,24 @@ async def test_reconcile_integration_routes_https_ports() -> None:
             }
         ],
         "tls": {},
+    }
+    assert (PORTS_READY_CONDITION, True, "Opened", "") in ctx.conditions
+
+
+async def test_reconcile_integration_passes_tls_through() -> None:
+    """A passthrough HTTPS port gets only an IngressRouteTCP that sends the TLS stream for the domain to its Service."""
+    integration = make_integration("kanidm")
+    integration.spec.network.ingress.https_ports = [
+        IntegrationHttpsPort(name="https", public_port=8443, service="kanidm", port=8443, tls="Passthrough")
+    ]
+    ctx = FakeContext({Service: FakeCache([_traefik_service("tls-8443")])})
+    await reconcile_integration(integration, cast(Context[Integration], ctx))
+    (route,) = ctx.ensured
+    assert (route.kind, route.name, route.namespace) == ("IngressRouteTCP", "kanidm-tls-8443", "kanidm")
+    assert cast(Any, route)["spec"] == {
+        "entryPoints": ["tls-8443"],
+        "routes": [{"match": "HostSNI(`local-dev.opendefence.fi`)", "services": [{"name": "kanidm", "port": 8443}]}],
+        "tls": {"passthrough": True},
     }
     assert (PORTS_READY_CONDITION, True, "Opened", "") in ctx.conditions
 

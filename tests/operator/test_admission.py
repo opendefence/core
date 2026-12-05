@@ -499,6 +499,31 @@ async def test_integration_cannot_list_a_taken_https_port(own: list[tuple[str, i
     assert raised.value.reason == "PortTaken"
 
 
+@pytest.mark.parametrize(
+    "conflict",
+    [{"backendTLS": {"caSecret": "workload-tls"}}, {"clientCert": "Required"}],  # pragma: allowlist secret - a name
+)
+async def test_passthrough_port_cannot_set_terminating_options(conflict: dict[str, object]) -> None:
+    """Traefik cannot verify a backend or demand a client certificate on a TLS stream that it does not open."""
+    integration = _with_ports("example", ("HTTPS", 8443))
+    port = integration.spec.network.ingress.https_ports[0]
+    integration.spec.network.ingress.https_ports = [
+        IntegrationHttpsPort.model_validate(
+            port.model_dump(by_alias=True, exclude_none=True) | {"tls": "Passthrough"} | conflict
+        )
+    ]
+    with pytest.raises(AdmissionDenied) as raised:
+        await _validate_integration_ports(FakeAdmissionRequest(resource=integration))
+    assert raised.value.reason == "PassthroughConflict"
+
+
+async def test_passthrough_port_is_granted() -> None:
+    """A passthrough port with neither option is granted."""
+    integration = _with_ports("example", ("HTTPS", 8443))
+    integration.spec.network.ingress.https_ports[0].tls = "Passthrough"
+    await _validate_integration_ports(FakeAdmissionRequest(resource=integration, objects=[integration]))
+
+
 async def test_integration_may_list_a_free_port_range() -> None:
     """A range that touches no other port is granted, up to 256 ports."""
     wanted = _with_ports("example", ("UDP", 5000, 5255), ("UDP", 5256), ("TCP", 5000, 5000))

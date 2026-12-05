@@ -9,7 +9,12 @@ from cloudcoil.models.kubernetes.core.v1 import Service
 
 from lib_opendefence_core.models.v1alpha1 import Role, UserBinding
 from opendefence_core.k8s_operator.controllers import ALL_CONTROLLERS
-from opendefence_core.k8s_operator.controllers._routes import IngressRoute, Middleware, ServersTransport
+from opendefence_core.k8s_operator.controllers._routes import (
+    IngressRoute,
+    IngressRouteTCP,
+    Middleware,
+    ServersTransport,
+)
 from opendefence_core.naming import OPERATOR_NAME, OPERATOR_TLS_SECRET, SYSTEM_NAMESPACE
 
 HEALTH_PORT = 8080
@@ -29,6 +34,9 @@ app = Application(
             CertificateRequest, verbs=("delete",), plural="certificaterequests", scope="Namespaced", all_namespaces=True
         ),
         RBACRule(IngressRoute, verbs=("delete",), plural="ingressroutes", scope="Namespaced", all_namespaces=True),
+        RBACRule(
+            IngressRouteTCP, verbs=("delete",), plural="ingressroutetcps", scope="Namespaced", all_namespaces=True
+        ),
         RBACRule(Middleware, verbs=("delete",), plural="middlewares", scope="Namespaced", all_namespaces=True),
         RBACRule(
             ServersTransport, verbs=("delete",), plural="serverstransports", scope="Namespaced", all_namespaces=True

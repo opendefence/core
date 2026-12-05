@@ -171,6 +171,7 @@ An HTTPS port is a TCP port: the operator refuses one that the Integration lists
 The operator serves each HTTPS port with an `IngressRoute` named `<name>-tls-<publicPort>` on the Traefik entrypoint `tls-<publicPort>`, for every path on `<domain>`.
 With `backendTLS`, a `ServersTransport` of the same name verifies the backend as `<service>.<namespace>.svc`.
 With `clientCert: Required`, the port takes the TLS options and the client certificate header of the `App` host.
+`tls: Passthrough` serves the port with an `IngressRouteTCP` of the same name instead: Traefik sends the TLS stream for the SNI `<domain>` to the Service unopened. The backend presents its own certificate for `<domain>` and sees any client certificate itself, so the operator refuses `backendTLS` and `clientCert` with it.
 `PortsReady` is `False` with the reason `EntrypointNotFound` while Traefik's Service has no port for the entrypoint.
 
 The operator serves the routes with one `IngressRoute` for each host, named `<name>-public` and `<name>-app`, in the namespace named after the Integration.

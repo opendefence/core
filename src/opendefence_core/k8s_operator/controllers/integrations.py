@@ -25,6 +25,7 @@ from opendefence_core.k8s_operator.controllers._ports import MAX_PORT_RANGE, por
 from opendefence_core.k8s_operator.controllers._refs import mark_resolved
 from opendefence_core.k8s_operator.controllers._routes import (
     IngressRoute,
+    IngressRouteTCP,
     Middleware,
     ServersTransport,
     covers,
@@ -38,7 +39,7 @@ from opendefence_core.naming import TRAEFIK_NAMESPACE, TRAEFIK_SERVICE
 integrations = Controller(
     Integration,
     name="integrations",
-    owns=(Role, IngressRoute, Middleware, ServersTransport, Service),
+    owns=(Role, IngressRoute, IngressRouteTCP, Middleware, ServersTransport, Service),
     events=recorder("integrations"),
 )
 
@@ -113,13 +114,7 @@ async def validate_integration_ports(request: AdmissionRequest[Integration]) -> 
         https_ports,
     ):
         return  # Other writes leave the ports alone
-    for port in ports:
-        numbers = public_numbers(port)
-        if not 0 < len(numbers) <= MAX_PORT_RANGE or port.port + len(numbers) - 1 > 65535:
-            raise AdmissionDenied(
-                f"Port {port.name} needs a range of 1 to {MAX_PORT_RANGE} ports that ends at or below port 65535",
-                reason="InvalidPortRange",
-            )
+    _check_port_shapes(obj)
     wanted: set[tuple[str, int]] = set()
     for protocol, number in _public_ports(obj):
         if (protocol, number) in wanted:
@@ -138,6 +133,27 @@ async def validate_integration_ports(request: AdmissionRequest[Integration]) -> 
                     f"Port {number} is taken by integration {other.name}",
                     reason="PortTaken",
                 )
+
+
+def _check_port_shapes(integration: Integration) -> None:
+    """Reject a port range that is not valid, and a passthrough HTTPS port that sets backendTLS or clientCert.
+
+    Traefik does not open a passed-through TLS stream, so it can neither verify the backend nor demand a certificate.
+    """
+    ingress = integration.spec.network.ingress
+    for port in ingress.ports:
+        numbers = public_numbers(port)
+        if not 0 < len(numbers) <= MAX_PORT_RANGE or port.port + len(numbers) - 1 > 65535:
+            raise AdmissionDenied(
+                f"Port {port.name} needs a range of 1 to {MAX_PORT_RANGE} ports that ends at or below port 65535",
+                reason="InvalidPortRange",
+            )
+    for https_port in ingress.https_ports:
+        if https_port.tls == "Passthrough" and (https_port.backend_tls or https_port.client_cert == "Required"):
+            raise AdmissionDenied(
+                f"HTTPS port {https_port.name} passes TLS through, so it cannot set backendTLS or clientCert",
+                reason="PassthroughConflict",
+            )
 
 
 def _public_ports(integration: Integration) -> Iterator[tuple[str, int]]:
@@ -254,7 +270,7 @@ async def reconcile_integration(integration: Integration, ctx: Context[Integrati
     for resource in resources:
         await ctx.ensure(resource)
     # Routes go before the Middlewares and ServersTransports that they name
-    for kind in (IngressRoute, Middleware, ServersTransport):
+    for kind in (IngressRoute, IngressRouteTCP, Middleware, ServersTransport):
         await _delete_unwanted(ctx, kind, integration, {item.name for item in resources if isinstance(item, kind)})
     await _open_ports(integration, ctx)
     mark_resolved(ctx)
