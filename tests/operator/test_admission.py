@@ -66,7 +66,7 @@ async def test_validate_group_allows_delete_without_children() -> None:
 
 
 async def test_validate_group_rejects_delete_with_children() -> None:
-    """A group named as parentRef by another group cannot be deleted."""
+    """A group named as assignedParent by another group cannot be deleted."""
     parent = make_group("ops")
     children = [make_group("eng", parent="ops"), make_group("platform", parent="ops")]
     with pytest.raises(AdmissionDenied) as raised:
@@ -86,7 +86,7 @@ async def test_validate_group_rejects_delete_with_children() -> None:
     ids=["user", "invite"],
 )
 async def test_validate_group_rejects_delete_while_named(holder: Resource, label: str) -> None:
-    """A group that a User or an Invite names in groupRefs cannot be deleted."""
+    """A group that a User or an Invite names in assignedGroups cannot be deleted."""
     group = make_group("ops")
     with pytest.raises(AdmissionDenied) as raised:
         await _validate_group(FakeAdmissionRequest(operation="DELETE", old_resource=group, objects=[group, holder]))
@@ -102,7 +102,7 @@ async def test_validate_group_allows_delete_while_another_group_is_named() -> No
 
 
 async def test_validate_group_allows_root_group_without_client() -> None:
-    """Groups with no parentRef do not perform live reads."""
+    """Groups with no assignedParent do not perform live reads."""
     request = FakeAdmissionRequest(resource=make_group("ops"))
     await _validate_group(request)
     assert request.client_calls == 0
@@ -144,7 +144,7 @@ async def test_validate_group_rejects_entry_into_existing_cycle() -> None:
 
 
 async def test_validate_group_rejects_missing_parent() -> None:
-    """A parentRef that does not exist is denied at admission."""
+    """A assignedParent that does not exist is denied at admission."""
     with pytest.raises(AdmissionDenied) as raised:
         await _validate_group(FakeAdmissionRequest(resource=make_group("ops", parent="missing")))
     assert raised.value.reason == "MissingReference"
@@ -172,7 +172,7 @@ async def test_validate_group_rejects_missing_ancestor() -> None:
     ids=["user", "group", "invite"],
 )
 async def test_validate_role_delete_rejects_role_while_named(holder: Resource, label: str) -> None:
-    """A role that a User, a Group, or an Invite names in roleRefs cannot be deleted."""
+    """A role that a User, a Group, or an Invite names in assignedRoles cannot be deleted."""
     role = make_role("medic")
     with pytest.raises(AdmissionDenied) as raised:
         await _validate_role_delete(FakeAdmissionRequest(operation="DELETE", old_resource=role, objects=[holder]))
@@ -291,7 +291,7 @@ async def test_validate_user_delete_allows_user_nothing_names() -> None:
 
 
 async def test_validate_user_delete_rejects_group_manager() -> None:
-    """A User that a Group names in managerRefs cannot be deleted."""
+    """A User that a Group names in assignedManagers cannot be deleted."""
     managed = [make_group("ops", managers=["bob"]), make_group("eng", managers=["bob", "charlie"])]
     with pytest.raises(AdmissionDenied) as raised:
         await _validate_user_delete(

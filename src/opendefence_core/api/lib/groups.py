@@ -38,15 +38,15 @@ async def delete_group(group: Group) -> None:
 
 async def members(name: str) -> list[User]:
     """Users that name the group directly."""
-    return [user async for user in await User.async_list() if names(name, user.spec.group_refs)]
+    return [user async for user in await User.async_list() if names(name, user.spec.assigned_groups)]
 
 
 async def add_member(user: User, name: str) -> User:
     """Put the user in the group, doing nothing if it is already there."""
-    refs = with_ref(user.spec.group_refs, name)
+    refs = with_ref(user.spec.assigned_groups, name)
     if refs is None:
         return user
-    user.spec.group_refs = refs
+    user.spec.assigned_groups = refs
     updated = await user.async_update()
     logger.audit("User %s added to group %s", user.name, name)
     return updated
@@ -54,10 +54,10 @@ async def add_member(user: User, name: str) -> User:
 
 async def remove_member(user: User, name: str) -> User:
     """Take the user out of the group, doing nothing if it is not in it."""
-    refs = without_ref(user.spec.group_refs, name)
+    refs = without_ref(user.spec.assigned_groups, name)
     if refs is None:
         return user
-    user.spec.group_refs = refs
+    user.spec.assigned_groups = refs
     updated = await user.async_update()
     logger.audit("User %s removed from group %s", user.name, name)
     return updated
@@ -65,15 +65,15 @@ async def remove_member(user: User, name: str) -> User:
 
 async def managers(group: Group) -> list[User]:
     """Users the group names as managers."""
-    return [user async for user in await User.async_list() if names(user.name or "", group.spec.manager_refs)]
+    return [user async for user in await User.async_list() if names(user.name or "", group.spec.assigned_managers)]
 
 
 async def grant_role(group: Group, role: str) -> Group:
     """Make the group grant the role to its effective members."""
-    refs = with_ref(group.spec.role_refs, role)
+    refs = with_ref(group.spec.assigned_roles, role)
     if refs is None:
         return group
-    group.spec.role_refs = refs
+    group.spec.assigned_roles = refs
     updated = await group.async_update()
     logger.audit("Group %s granted role %s", group.name, role)
     return updated
@@ -81,10 +81,10 @@ async def grant_role(group: Group, role: str) -> Group:
 
 async def revoke_role(group: Group, role: str) -> Group:
     """Stop the group granting the role."""
-    refs = without_ref(group.spec.role_refs, role)
+    refs = without_ref(group.spec.assigned_roles, role)
     if refs is None:
         return group
-    group.spec.role_refs = refs
+    group.spec.assigned_roles = refs
     updated = await group.async_update()
     logger.audit("Group %s stopped granting role %s", group.name, role)
     return updated
@@ -92,10 +92,10 @@ async def revoke_role(group: Group, role: str) -> Group:
 
 async def add_manager(group: Group, user: str) -> Group:
     """Make the user a manager of the group."""
-    refs = with_ref(group.spec.manager_refs, user)
+    refs = with_ref(group.spec.assigned_managers, user)
     if refs is None:
         return group
-    group.spec.manager_refs = refs
+    group.spec.assigned_managers = refs
     updated = await group.async_update()
     logger.audit("User %s made manager of group %s", user, group.name)
     return updated
@@ -103,10 +103,10 @@ async def add_manager(group: Group, user: str) -> Group:
 
 async def remove_manager(group: Group, user: str) -> Group:
     """Stop the user managing the group."""
-    refs = without_ref(group.spec.manager_refs, user)
+    refs = without_ref(group.spec.assigned_managers, user)
     if refs is None:
         return group
-    group.spec.manager_refs = refs
+    group.spec.assigned_managers = refs
     updated = await group.async_update()
     logger.audit("User %s no longer manages group %s", user, group.name)
     return updated
