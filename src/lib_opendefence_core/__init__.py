@@ -1,3 +1,3 @@
 """OpenDefence Kubernetes resource models."""
 
-__version__ = "0.12.0+261201"
+__version__ = "0.13.0+261205"
