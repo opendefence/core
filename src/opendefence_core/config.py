@@ -1,4 +1,4 @@
-"""Configuration shared by the operator and the REST API, from CORE_* environment variables."""
+"""Configuration shared by the controller and the REST API, from CORE_* environment variables."""
 
 from functools import cache
 

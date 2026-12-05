@@ -1,4 +1,4 @@
-"""How far the operator has got with a resource's desired state."""
+"""How far the controller has got with a resource's desired state."""
 
 from collections.abc import Collection
 from typing import Literal
@@ -7,7 +7,7 @@ from lib_opendefence_core.models.v1alpha1 import REFERENCES_RESOLVED_CONDITION, 
 
 type ReconciliationState = Literal["ready", "pending", "degraded"]
 
-# The operator waits on these rather than failing
+# The controller waits on these rather than failing
 WAITING_REASONS = frozenset({"MissingReference"})
 
 

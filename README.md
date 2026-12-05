@@ -1,12 +1,12 @@
 # core
 
-OpenDefence core: the operator, REST API, CRDs, and Traefik middlewares of the
+OpenDefence core: the controller, REST API, CRDs, and Traefik middlewares of the
 operational platform. It runs on top of the operators from
 [opendefence/base](https://github.com/opendefence/base) and produces:
 
 - the Zarf package `oci://ghcr.io/opendefence/packages/core:<version>`;
 - the container image `ghcr.io/opendefence/core:<version>`, which runs both
-  the operator and the API;
+  the controller and the API;
 - the `platform.opendefence.fi/v1alpha1` CRDs in `manifests/crds/crds.yaml`;
 - `taskfiles/core.yaml`, which integration repositories include to install core
   or its CRDs.
@@ -44,7 +44,7 @@ together with a `BASE_VERSION` published from that commit.
 `task dev` runs `tilt up`. Tilt renders the package with
 `values/local-dev.yaml`, builds the `dev` Dockerfile target, pushes it to
 base's local registry, and port-forwards the API to `localhost:8000`. Changes
-under `src/` are synced into the API container, which reloads; the operator is
+under `src/` are synced into the API container, which reloads; the controller is
 rebuilt and restarted. Changes to `pyproject.toml` or `uv.lock` rebuild both.
 
 Traefik serves the UI at `https://local-dev.opendefence.fi/` and the public and
@@ -87,13 +87,13 @@ kubectl patch user <name> --type merge --patch-file examples/users/approve.yaml
 
 Users, Groups, Roles, Invites, and Integrations are cluster-scoped; UserBindings are
 namespaced. Objects reference each other by name (`assignedRoles`, `assignedGroups`,
-`assignedParent`, `assignedManagers`), and the operator resolves the names to UIDs in
+`assignedParent`, `assignedManagers`), and the controller resolves the names to UIDs in
 their status, reporting `ReferencesResolved`. Enrollment generates the resource
 name. The callsign is mutable display metadata. Two users cannot hold the same
 callsign, compared without regard to case. Callsign changes preserve the
 resource name, UID, certificate, and bindings.
 
-The **operator** (`opendefence_core operator run`, Deployment `core-operator`)
+The **controller** (`opendefence_core controller run`, Deployment `core-controller`)
 reconciles them:
 
 - An approved, unrevoked User gets a one-shot cert-manager `CertificateRequest`
@@ -110,10 +110,10 @@ reconciles them:
   UserBindings, or that a Group names in `assignedManagers`. It rejects the
   deletion of a Role that a User, a Group, or an Invite names in `assignedRoles`,
   unless an Integration owns the Role. With `failurePolicy: Fail`, those
-  writes are rejected while the operator is down.
-- Each time the operator reconciles an object, it sets `status.observedGeneration`
+  writes are rejected while the controller is down.
+- Each time the controller reconciles an object, it sets `status.observedGeneration`
   to the generation that it read. It also sets this field when it must wait or
-  when an error occurs. The `Ready` condition is `True` when the operator
+  when an error occurs. The `Ready` condition is `True` when the controller
   completed its work for that generation. The other conditions give the result.
 
 The **REST API** (`opendefence_core api run`, Deployment `core-api`) serves
@@ -143,38 +143,38 @@ when cert-manager rotates it. The API reads `CORE_API_*` environment variables:
 `CORE_API_JWT_KEY_PATH`, `CORE_API_JWT_LIFETIME`, `CORE_API_JWT_ISSUER`, and
 `CORE_API_OCSP_SIGNER_PATH`.
 
-The API and the operator read the `core-config` ConfigMap as environment variables.
+The API and the controller read the `core-config` ConfigMap as environment variables.
 `CORE_DOMAIN` is the `domain` value. `CORE_DEPLOYMENT` is the first DNS label
 of `domain`, for example `local-dev`. Both are required.
 `CORE_DEPLOYMENT` must have at most 55 characters.
-The operator also reads `CORE_OPERATOR_*` environment variables from the `core-operator-config` ConfigMap:
-`CORE_OPERATOR_USER_CERTIFICATE_DURATION`.
+The controller also reads `CORE_CONTROLLER_*` environment variables from the `core-controller-config` ConfigMap:
+`CORE_CONTROLLER_USER_CERTIFICATE_DURATION`.
 
 ### Integrations
 
 An `Integration` records an installed product: its version, UI product info, extra
-roles, and the traffic it needs from outside the cluster. The operator creates each extra
+roles, and the traffic it needs from outside the cluster. The controller creates each extra
 role as a cluster `Role` owned by the Integration, and deletes that Role when
 the Integration drops it.
 
 `spec.network.ingress.httpRoutes` lists HTTP paths on the `App` host (`app.<domain>`) or the `Public` host (`<domain>`).
 `spec.network.ingress.ports` lists TCP and UDP ports.
-The operator opens each port with a Service named `<service>-external` in the namespace named after the Integration.
+The controller opens each port with a Service named `<service>-external` in the namespace named after the Integration.
 Each port sets the `publicPort` that clients connect to. Core does not assign ports.
 A port with `publicPortEnd` covers the range from `publicPort` to `publicPortEnd`, at most 256 ports.
 Each port of the range goes to the Service port that is the same distance above `port`, so the Service must list each of them.
 One Integration can list the same public port on TCP and on UDP.
-The operator refuses a public port that another Integration lists, on each protocol.
+The controller refuses a public port that another Integration lists, on each protocol.
 The `PortsReady` condition reports the result.
 This traffic does not come through the mesh, so the Linkerd `Server` for the port must allow unauthenticated clients.
 
-The operator serves the routes with one `IngressRoute` for each host, named `<name>-public` and `<name>-app`, in the namespace named after the Integration.
+The controller serves the routes with one `IngressRoute` for each host, named `<name>-public` and `<name>-app`, in the namespace named after the Integration.
 A backend on the `App` host gets the verified client certificate in the `X-Forwarded-Tls-Client-Cert` header.
 A `path` that starts with `^` is a regular expression. Its plain part before the first special character must be an allowed path.
 The platform answers 403 on each path in a route's `blockedPaths`. A blocked path must be below its route.
 An Integration owns the paths below `/integrations/<name>`. It can also ask for a path that starts with `/.well-known/` or `/_`.
-The operator refuses an Integration that asks for a different path, or for a path that overlaps a path of another Integration on the same host.
-The operator also refuses a `productInfo.ui.moduleFederation.remoteEntry` that is not a path below `/integrations/<name>/`.
+The controller refuses an Integration that asks for a different path, or for a path that overlaps a path of another Integration on the same host.
+The controller also refuses a `productInfo.ui.moduleFederation.remoteEntry` that is not a path below `/integrations/<name>/`.
 
 A `ModuleFederation` UI is an ESM remote with the name `<name>-integration` that exposes `./remote-ui`.
 `ui/src/components/product/remoteContract.ts` defines what the module exports and what the host gives it.
@@ -243,7 +243,7 @@ Zarf deploys to the current kube-context, which must equal `KUBE_CONTEXT`
    Invite, UserBinding, Integration).
 4. `traefik-middlewares`: shared middlewares in Traefik's `traefik-system`
    namespace, referenced as `traefik-system-<name>@kubernetescrd`.
-5. `operator`: the operator, its RBAC, and its admission webhook. The webhook's
+5. `controller`: the controller, its RBAC, and its admission webhook. The webhook's
    serving certificate comes from base's `internal-root-issuer`; cert-manager
    injects its CA.
 6. `api`: the REST API, its RBAC, and its JWT signing key.
@@ -254,11 +254,11 @@ Zarf deploys to the current kube-context, which must equal `KUBE_CONTEXT`
    the `core-mtls` TLSOption, which requires a user client certificate.
 
 Resources are raw YAML in `manifests/`; the middlewares, API, and ingress use
-Go templates. `manifests/crds/crds.yaml` and `manifests/operator/operator.yaml`
-are generated from the operator code; regenerate them after changing models,
+Go templates. `manifests/crds/crds.yaml` and `manifests/controller/controller.yaml`
+are generated from the controller code; regenerate them after changing models,
 controllers, webhooks, or RBAC rules (a test fails while they are stale).
-The hand-written patches in `manifests/operator/kustomization.yaml` harden the
-generated operator Deployment and webhook configuration:
+The hand-written patches in `manifests/controller/kustomization.yaml` harden the
+generated controller Deployment and webhook configuration:
 
 ```sh
 task build:manifests
@@ -321,7 +321,7 @@ The `Dockerfile` builds a distroless image with a standalone Python.
 `production` is the default target (`task build:image`); `dev` adds busybox for
 Tilt's live updates and runs the synced source from `/app/src`. The entrypoint
 is `tini -- opendefence_core`, and the Deployments pass `api run` or
-`operator run` as arguments.
+`controller run` as arguments.
 
 `ui/Dockerfile` builds the UI image (`task build:ui-image`). `production`
 serves the built files with nginx; `dev` runs Vite for Tilt.

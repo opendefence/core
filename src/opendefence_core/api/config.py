@@ -7,7 +7,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Config(BaseSettings):
-    """REST API configuration; opendefence_core.config holds the settings shared with the operator."""
+    """REST API configuration; opendefence_core.config holds the settings shared with the controller."""
 
     model_config = SettingsConfigDict(env_prefix="CORE_API_")
 

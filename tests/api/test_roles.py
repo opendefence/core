@@ -130,7 +130,7 @@ def test_managed_role_cannot_be_deleted(roles: list[Role]) -> None:
 
 
 def test_delete_refuses_a_named_role(roles: list[Role], monkeypatch: pytest.MonkeyPatch) -> None:
-    """The operator refuses a role someone still names; that is a conflict, not a 500."""
+    """The controller refuses a role someone still names; that is a conflict, not a 500."""
 
     async def denied(self: Role, **kwargs: object) -> Role:
         _ = self, kwargs

@@ -19,14 +19,14 @@ from lib_opendefence_core.models.v1alpha1.integration import (
     ProductModuleFederation,
     ProductUi,
 )
-from opendefence_core.k8s_operator.controllers.groups import validate_group
-from opendefence_core.k8s_operator.controllers.integrations import (
+from opendefence_core.k8s_controller.controllers.groups import validate_group
+from opendefence_core.k8s_controller.controllers.integrations import (
     validate_integration_entry,
     validate_integration_paths,
     validate_integration_ports,
 )
-from opendefence_core.k8s_operator.controllers.roles import validate_role_delete
-from opendefence_core.k8s_operator.controllers.users import validate_user_callsign, validate_user_delete
+from opendefence_core.k8s_controller.controllers.roles import validate_role_delete
+from opendefence_core.k8s_controller.controllers.users import validate_user_callsign, validate_user_delete
 from tests.factories import make_binding, make_group, make_integration, make_invite, make_role, make_user
 from tests.fakes import FakeAdmissionRequest
 

@@ -5,8 +5,8 @@ from cloudcoil.controller import Context, Controller, ResourceKey
 from cloudcoil.errors import ResourceNotFound
 
 from lib_opendefence_core.models.v1alpha1 import Group, Invite, Role, User
-from opendefence_core.k8s_operator.controllers._events import recorder
-from opendefence_core.k8s_operator.controllers._refs import (
+from opendefence_core.k8s_controller.controllers._events import recorder
+from opendefence_core.k8s_controller.controllers._refs import (
     inspect_parent_chain,
     mark_resolved,
     named_by,

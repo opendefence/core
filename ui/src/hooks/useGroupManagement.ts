@@ -136,8 +136,8 @@ export function useGroupManagement() {
   });
 
   /**
-   * What still refers to the group. The operator refuses only the first of
-   * these; the others would leave references the operator cannot resolve.
+   * What still refers to the group. The controller refuses only the first of
+   * these; the others would leave references the controller cannot resolve.
    */
   const blockers = (group: Group) => {
     const found: string[] = [];

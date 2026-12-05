@@ -1,4 +1,4 @@
-"""Names shared by the operator, the REST API, and the package manifests.
+"""Names shared by the controller, the REST API, and the package manifests.
 
 YAML under manifests/ and the Tiltfile can't import these; keep them in sync.
 """
@@ -6,7 +6,7 @@ YAML under manifests/ and the Tiltfile can't import these; keep them in sync.
 from lib_opendefence_core.models.v1alpha1 import User
 
 SYSTEM_NAMESPACE = "opendefence-system"
-"""Namespace of the operator and the REST API."""
+"""Namespace of the controller and the REST API."""
 
 CLIENT_CERT_NAMESPACE = "opendefence-client-certs"
 """Namespace of the users' certificate signing requests."""
@@ -14,11 +14,11 @@ CLIENT_CERT_NAMESPACE = "opendefence-client-certs"
 CLIENT_ISSUER = "core-client-issuer"
 """ClusterIssuer for the users' mTLS certificates: base's client CA, with core's OCSP URL."""
 
-OPERATOR_NAME = "core-operator"
-"""Operator Application name: its Deployment, ServiceAccount, Service, Lease, and RBAC."""
+CONTROLLER_NAME = "core-controller"
+"""Controller Application name: its Deployment, ServiceAccount, Service, Lease, and RBAC."""
 
-OPERATOR_TLS_SECRET = "core-operator-tls"  # nosec B105  # pragma: allowlist secret
-"""Serving certificate of the operator's admission webhook."""
+CONTROLLER_TLS_SECRET = "core-controller-tls"  # nosec B105  # pragma: allowlist secret
+"""Serving certificate of the controller's admission webhook."""
 
 SUPERADMIN_ROLE = "superadmin"
 """Role that grants full administration of the platform."""

@@ -43,7 +43,7 @@ class UserBinding(Resource):
 
     Integrations create one UserBinding per User in their own namespace and set
     the Synced status condition when provisioning for that User is complete.
-    This operator watches UserBindings; it does not admit or reconcile them.
+    This controller watches UserBindings; it does not admit or reconcile them.
     """
 
     spec: UserBindingSpec = Field(description="Desired configuration of the user binding.")

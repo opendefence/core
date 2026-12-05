@@ -15,7 +15,7 @@ export interface paths {
     put?: never;
     /**
      * Submit Csr
-     * @description Store the caller's CSR for the operator to sign under the current approval.
+     * @description Store the caller's CSR for the controller to sign under the current approval.
      */
     post: operations["submit_csr_api_v3_certificates_csr_post"];
     delete?: never;
@@ -33,7 +33,7 @@ export interface paths {
     };
     /**
      * Get Certificate
-     * @description Download the caller's issued certificate chain once the operator has accepted it.
+     * @description Download the caller's issued certificate chain once the controller has accepted it.
      */
     get: operations["get_certificate_api_v3_certificates_chain_pem_get"];
     put?: never;

@@ -1,8 +1,8 @@
-# Run the operator as non-root with a read-only root filesystem.
+# Run the controller as non-root with a read-only root filesystem.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: core-operator
+  name: core-controller
   namespace: opendefence-system
   labels:
     app.kubernetes.io/part-of: opendefence
@@ -22,16 +22,16 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       containers:
-        - name: operator
-          args: [operator, run] # after the image entrypoint, tini -- opendefence_core
+        - name: operator # cloudcoil names the container; the patch merges on it
+          args: [controller, run] # after the image entrypoint, tini -- opendefence_core
           envFrom:
             - configMapRef:
-                name: core-operator-config
+                name: core-controller-config
             - configMapRef:
                 name: core-config # manifests/config.yaml
           ports:
             - name: health
-              containerPort: 8080 # HEALTH_PORT in k8s_operator/app.py
+              containerPort: 8080 # HEALTH_PORT in k8s_controller/app.py
           livenessProbe:
             httpGet:
               path: /healthz

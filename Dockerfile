@@ -56,7 +56,7 @@ COPY --from=build /python /python
 COPY --from=build /.venv /.venv
 COPY --chown=65532:65532 ./src /app/src/
 WORKDIR /app
-# Deployments pass the subcommand as args: `api run` or `operator run`
+# Deployments pass the subcommand as args: `api run` or `controller run`
 ENTRYPOINT ["/sbin/tini", "--", "opendefence_core"]
 CMD ["--help"]
 
@@ -72,6 +72,6 @@ COPY --from=build /usr/bin/tini-static /sbin/tini
 COPY --from=build /python /python
 COPY --from=build /.venv /.venv
 WORKDIR /app
-# Deployments pass the subcommand as args: `api run` or `operator run`
+# Deployments pass the subcommand as args: `api run` or `controller run`
 ENTRYPOINT ["/sbin/tini", "--", "opendefence_core"]
 CMD ["--help"]
