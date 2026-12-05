@@ -15,7 +15,7 @@ from lib_opendefence_core.models.v1alpha1.integration import IntegrationHttpRout
 from opendefence_core.config import get_core_config
 from opendefence_core.k8s_operator.config import get_operator_config
 from opendefence_core.k8s_operator.controllers._events import recorder
-from opendefence_core.k8s_operator.controllers._ports import port_services, public_ports
+from opendefence_core.k8s_operator.controllers._ports import port_services
 from opendefence_core.k8s_operator.controllers._refs import mark_resolved
 from opendefence_core.k8s_operator.controllers._routes import (
     IngressRoute,
@@ -85,7 +85,7 @@ async def validate_integration_paths(request: AdmissionRequest[Integration]) -> 
 
 @integrations.validate(operations=("CREATE", "UPDATE"))
 async def validate_integration_ports(request: AdmissionRequest[Integration]) -> None:
-    """Reject a publicPort that is listed twice, or that another Integration sets or holds from the pool."""
+    """Reject a publicPort that is listed twice, or that another Integration lists on the same protocol."""
     obj = request.resource
     if obj is None:
         return
@@ -93,19 +93,18 @@ async def validate_integration_ports(request: AdmissionRequest[Integration]) -> 
     old = request.old_resource
     if old is not None and old.spec.network.ingress.ports == ports:
         return  # Other writes leave the ports alone
-    pinned = [(port.protocol, port.public_port) for port in ports if port.public_port is not None]
-    for protocol, number in pinned:
-        if pinned.count((protocol, number)) > 1:
+    wanted = [(port.protocol, port.public_port) for port in ports]
+    for protocol, number in wanted:
+        if wanted.count((protocol, number)) > 1:
             raise AdmissionDenied(f"{protocol} port {number} is listed twice", reason="PortTaken")
-    if not pinned:
+    if not wanted:
         return
     client = await request.client(Integration)
     async for other in await client.list():
         if other.name == obj.name:
             continue
-        held = other.status.ports if other.status else []
-        for taken in [*other.spec.network.ingress.ports, *held]:
-            if (taken.protocol, taken.public_port) in pinned:
+        for taken in other.spec.network.ingress.ports:
+            if (taken.protocol, taken.public_port) in wanted:
                 raise AdmissionDenied(
                     f"{taken.protocol} port {taken.public_port} is taken by integration {other.name}",
                     reason="PortTaken",
@@ -164,27 +163,12 @@ async def _delete_unwanted(
 
 
 async def _open_ports(integration: Integration, ctx: Context[Integration]) -> None:
-    """Write the Services for the Integration's public ports, and report the ports and the result in status."""
-    ports = integration.spec.network.ingress.ports
-    taken: set[int] = set()
-    if any(port.public_port is None for port in ports):
-        client = await ctx.client(Integration)
-        async for other in await client.list():
-            if other.name != integration.name and other.status:
-                taken.update(port.public_port for port in other.status.ports)
-    config = get_operator_config()
-    public = public_ports(integration, taken, config.port_pool)
-    ctx.set_status(ports=public)
-    services, missing = port_services(integration, public, ctx.cached(Service), config.port_service_type)
+    """Write the Services for the Integration's public ports, and report the result in status."""
+    services, missing = port_services(integration, ctx.cached(Service), get_operator_config().port_service_type)
     # A dropped Service goes first, because it can hold a port that another Service now needs
     await _delete_unwanted(ctx, Service, integration, {service.name for service in services})
     for service in services:
         await ctx.ensure(service)
-    unassigned = sorted({port.name for port in ports} - {port.name for port in public})
-    if unassigned:
-        message = f"The pool has no free port for: {', '.join(unassigned)}"
-        ctx.condition(PORTS_READY_CONDITION, False, reason="PoolExhausted", message=message)
-        raise Wait("PoolExhausted", message, after=60)
     if missing:
         message = f"No backend Service port for: {', '.join(missing)}"
         ctx.condition(PORTS_READY_CONDITION, False, reason="BackendNotFound", message=message)
