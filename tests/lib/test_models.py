@@ -16,6 +16,7 @@ from lib_opendefence_core.models.v1alpha1 import (
     FederationProductStatus,
     Group,
     Integration,
+    InventoryAssignment,
     Invite,
     Role,
     User,
@@ -31,6 +32,7 @@ MODELS: dict[str, type[Resource]] = {
     "Invite": Invite,
     "UserBinding": UserBinding,
     "Integration": Integration,
+    "InventoryAssignment": InventoryAssignment,
 }
 
 
@@ -105,6 +107,21 @@ def test_federation_status_is_independently_addressable_per_integration() -> Non
     }
     assert fields["spec"]["x-kubernetes-validations"]
     assert fields["spec"]["properties"]["exportPolicy"]["x-kubernetes-validations"]
+
+
+def test_inventory_assignment_pins_initial_authorization() -> None:
+    version = _version(CRD(InventoryAssignment).manifest())
+    assert version["subresources"] == {"status": {}}
+    fields = _schema(InventoryAssignment)["properties"]
+    assert fields["spec"]["x-kubernetes-validations"][0]["rule"] == "self == oldSelf"
+    assert {"sourceId", "assignmentId", "externalDeviceId", "userRef", "deviceId", "approvedByUid"} <= set(
+        fields["spec"]["required"]
+    )
+    assert set(fields["spec"]["properties"]["userRef"]["required"]) == {"name", "uid"}
+    assert set(fields["status"]["properties"]) == {"claimedAt", "csrSha256", "withdrawnAt"}
+    enrollment = _schema(User)["properties"]["spec"]["properties"]["enrollments"]["items"]
+    assert "inventoryAssignmentRef" not in enrollment["required"]
+    assert set(enrollment["properties"]["inventoryAssignmentRef"]["required"]) == {"name", "uid"}
 
 
 def test_user_callsign_can_change() -> None:

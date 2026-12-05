@@ -22,6 +22,11 @@ from lib_opendefence_core.models.v1alpha1.integration import (
     IntegrationSpec,
     IntegrationStatus,
 )
+from lib_opendefence_core.models.v1alpha1.inventoryassignment import (
+    InventoryAssignment,
+    InventoryAssignmentSpec,
+    InventoryAssignmentStatus,
+)
 from lib_opendefence_core.models.v1alpha1.invite import Invite, InviteSpec, InviteStatus
 from lib_opendefence_core.models.v1alpha1.role import Role, RoleSpec, RoleStatus
 from lib_opendefence_core.models.v1alpha1.user import (
@@ -62,6 +67,9 @@ __all__ = [
     "IntegrationRole",
     "IntegrationSpec",
     "IntegrationStatus",
+    "InventoryAssignment",
+    "InventoryAssignmentSpec",
+    "InventoryAssignmentStatus",
     "Invite",
     "InviteSpec",
     "InviteStatus",

@@ -11,6 +11,7 @@ from lib_opendefence_core.models.v1alpha1 import (
     FederationProductStatus,
     Group,
     Integration,
+    InventoryAssignment,
     Invite,
     Role,
     User,
@@ -24,7 +25,17 @@ def require(valid: bool, detail: str) -> None:
 
 
 require(version("lib-opendefence-core") == __version__, "Library version differs")
-for model in (FederationLink, FederationProductStatus, Group, Integration, Invite, Role, User, UserBinding):
+for model in (
+    FederationLink,
+    FederationProductStatus,
+    Group,
+    Integration,
+    InventoryAssignment,
+    Invite,
+    Role,
+    User,
+    UserBinding,
+):
     require(CRD(model).manifest()["spec"]["group"] == "platform.opendefence.fi", f"Wrong CRD group: {model}")
 user = User.model_validate(
     {

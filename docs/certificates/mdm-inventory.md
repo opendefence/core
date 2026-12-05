@@ -21,6 +21,12 @@ The proposed key is the pair of authenticated source ID and external assignment 
 4. Return 201 for creation or 200 for an identical replay, with assignment ID, User UID, device ID and state. A changed identity or conflicting grants return 409. Normalize callsign case and group and role order before comparison. A replay after a callsign rename resolves the original assignment first. Never rebind it to a new User with the old callsign. A deleted User leaves the assignment spent.
 5. Omission from an export has no effect. An authorized explicit withdrawal marks the assignment closed, invalidates the grant and revokes that device enrollment under the normal lifecycle. Retain the receipt even after User deletion. A new assignment requires explicit authorization.
 
+## CloudCoil storage contract
+
+Core stores the assignment in the cluster-scoped `platform.opendefence.fi/v1alpha1` InventoryAssignment. Map the input groups and roles to `spec.assignedGroups` and `spec.assignedRoles`. The resource UID distinguishes this receipt from any later object with the same name. Store that name and UID in `User.spec.enrollments[].inventoryAssignmentRef`. Resolve references in both directions before issuing.
+
+Only core writes `status.claimedAt`, `status.csrSha256` and `status.withdrawnAt`. Write each once using resource-version checks. A claim can precede the CSR in the Apple flow. Withdrawal is terminal at every phase. The claim time alone never authorizes signing. Grant disablement and expiry belong to the short-lived grant. Retain the assignment after deleting the grant. Restrict importer access to the core API so it cannot change the receipt or report status directly.
+
 ## Deliver the one-use grant
 
 Use a separate authenticated operation, for example `POST /api/v3/inventory/assignments/{id}/grant`. Check the source, live User UID, device enrollment and open assignment. Generate one high-entropy secret with configurable expiry. Return the plaintext once. A repeated import or grant request must never mint an extra live code. Replace a lost, unclaimed grant only through an explicit operation. Keep plaintext out of URLs, inventory, logs, status and support exports.
