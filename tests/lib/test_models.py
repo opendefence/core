@@ -10,7 +10,17 @@ from cloudcoil.crd import CRD
 from cloudcoil.resources import Resource
 from pydantic import ValidationError
 
-from lib_opendefence_core.models.v1alpha1 import API_VERSION, Group, Integration, Invite, Role, User, UserBinding
+from lib_opendefence_core.models.v1alpha1 import (
+    API_VERSION,
+    FederationLink,
+    FederationProductStatus,
+    Group,
+    Integration,
+    Invite,
+    Role,
+    User,
+    UserBinding,
+)
 from lib_opendefence_core.models.v1alpha1.integration import IntegrationHttpRoute, IntegrationPort
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
@@ -76,6 +86,25 @@ def test_user_crd_is_cluster_scoped_with_status_and_aliases() -> None:
     assert "certificateApprovedAt" not in _schema(User)["properties"]["spec"]["required"]
     assert {"Callsign", "Revoked", "Approved", "Age"} <= _column_names(manifest)
     assert "bindings" in status
+
+
+def test_federation_status_is_independently_addressable_per_integration() -> None:
+    version = _version(CRD(FederationLink).manifest())
+    assert version["subresources"] == {"status": {}}
+    fields = version["schema"]["openAPIV3Schema"]["properties"]
+    refs = fields["status"]["properties"]["reports"]
+    assert refs["x-kubernetes-list-map-keys"] == ["namespace", "name"]
+    assert set(refs["items"]["required"]) == {"namespace", "name", "uid"}
+    report = CRD(FederationProductStatus).manifest()
+    assert report["spec"]["scope"] == "Namespaced"
+    assert _version(report)["subresources"] == {"status": {}}
+    assert set(_schema(FederationProductStatus)["properties"]["status"]["properties"]) == {
+        "observedLinkGeneration",
+        "state",
+        "message",
+    }
+    assert fields["spec"]["x-kubernetes-validations"]
+    assert fields["spec"]["properties"]["exportPolicy"]["x-kubernetes-validations"]
 
 
 def test_user_callsign_can_change() -> None:

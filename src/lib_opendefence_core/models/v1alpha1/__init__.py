@@ -7,6 +7,12 @@ from lib_opendefence_core.models.v1alpha1.common import (
     PlatformStatus,
     ResolvedRef,
 )
+from lib_opendefence_core.models.v1alpha1.federationlink import (
+    FederationLink,
+    FederationLinkSpec,
+    FederationLinkStatus,
+    FederationProductStatus,
+)
 from lib_opendefence_core.models.v1alpha1.group import Group, GroupSpec, GroupStatus
 from lib_opendefence_core.models.v1alpha1.integration import (
     HEALTHY_CONDITION,
@@ -45,6 +51,10 @@ __all__ = [
     "REFERENCES_RESOLVED_CONDITION",
     "SYNCED_CONDITION",
     "BindingObservation",
+    "FederationLink",
+    "FederationLinkSpec",
+    "FederationLinkStatus",
+    "FederationProductStatus",
     "Group",
     "GroupSpec",
     "GroupStatus",
