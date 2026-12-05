@@ -202,8 +202,8 @@ def test_new_user_from_invite() -> None:
     user = invites._new_user(_invite(), "bravo2")
     assert user.metadata is not None and user.metadata.generate_name == "user-"
     assert user.spec.callsign == "bravo2"
-    assert [ref.name for ref in user.spec.group_refs] == ["team"]
-    assert [ref.name for ref in user.spec.role_refs] == ["user"]
+    assert [ref.name for ref in user.spec.assigned_groups] == ["team"]
+    assert [ref.name for ref in user.spec.assigned_roles] == ["user"]
     assert user.spec.approval_code is not None
     assert len(user.spec.approval_code) == invites.APPROVAL_CODE_LENGTH
     assert user.spec.approved_at is None
@@ -260,6 +260,6 @@ async def test_admin_invite_is_single_use_and_approves(monkeypatch: pytest.Monke
     [spec] = specs
     assert spec.code == code
     assert len(code) == invites.ADMIN_CODE_LENGTH
-    assert [ref.name for ref in spec.role_refs] == ["superadmin"]
+    assert [ref.name for ref in spec.assigned_roles] == ["superadmin"]
     assert spec.use_count == 1
     assert spec.auto_approve is True

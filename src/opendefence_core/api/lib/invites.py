@@ -71,7 +71,7 @@ async def create_admin_invite(role: str, display_name: str) -> str:
     """Create a single-use auto-approving invite for the role and return its code."""
     await ensure_role(role, display_name)
     code = generate_code(ADMIN_CODE_LENGTH)
-    await create_invite(InviteSpec(code=code, role_refs=[ObjectRef(name=role)], use_count=1, auto_approve=True))
+    await create_invite(InviteSpec(code=code, assigned_roles=[ObjectRef(name=role)], use_count=1, auto_approve=True))
     return code
 
 
@@ -124,8 +124,8 @@ def _new_user(invite: Invite, callsign: str) -> User:
         metadata=ObjectMeta(generate_name="user-"),
         spec=UserSpec(
             callsign=callsign,
-            role_refs=invite.spec.role_refs,
-            group_refs=invite.spec.group_refs,
+            assigned_roles=invite.spec.assigned_roles,
+            assigned_groups=invite.spec.assigned_groups,
             approval_code=generate_code(APPROVAL_CODE_LENGTH),
             approved_at=datetime.now(UTC) if invite.spec.auto_approve else None,
         ),

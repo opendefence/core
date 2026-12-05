@@ -22,7 +22,7 @@ class CreateGroupRequest(ApiModel):
         """GroupSpec for the new group, under the resolved parent name."""
         return GroupSpec(
             display_name=self.display_name,
-            parent_ref=ObjectRef(name=parent) if parent else None,
+            assigned_parent=ObjectRef(name=parent) if parent else None,
         )
 
 
@@ -42,7 +42,7 @@ class UpdateGroupRequest(ApiModel):
         if self.display_name is not None:
             updated.display_name = self.display_name
         if self.sends_parent():
-            updated.parent_ref = ObjectRef(name=parent) if parent else None
+            updated.assigned_parent = ObjectRef(name=parent) if parent else None
         return updated
 
 
@@ -65,13 +65,13 @@ class GroupResponse(ApiModel):
         users: Mapping[str, User],
     ) -> Self:
         """Response for the Group resource, naming everything it references by id."""
-        parent = group.spec.parent_ref
+        parent = group.spec.assigned_parent
         target = groups.get(parent.name) if parent else None
         return cls(
             id=id_of(group),
             name=group.name or "",
             display_name=group.spec.display_name,
             parent_id=id_of(target) if target else None,
-            roles=RoleRef.resolve(group.spec.role_refs, roles),
-            managers=UserSummary.resolve(group.spec.manager_refs, users),
+            roles=RoleRef.resolve(group.spec.assigned_roles, roles),
+            managers=UserSummary.resolve(group.spec.assigned_managers, users),
         )

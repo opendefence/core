@@ -85,8 +85,8 @@ kubectl patch user <name> --type merge --patch-file examples/users/approve.yaml
 ## How it works
 
 Users, Groups, Roles, Invites, and Integrations are cluster-scoped; UserBindings are
-namespaced. Objects reference each other by name (`roleRefs`, `groupRefs`,
-`parentRef`, `managerRefs`), and the operator resolves the names to UIDs in
+namespaced. Objects reference each other by name (`assignedRoles`, `assignedGroups`,
+`assignedParent`, `assignedManagers`), and the operator resolves the names to UIDs in
 their status, reporting `ReferencesResolved`. Enrollment generates the resource
 name. The callsign is mutable display metadata. Two users cannot hold the same
 callsign, compared without regard to case. Callsign changes preserve the
@@ -105,9 +105,9 @@ reconciles them:
   for the certificate contract and settings.
 - The admission webhook rejects Group cycles and missing parent groups. It
   rejects the deletion of a Group that has child groups, or that a User or an
-  Invite names in `groupRefs`. It rejects the deletion of a User that has
-  UserBindings, or that a Group names in `managerRefs`. It rejects the
-  deletion of a Role that a User, a Group, or an Invite names in `roleRefs`,
+  Invite names in `assignedGroups`. It rejects the deletion of a User that has
+  UserBindings, or that a Group names in `assignedManagers`. It rejects the
+  deletion of a Role that a User, a Group, or an Invite names in `assignedRoles`,
   unless an Integration owns the Role. With `failurePolicy: Fail`, those
   writes are rejected while the operator is down.
 

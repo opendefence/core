@@ -66,7 +66,7 @@ async def read_user_roles(user_id: ObjectId, effective: bool = False) -> list[Ro
     user = await user_or_404(user_id)
     roles = await by_name(Role)
     if not effective:
-        return RoleRef.resolve(user.spec.role_refs, roles)
+        return RoleRef.resolve(user.spec.assigned_roles, roles)
     return RoleRef.resolve(user.status.roles if user.status else [], roles)
 
 
@@ -93,7 +93,7 @@ async def read_user_groups(user_id: ObjectId, effective: bool = False) -> list[G
     user = await user_or_404(user_id)
     groups = await by_name(Group)
     if not effective:
-        return GroupRef.resolve(user.spec.group_refs, groups)
+        return GroupRef.resolve(user.spec.assigned_groups, groups)
     return GroupRef.resolve(user.status.groups if user.status else [], groups)
 
 
