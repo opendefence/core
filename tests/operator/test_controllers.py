@@ -61,8 +61,8 @@ async def test_reconcile_user_resolves_refs() -> None:
     """User status receives UIDs for named roles and groups."""
     ctx = FakeContext({Role: FakeCache([make_role("superadmin")]), Group: FakeCache([make_group("ops")])})
     await reconcile_user(make_user("alice", roles=["superadmin"], groups=["ops"]), cast(Context[User], ctx))
-    assert ctx.status["roles"][0].uid == uid("superadmin")
-    assert ctx.status["groups"][0].uid == uid("ops")
+    assert ctx.status["effective_roles"][0].uid == uid("superadmin")
+    assert ctx.status["effective_groups"][0].uid == uid("ops")
     assert ctx.status["bindings"] == []
     assert (REFERENCES_RESOLVED_CONDITION, True, "Resolved", "") in ctx.conditions
     assert (BINDINGS_SYNCED_CONDITION, True, "NoBindings", "") in ctx.conditions
@@ -79,8 +79,8 @@ async def test_reconcile_user_publishes_effective_roles_and_groups() -> None:
         }
     )
     await reconcile_user(make_user("alice", roles=["medic"], groups=["medics"]), cast(Context[User], ctx))
-    assert [ref.name for ref in ctx.status["groups"]] == ["medics", "company"]
-    assert [ref.name for ref in ctx.status["roles"]] == ["comms", "medic"]
+    assert [ref.name for ref in ctx.status["effective_groups"]] == ["medics", "company"]
+    assert [ref.name for ref in ctx.status["effective_roles"]] == ["comms", "medic"]
 
 
 @pytest.mark.parametrize(("roles", "groups"), [(["missing"], []), ([], ["missing"])])
@@ -104,11 +104,11 @@ async def test_reconcile_group_and_invite() -> None:
     )
     group = make_group("ops", parent="root", managers=["alice"], roles=["group-admin"])
     await reconcile_group(group, cast(Context[Group], ctx))
-    assert ctx.status["parent"].uid == uid("root")
+    assert ctx.status["effective_parent"].uid == uid("root")
     manager = ctx.cached(User).get("alice")
     assert manager is not None and manager.metadata is not None
-    assert ctx.status["managers"][0].uid == manager.metadata.uid
-    assert ctx.status["roles"][0].uid == uid("group-admin")
+    assert ctx.status["effective_managers"][0].uid == manager.metadata.uid
+    assert ctx.status["effective_roles"][0].uid == uid("group-admin")
 
     invite_ctx = FakeContext({Group: FakeCache([parent]), Role: FakeCache([role])})
     invite = make_invite("onboarding", groups=["root"], roles=["group-admin"])

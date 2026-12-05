@@ -78,7 +78,7 @@ async def reconcile_group(group: Group, ctx: Context[Group]) -> None:
     managers = resolve_refs(ctx, User, group.spec.assigned_managers)
     roles = resolve_refs(ctx, Role, group.spec.assigned_roles)
     mark_resolved(ctx)
-    ctx.set_status(parent=parent, managers=managers, roles=roles)
+    ctx.set_status(effective_parent=parent, effective_managers=managers, effective_roles=roles)
 
 
 @groups.watch(Group)

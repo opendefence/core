@@ -41,5 +41,5 @@ class UserResponse(ApiModel):
             callsign=user.spec.callsign,
             state=state_of(user),
             roles=RoleRef.resolve(user.spec.assigned_roles, roles),
-            effective_roles=RoleRef.resolve(user.status.roles if user.status else [], roles),
+            effective_roles=RoleRef.resolve(user.status.effective_roles if user.status else [], roles),
         )
