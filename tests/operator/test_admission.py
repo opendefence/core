@@ -417,14 +417,21 @@ async def test_integration_blocks_only_paths_below_its_route(blocked: str, grant
         assert raised.value.reason == "PathReserved"
 
 
-def _with_ports(name: str, *ports: tuple[str, int]) -> Integration:
-    """Integration with one port to a made-up Service for each protocol and public port."""
+def _with_ports(name: str, *ports: tuple[str, int] | tuple[str, int, int]) -> Integration:
+    """Integration with one port to a made-up Service for each protocol, public port and optional end of a range."""
     integration = make_integration(name)
     integration.spec.network.ingress.ports = [
         IntegrationPort.model_validate(
-            {"name": f"port-{index}", "protocol": protocol, "publicPort": number, "service": "workload", "port": 4000}
+            {
+                "name": f"port-{index}",
+                "protocol": protocol,
+                "publicPort": number,
+                "publicPortEnd": end[0] if end else None,
+                "service": "workload",
+                "port": 4000,
+            }
         )
-        for index, (protocol, number) in enumerate(ports)
+        for index, (protocol, number, *end) in enumerate(ports)
     ]
     return integration
 
@@ -447,6 +454,40 @@ async def test_integration_cannot_list_a_taken_port(own: list[tuple[str, int]]) 
     with pytest.raises(AdmissionDenied) as raised:
         await _validate_integration_ports(FakeAdmissionRequest(resource=_with_ports("example", *own), objects=[other]))
     assert raised.value.reason == "PortTaken"
+
+
+async def test_integration_may_list_a_free_port_range() -> None:
+    """A range that touches no other port is granted, up to 256 ports."""
+    wanted = _with_ports("example", ("UDP", 5000, 5255), ("UDP", 5256), ("TCP", 5000, 5000))
+    other = _with_ports("other", ("UDP", 4990, 4999), ("TCP", 5257, 5266))
+    await _validate_integration_ports(FakeAdmissionRequest(resource=wanted, objects=[other, wanted]))
+
+
+@pytest.mark.parametrize(
+    ("own", "reason"),
+    [
+        ([("UDP", 5000, 4999)], "InvalidPortRange"),
+        ([("UDP", 5000, 5256)], "InvalidPortRange"),
+        ([("UDP", 5000, 5010), ("UDP", 5010)], "PortTaken"),
+        ([("UDP", 5990, 6000)], "PortTaken"),
+        ([("UDP", 6005)], "PortTaken"),
+    ],
+)
+async def test_integration_cannot_list_a_bad_port_range(own: list[tuple[str, int, int]], reason: str) -> None:
+    """A range that is empty or too long is refused. So is a range that overlaps another port or range."""
+    other = _with_ports("other", ("UDP", 6000, 6010))
+    with pytest.raises(AdmissionDenied) as raised:
+        await _validate_integration_ports(FakeAdmissionRequest(resource=_with_ports("example", *own), objects=[other]))
+    assert raised.value.reason == reason
+
+
+async def test_integration_port_range_stays_below_the_last_backend_port() -> None:
+    """A range whose backend ports go past 65535 is refused."""
+    integration = _with_ports("example", ("UDP", 5000, 5010))
+    integration.spec.network.ingress.ports[0].port = 65530
+    with pytest.raises(AdmissionDenied) as raised:
+        await _validate_integration_ports(FakeAdmissionRequest(resource=integration))
+    assert raised.value.reason == "InvalidPortRange"
 
 
 async def test_integration_update_that_keeps_its_ports_is_not_checked() -> None:

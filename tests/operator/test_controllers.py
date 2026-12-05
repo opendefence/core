@@ -495,6 +495,45 @@ async def test_reconcile_integration_opens_ports(monkeypatch: pytest.MonkeyPatch
     assert (PORTS_READY_CONDITION, True, "Opened", "") in ctx.conditions
 
 
+async def test_reconcile_integration_opens_a_port_range() -> None:
+    """Each port of a range goes to the backend port that is the same distance above port."""
+    integration = make_integration("radio")
+    integration.spec.network.ingress.ports = [
+        IntegrationPort(
+            name="media", protocol="UDP", public_port=5000, public_port_end=5002, service="relay", port=4000
+        )
+    ]
+    backend = make_service("relay", "radio", ports=[(4000, "UDP", 4000), (4001, "UDP", 4001), (4002, "UDP", "last")])
+    ctx = FakeContext({Service: FakeCache([backend])})
+    await reconcile_integration(integration, cast(Context[Integration], ctx))
+    [service] = [item for item in ctx.ensured if isinstance(item, Service)]
+    assert service.spec is not None
+    opened = [
+        (port.name, port.port, port.target_port.root if port.target_port else None) for port in service.spec.ports or []
+    ]
+    assert opened == [
+        ("udp-5000", 5000, 4000),
+        ("udp-5001", 5001, 4001),
+        ("udp-5002", 5002, "last"),
+    ]
+
+
+async def test_reconcile_integration_waits_for_each_backend_port_of_a_range() -> None:
+    """A range with a backend port missing opens no port, and is reported."""
+    integration = make_integration("radio")
+    integration.spec.network.ingress.ports = [
+        IntegrationPort(
+            name="media", protocol="UDP", public_port=5000, public_port_end=5001, service="relay", port=4000
+        )
+    ]
+    backend = make_service("relay", "radio", ports=[(4000, "UDP", 4000)])
+    ctx = FakeContext({Service: FakeCache([backend])})
+    with pytest.raises(Wait):
+        await reconcile_integration(integration, cast(Context[Integration], ctx))
+    assert ctx.conditions[-1][:3] == (PORTS_READY_CONDITION, False, "BackendNotFound")
+    assert ctx.ensured == []
+
+
 async def test_reconcile_integration_waits_for_a_port_backend() -> None:
     """A port with no backend Service is reported."""
     integration = make_integration("radio")
