@@ -1479,6 +1479,33 @@ spec:
                       minLength: 1
                       title: Deviceid
                       type: string
+                    enrollmentApproval:
+                      description: Approval of the first issuance for this device.
+                      properties:
+                        approvedAt:
+                          description: Time of the administrator's enrollment decision.
+                          format: date-time
+                          title: Approvedat
+                          type: string
+                        approvedByUid:
+                          description: UID of the approving administrator.
+                          minLength: 1
+                          title: Approvedbyuid
+                          type: string
+                        csrSha256:
+                          description: Lowercase SHA-256 digest of the approved DER
+                            CSR.
+                          pattern: ^[0-9a-f]{64}$
+                          title: Csrsha256
+                          type: string
+                      required:
+                      - approvedAt
+                      - approvedByUid
+                      - csrSha256
+                      title: DeviceEnrollmentApproval
+                      type: object
+                      default: null
+                      nullable: true
                     revokedAt:
                       format: date-time
                       type: string
@@ -1490,7 +1517,8 @@ spec:
                       format: date-time
                       type: string
                       default: null
-                      description: Time of approval for one core certificate issuance.
+                      description: Time of approval for one subsequent core certificate
+                        rollover.
                       title: Certificateapprovedat
                       nullable: true
                     certificateSigningRequest:
@@ -1680,7 +1708,8 @@ spec:
                       format: date-time
                       type: string
                       default: null
-                      description: Device approval consumed by the last counter reservation.
+                      description: Time of the enrollment or rollover approval consumed
+                        by the last core counter reservation.
                       title: Consumedapprovalat
                       nullable: true
                     currentCounter:

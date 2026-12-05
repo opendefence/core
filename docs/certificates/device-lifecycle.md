@@ -22,6 +22,28 @@ Record the consumed approval so a retry uses the reservation exactly once. Never
 Bind each request and any key Secret to the User UID, enrollment and issuance.
 Keep private keys in protected storage. Store only references and public metadata in the CRDs.
 
+## Add a device to an existing User
+
+1. The authenticated person selects **Add device**, or an admin starts enrollment on their behalf.
+   Core checks that the User is active and creates a pending entry with a fresh device ID.
+   It returns a short-lived, single-use enrollment code as text or a QR code.
+2. The new device redeems the code and submits its signed CSR. For a core-held key, core prepares the
+   key and CSR for this issuance. Validate the CSR and bind the claim to the User UID, device ID and exact
+   request. Consume the code atomically with the claim. Give the claimant a token scoped to polling and
+   first download for this enrollment. Store only code digests, expiry and consumption state in protected
+   core storage. Configure enrollment code and token lifetimes through deployment settings.
+3. The device displays a short verification code for the claimed request. The admin opens the pending
+   enrollment, checks the person, device, request time and verification code, then approves it.
+   Core writes one `enrollmentApproval` record with `approvedAt`, `approvedByUid` and `csrSha256`.
+   Compute the digest over the DER CSR. Only the admin approval path can write this record.
+4. Before first issuance, core checks that the User and device are active and the CSR matches the
+   approved digest. A changed initial request needs fresh review. Consume the approval once when
+   reserving the first counter. First download then uses the device-scoped token and the format rules below.
+
+Approval of the person or of another device never admits a new enrollment. A subsequent core rollover
+requires its own `certificateApprovedAt` decision. A recovery code permits one download from an existing
+enrollment. Give enrollment and recovery codes distinct purposes and reject cross-use.
+
 ## Independent rollover
 
 Each device has one current certificate per issuer. During a configurable overlap, its current and
@@ -101,6 +123,8 @@ each integration's wipe deadline. The timing values above are evaluation default
 
 ## Acceptance checks for implementation
 
+- Enroll a tablet for an existing phone user. Race two claims of the same code. Verify that only the claimed
+  CSR can be approved and issued. Try a recovery code at enrollment and an enrollment code at recovery.
 - Rotate the phone's TAK certificate while the phone's core and tablet's credentials remain usable.
   Then confirm core rollover twice and deliver a stale confirmation for a previous issuance.
 - Race counter reservations and recovery redemptions. Test a pending timeout and deletion of the latest
