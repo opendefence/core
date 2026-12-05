@@ -39,6 +39,7 @@ tasks:
       - task --list
 
   up:
+    aliases: [deploy, deploy:local]
     desc: Bring up core on the local cluster, creating the registries, cluster, and base first if missing
     cmds:
       - task: env
@@ -72,6 +73,50 @@ tasks:
         BASE_ISSUER={{.BASE_ISSUER | default "ca" | shellQuote}}
         KUBE_CONTEXT={{.KUBE_CONTEXT | shellQuote}}
         BASE_VALUES_FILE={{printf "%s/values/local-dev.yaml" .ROOT_DIR | shellQuote}}
+
+  deploy:cloud:
+    desc: Install base (BASE_VERSION, or the checkout in BASE_DIR), then deploy core (images imported over CLOUD_SSH if set) from this checkout, to the cluster in CLOUD_KUBECONFIG with domain CLOUD_DOMAIN
+    vars:
+      CLOUD_KUBECONFIG: '{{.CLOUD_KUBECONFIG | default "k3s-azure.yaml"}}'
+      # Absolute, because a BASE_DIR deploy runs in base's checkout
+      KUBECONFIG_PATH: '{{if hasPrefix "/" .CLOUD_KUBECONFIG}}{{.CLOUD_KUBECONFIG}}{{else}}{{.ROOT_DIR}}/{{.CLOUD_KUBECONFIG}}{{end}}'
+      CLOUD_VALUES_FILE: "{{.ROOT_DIR}}/.build/cloud-base-values.yaml"
+    requires:
+      vars: [CLOUD_DOMAIN]
+    preconditions:
+      - sh: test -f {{.KUBECONFIG_PATH | shellQuote}}
+        msg: "Kubeconfig {{.KUBECONFIG_PATH}} not found; set CLOUD_KUBECONFIG"
+      - sh: command -v kubectl >/dev/null
+        msg: kubectl is not on PATH
+      - sh: test -z {{.BASE_DIR | default "" | shellQuote}} || test -f {{printf "%s/zarf.yaml" .BASE_DIR | shellQuote}}
+        msg: "BASE_DIR {{.BASE_DIR}} is not a base checkout"
+    env:
+      KUBECONFIG: "{{.KUBECONFIG_PATH}}"
+    cmds:
+      # Unpublished versions: put this checkout's images on the node instead of pulling them
+      - task: build:import
+        if: test -n {{.CLOUD_SSH | default "" | shellQuote}}
+        vars: { CLOUD_SSH: "{{.CLOUD_SSH}}" }
+      # Base owns the domain; core reads it from base's client CA.
+      - >-
+        mkdir -p .build &&
+        printf 'domain: %s\n' {{.CLOUD_DOMAIN | shellQuote}} > {{.CLOUD_VALUES_FILE | shellQuote}}
+        {{if .BASE_ISSUER}}&& printf 'issuer:\n  type: %s\n' {{.BASE_ISSUER | shellQuote}} >> {{.CLOUD_VALUES_FILE | shellQuote}}{{end}}
+      # Same as install-base: pass BASE_* on a new command line so base's file-level vars see them.
+      - >-
+        {{if .BASE_DIR}}
+        {{.TASK_EXE}} -d {{.BASE_DIR | shellQuote}} build:deploy
+        VALUES_FILE={{.CLOUD_VALUES_FILE | shellQuote}}
+        {{else}}
+        {{.TASK_EXE}} base:install
+        BASE_VERSION={{.BASE_VERSION | default "latest" | shellQuote}}
+        BASE_VALUES_FILE={{.CLOUD_VALUES_FILE | shellQuote}}
+        {{end}}
+        KUBE_CONTEXT="$(kubectl config current-context)"
+      - >-
+        {{.TASK_EXE}} build:deploy
+        KUBE_CONTEXT="$(kubectl config current-context)"
+        VALUES_FILE=values/values.yaml
 
   down:
     desc: Delete the kind cluster and leave the registries running

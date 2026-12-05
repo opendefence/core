@@ -293,6 +293,25 @@ The package targets connected deployment and has no offline image inventory
 yet. `build:deploy` deploys the image tag pinned in the manifests, so it needs
 that version to be published; use Tilt for unpublished code.
 
+To deploy to a remote cluster, put its kubeconfig in `k3s-azure.yaml` or set
+`CLOUD_KUBECONFIG`. Then run:
+
+```sh
+task deploy:cloud CLOUD_DOMAIN=<domain>
+```
+
+This task installs base `BASE_VERSION` with `domain` set to `CLOUD_DOMAIN`.
+Then it runs `build:deploy` with `values/values.yaml`. Set `BASE_ISSUER` to
+change base's issuer type. The default is `acme`. To deploy base from a local
+checkout instead of `BASE_VERSION`, set `BASE_DIR` to the checkout path. The
+task then runs base's `build:deploy` in that checkout.
+
+A version that is not on `main` has no published images. To deploy it, set
+`CLOUD_SSH` to `<user>@<host>` of the k3s node. The task then runs
+`build:import` first. `build:import` builds both images with the package
+version tag and imports them into k3s over SSH. The SSH user needs `sudo`
+without a password.
+
 ## Container images
 
 The `Dockerfile` builds a distroless image with a standalone Python.

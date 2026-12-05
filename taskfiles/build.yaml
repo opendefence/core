@@ -82,6 +82,28 @@ tasks:
     cmds:
       - '{{.CONTAINER_RUNTIME | shellQuote}} build --target production -t {{printf "%s:%s" .UI_IMAGE .IMAGE_TAG | shellQuote}} ui'
 
+  import:
+    desc: Build both images at the package version and import them into k3s on the CLOUD_SSH host
+    dir: "{{.TASKFILE_DIR}}/.."
+    vars:
+      # The manifests pin the package version with "-" for "+"
+      TAG:
+        sh: uv run --locked bump-my-version show current_version | tr + -
+    requires:
+      vars: [CLOUD_SSH]
+    preconditions:
+      - sh: "{{.CONTAINER_RUNTIME | shellQuote}} info >/dev/null 2>&1"
+        msg: Start Docker or Podman, or select one with CONTAINER_RUNTIME
+      - sh: command -v ssh >/dev/null
+        msg: ssh is not on PATH
+    cmds:
+      - task: image
+        vars: { IMAGE_TAG: "{{.TAG}}" }
+      - task: ui-image
+        vars: { IMAGE_TAG: "{{.TAG}}" }
+      - '{{.CONTAINER_RUNTIME | shellQuote}} save {{printf "%s:%s" .IMAGE .TAG | shellQuote}} | ssh {{.CLOUD_SSH | shellQuote}} sudo k3s ctr images import -'
+      - '{{.CONTAINER_RUNTIME | shellQuote}} save {{printf "%s:%s" .UI_IMAGE .TAG | shellQuote}} | ssh {{.CLOUD_SSH | shellQuote}} sudo k3s ctr images import -'
+
   manifests:
     desc: Regenerate the CRDs and operator manifests from the operator code
     dir: "{{.TASKFILE_DIR}}/.."

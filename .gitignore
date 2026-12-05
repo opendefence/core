@@ -17,6 +17,7 @@ pytest*.xml
 
 # Local settings and secrets
 .env
+k3s-azure.yaml
 .idea/
 .vscode
 
