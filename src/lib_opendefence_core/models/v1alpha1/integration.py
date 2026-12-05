@@ -7,7 +7,7 @@ from cloudcoil.pydantic import BaseModel
 from cloudcoil.resources import Resource
 from pydantic import Field
 
-from lib_opendefence_core.models.v1alpha1.common import API_VERSION, PlatformStatus
+from lib_opendefence_core.models.v1alpha1.common import API_VERSION, PlatformStatus, ResolvedRef
 
 # An extra role's name becomes Role metadata.name
 ROLE_NAME_PATTERN = r"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
@@ -249,8 +249,28 @@ class IntegrationSpec(BaseModel):
     )
 
 
+class IntegrationCredential(BaseModel):
+    """A live device credential accepted by this integration."""
+
+    user_uid: str = Field(alias="userUid", min_length=1, description="Immutable UID of the person.")
+    device_id: str = Field(alias="deviceId", min_length=1, description="Stable device enrollment ID under this User.")
+    fingerprint_sha256: str = Field(
+        alias="fingerprintSha256", pattern=r"^[0-9a-f]{64}$", description="Lowercase SHA-256 digest of the DER leaf."
+    )
+    request_ref: ResolvedRef = Field(
+        alias="requestRef", description="Name and UID of the issuing CertificateRequest in the integration namespace."
+    )
+    phase: Literal["Current", "Pending"] = Field(description="Rollover state assigned by the issuing integration.")
+
+
 class IntegrationStatus(PlatformStatus):
-    """Ready conditions of an integration. Integrations have no outgoing references."""
+    """Ready conditions and credentials accepted by this integration."""
+
+    accepted_credentials: Annotated[list[IntegrationCredential], ListType("map", keys=("fingerprintSha256",))] = Field(
+        default_factory=list,
+        alias="acceptedCredentials",
+        description="Integration-owned device certificate fingerprints.",
+    )
 
 
 @custom_resource(

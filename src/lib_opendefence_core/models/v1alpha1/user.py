@@ -41,9 +41,48 @@ class BindingObservation(BaseModel):
     )
 
 
+class DeviceEnrollment(BaseModel):
+    """One device enrolled for this User."""
+
+    device_id: str = Field(alias="deviceId", min_length=1, description="Stable ID assigned to this enrollment by core.")
+    revoked_at: datetime | None = Field(default=None, alias="revokedAt", description="Time of device revocation.")
+    certificate_approved_at: datetime | None = Field(
+        default=None, alias="certificateApprovedAt", description="Time of approval for one core certificate issuance."
+    )
+    certificate_signing_request: str | None = Field(
+        default=None, alias="certificateSigningRequest", max_length=8192, description="Pending PEM CSR for this device."
+    )
+
+
+class DeviceCertificateStatus(BaseModel):
+    """Core issuance counters for one enrollment."""
+
+    device_id: str = Field(alias="deviceId", min_length=1, description="ID of the device enrollment.")
+    consumed_approval_at: datetime | None = Field(
+        default=None,
+        alias="consumedApprovalAt",
+        description="Device approval consumed by the last counter reservation.",
+    )
+    current_counter: int | None = Field(
+        default=None,
+        alias="currentCounter",
+        ge=0,
+        description="Counter of the active core certificate. Zero is legacy.",
+    )
+    pending_counter: int | None = Field(
+        default=None, alias="pendingCounter", ge=1, description="Reserved counter of the proposed replacement."
+    )
+    pending_expires_at: datetime | None = Field(
+        default=None, alias="pendingExpiresAt", description="Deadline for confirmation of the pending certificate."
+    )
+
+
 class UserSpec(BaseModel):
     """Desired identity of a platform user."""
 
+    enrollments: Annotated[list[DeviceEnrollment], ListType("map", keys=("deviceId",))] = Field(
+        default_factory=list, description="Devices that belong to this person, keyed by stable enrollment ID."
+    )
     callsign: Annotated[str, PrinterColumn(name="Callsign")] = Field(
         description=(
             "Mutable callsign displayed for the user, stored as typed and unique "
@@ -96,6 +135,15 @@ class UserSpec(BaseModel):
 class UserStatus(PlatformStatus):
     """Observed identity material, effective roles and groups, and integration UserBindings."""
 
+    last_certificate_counter: int | None = Field(
+        default=None,
+        alias="lastCertificateCounter",
+        ge=0,
+        description="Largest core issuance counter reserved for this User.",
+    )
+    device_certificates: Annotated[list[DeviceCertificateStatus], ListType("map", keys=("deviceId",))] = Field(
+        default_factory=list, alias="deviceCertificates", description="Core issuance state for each device."
+    )
     public_key: str | None = Field(
         default=None,
         alias="publicKey",
