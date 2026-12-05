@@ -15,7 +15,7 @@ from lib_opendefence_core.models.v1alpha1.integration import IntegrationHttpRout
 from opendefence_core.config import get_core_config
 from opendefence_core.k8s_operator.config import get_operator_config
 from opendefence_core.k8s_operator.controllers._events import recorder
-from opendefence_core.k8s_operator.controllers._ports import port_services
+from opendefence_core.k8s_operator.controllers._ports import MAX_PORT_RANGE, port_services, public_numbers
 from opendefence_core.k8s_operator.controllers._refs import mark_resolved
 from opendefence_core.k8s_operator.controllers._routes import (
     IngressRoute,
@@ -85,7 +85,10 @@ async def validate_integration_paths(request: AdmissionRequest[Integration]) -> 
 
 @integrations.validate(operations=("CREATE", "UPDATE"))
 async def validate_integration_ports(request: AdmissionRequest[Integration]) -> None:
-    """Reject a publicPort that is listed twice, or that another Integration lists on the same protocol."""
+    """Reject a port range that is not valid, and a public port that is listed twice or that another Integration lists.
+
+    A public port is taken on one protocol. The same number on the other protocol is free.
+    """
     obj = request.resource
     if obj is None:
         return
@@ -93,10 +96,18 @@ async def validate_integration_ports(request: AdmissionRequest[Integration]) -> 
     old = request.old_resource
     if old is not None and old.spec.network.ingress.ports == ports:
         return  # Other writes leave the ports alone
-    wanted = [(port.protocol, port.public_port) for port in ports]
-    for protocol, number in wanted:
-        if wanted.count((protocol, number)) > 1:
-            raise AdmissionDenied(f"{protocol} port {number} is listed twice", reason="PortTaken")
+    wanted: set[tuple[str, int]] = set()
+    for port in ports:
+        numbers = public_numbers(port)
+        if not 0 < len(numbers) <= MAX_PORT_RANGE or port.port + len(numbers) - 1 > 65535:
+            raise AdmissionDenied(
+                f"Port {port.name} needs a range of 1 to {MAX_PORT_RANGE} ports that ends at or below port 65535",
+                reason="InvalidPortRange",
+            )
+        for number in numbers:
+            if (port.protocol, number) in wanted:
+                raise AdmissionDenied(f"{port.protocol} port {number} is listed twice", reason="PortTaken")
+            wanted.add((port.protocol, number))
     if not wanted:
         return
     client = await request.client(Integration)
@@ -104,11 +115,12 @@ async def validate_integration_ports(request: AdmissionRequest[Integration]) -> 
         if other.name == obj.name:
             continue
         for taken in other.spec.network.ingress.ports:
-            if (taken.protocol, taken.public_port) in wanted:
-                raise AdmissionDenied(
-                    f"{taken.protocol} port {taken.public_port} is taken by integration {other.name}",
-                    reason="PortTaken",
-                )
+            for number in public_numbers(taken):
+                if (taken.protocol, number) in wanted:
+                    raise AdmissionDenied(
+                        f"{taken.protocol} port {number} is taken by integration {other.name}",
+                        reason="PortTaken",
+                    )
 
 
 @integrations.validate(operations=("CREATE", "UPDATE"))

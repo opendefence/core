@@ -156,7 +156,9 @@ the Integration drops it.
 `spec.network.ingress.ports` lists TCP and UDP ports.
 The operator opens each port with a Service named `<service>-external` in the namespace named after the Integration.
 Each port sets the `publicPort` that clients connect to. Core does not assign ports.
-The operator refuses a `publicPort` that another Integration lists on the same protocol.
+A port with `publicPortEnd` covers the range from `publicPort` to `publicPortEnd`, at most 256 ports.
+Each port of the range goes to the Service port that is the same distance above `port`, so the Service must list each of them.
+The operator refuses a public port that another Integration lists on the same protocol.
 The `PortsReady` condition reports the result.
 This traffic does not come through the mesh, so the Linkerd `Server` for the port must allow unauthenticated clients.
 
