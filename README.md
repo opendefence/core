@@ -186,8 +186,6 @@ Each Linkerd `Server` that a route reaches needs an `AuthorizationPolicy` for th
 An integration can report its health with the `Healthy` condition in the status of its own Integration.
 For that, the integration gives its ServiceAccount a ClusterRole with the `patch` verb on `integrations/status`, with its own name in `resourceNames`.
 Kubernetes ignores a change to `spec` in a status write, so this role cannot change the routes or the ports.
-The `spec` of an Integration cannot change after its creation, so an integration cannot ask for more routes or ports later.
-To change the `spec`, delete the Integration and create it again.
 The API shows an Integration as `degraded` while `Healthy`, `PortsReady`, or `Ready` is `False`.
 An Integration with no `Healthy` condition is not degraded.
 
