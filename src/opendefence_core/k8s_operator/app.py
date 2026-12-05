@@ -7,7 +7,7 @@ from cloudcoil.controller import HealthServer
 from cloudcoil.models.cert_manager.v1 import Certificate, CertificateRequest
 from cloudcoil.models.kubernetes.core.v1 import Secret
 
-from lib_opendefence_core.models.v1alpha1 import Role, UserBinding
+from lib_opendefence_core.models.v1alpha1 import FederationProductStatus, Role, UserBinding
 from opendefence_core.k8s_operator.controllers import ALL_CONTROLLERS
 from opendefence_core.naming import OPERATOR_NAME, OPERATOR_TLS_SECRET, PUBLIC_CERT_NAMESPACE, SYSTEM_NAMESPACE
 
@@ -20,7 +20,7 @@ app = Application(
     leader_election=True,
     health=HealthServer(host="0.0.0.0", port=HEALTH_PORT),  # nosec B104
     webhook=WebhookServer(tls_secret=OPERATOR_TLS_SECRET),
-    resources=(UserBinding,),
+    resources=(UserBinding, FederationProductStatus),
     rules=(
         # Owning Roles grants create and patch; delete covers roles an Integration drops
         RBACRule(Role, verbs=("delete",)),

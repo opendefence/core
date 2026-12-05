@@ -12,6 +12,8 @@ from cloudcoil.resources import Resource
 from lib_opendefence_core.models.v1alpha1 import (
     BINDINGS_SYNCED_CONDITION,
     REFERENCES_RESOLVED_CONDITION,
+    FederationLink,
+    FederationProductStatus,
     Group,
     Integration,
     Invite,
@@ -23,6 +25,7 @@ from lib_opendefence_core.models.v1alpha1 import (
 )
 from opendefence_core.k8s_operator.controllers import groups, invites, users
 from opendefence_core.k8s_operator.controllers._refs import referrers_of, resolve_refs
+from opendefence_core.k8s_operator.controllers.federationlinks import reconcile_link, report_changed
 from opendefence_core.k8s_operator.controllers.groups import manager_changed, parent_group_changed, reconcile_group
 from opendefence_core.k8s_operator.controllers.groups import role_changed as group_role_changed
 from opendefence_core.k8s_operator.controllers.integrations import reconcile_integration
@@ -247,3 +250,40 @@ def test_userbinding_changed_requeues_named_user(monkeypatch: pytest.MonkeyPatch
 
     ready.return_value = True
     assert userbinding_changed(binding) == [ResourceKey("alice")]
+
+
+async def test_federation_report_inventory_tracks_namespaces_deletions_and_link_uid() -> None:
+    link = FederationLink.model_validate(
+        {
+            "metadata": {"name": "partner", "uid": "link-current"},
+            "spec": {"peerAddress": "peer.example", "initiator": "Local", "flow": "ReceiveOnly"},
+        }
+    )
+
+    def report(namespace: str, owner_uid: str) -> FederationProductStatus:
+        return FederationProductStatus.model_validate(
+            {
+                "metadata": {
+                    "namespace": namespace,
+                    "name": "partner",
+                    "uid": f"report-{namespace}",
+                    "ownerReferences": [
+                        {"apiVersion": link.api_version, "kind": link.kind, "name": "partner", "uid": owner_uid}
+                    ],
+                },
+            }
+        )
+
+    reports = [report("second", "link-current"), report("first", "link-current"), report("old", "link-old")]
+    assert report_changed(reports[0]) == [ResourceKey("partner")]
+    cases: list[tuple[list[FederationProductStatus], list[str]]] = [
+        (reports, ["first", "second"]),
+        (reports[1:], ["first"]),
+        ([], []),
+    ]
+    for remaining, expected in cases:
+        ctx = FakeContext({FederationProductStatus: FakeCache(remaining)})
+        await reconcile_link(link, cast(Context[FederationLink], ctx))
+        assert [(ref.namespace, ref.name, ref.uid) for ref in ctx.status["reports"]] == [
+            (namespace, "partner", f"report-{namespace}") for namespace in expected
+        ]

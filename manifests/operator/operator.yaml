@@ -25,6 +25,29 @@ rules:
 - apiGroups:
   - platform.opendefence.fi
   resources:
+  - federationlinks
+  verbs:
+  - get
+  - list
+  - patch
+  - watch
+- apiGroups:
+  - platform.opendefence.fi
+  resources:
+  - federationlinks/status
+  verbs:
+  - patch
+- apiGroups:
+  - platform.opendefence.fi
+  resources:
+  - federationproductstatuses
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - platform.opendefence.fi
+  resources:
   - groups
   verbs:
   - get
