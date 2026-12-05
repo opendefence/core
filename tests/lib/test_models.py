@@ -261,3 +261,12 @@ def test_device_certificate_schema_ownership() -> None:
     assert accepted["x-kubernetes-list-map-keys"] == ["fingerprintSha256"]
     assert set(accepted["items"]["required"]) == {"userUid", "deviceId", "fingerprintSha256", "requestRef", "phase"}
     assert set(accepted["items"]["properties"]["requestRef"]["required"]) == {"name", "uid"}
+
+
+def test_device_admission_requires_a_complete_request_bound_decision() -> None:
+    enrollment = _schema(User)["properties"]["spec"]["properties"]["enrollments"]["items"]
+    assert enrollment["required"] == ["deviceId"]
+    approval = enrollment["properties"]["enrollmentApproval"]
+    assert set(approval["required"]) == {"approvedAt", "approvedByUid", "csrSha256"}
+    assert approval["properties"]["csrSha256"]["pattern"] == r"^[0-9a-f]{64}$"
+    assert enrollment["properties"]["certificateApprovedAt"]["format"] == "date-time"
