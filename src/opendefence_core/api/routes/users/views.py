@@ -67,7 +67,7 @@ async def read_user_roles(user_id: ObjectId, effective: bool = False) -> list[Ro
     roles = await by_name(Role)
     if not effective:
         return RoleRef.resolve(user.spec.assigned_roles, roles)
-    return RoleRef.resolve(user.status.roles if user.status else [], roles)
+    return RoleRef.resolve(user.status.effective_roles if user.status else [], roles)
 
 
 @superadmin_router.put("/{user_id}/roles/{role_id}")
@@ -94,7 +94,7 @@ async def read_user_groups(user_id: ObjectId, effective: bool = False) -> list[G
     groups = await by_name(Group)
     if not effective:
         return GroupRef.resolve(user.spec.assigned_groups, groups)
-    return GroupRef.resolve(user.status.groups if user.status else [], groups)
+    return GroupRef.resolve(user.status.effective_groups if user.status else [], groups)
 
 
 @superadmin_router.post("/{user_id}/approve")

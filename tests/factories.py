@@ -95,8 +95,8 @@ def make_user(
             revoked_at=revoked_at,
         ),
         status=UserStatus(
-            roles=[ResolvedRef(name=role, uid=uid(role)) for role in effective_roles],
-            groups=[ResolvedRef(name=group, uid=uid(group)) for group in effective_groups],
+            effective_roles=[ResolvedRef(name=role, uid=uid(role)) for role in effective_roles],
+            effective_groups=[ResolvedRef(name=group, uid=uid(group)) for group in effective_groups],
         ),
     )
 
