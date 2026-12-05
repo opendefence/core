@@ -4,6 +4,8 @@
   "additionalProperties": false,
   "required": ["domain", "hsts", "ports"],
   "properties": {
+    "rolloverApprovalRequired": { "type": "boolean" },
+    "rolloverApprovalTtlSeconds": { "type": "integer", "minimum": 1 },
     "domain": {
       "type": "string",
       "pattern": "^[a-z0-9]([a-z0-9-]{0,53}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$"

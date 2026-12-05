@@ -8,3 +8,5 @@ hsts:
 ports:
   # Service type that opens integration ports: LoadBalancer, or NodePort on kind
   serviceType: LoadBalancer
+rolloverApprovalRequired: true
+rolloverApprovalTtlSeconds: 900

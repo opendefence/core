@@ -11,6 +11,9 @@ class Config(BaseSettings):
 
     model_config = SettingsConfigDict(env_prefix="CORE_")
 
+    rollover_approval_required: bool = True
+    rollover_approval_ttl_seconds: int = Field(default=900, gt=0)
+
     # Public hostname, from the package's domain value
     domain: str = Field(min_length=1)
     # First DNS label of the domain, e.g. local-dev; 55 + "#<8-hex tag>" is the 64-character CN limit
