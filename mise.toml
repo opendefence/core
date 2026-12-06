@@ -1,5 +1,6 @@
 [tools]
 gh = "2.106.1"
+"github:github/gh-actions-lock" = { version = "0.5.1", bin = "gh-actions-lock" }
 jq = "1.8.2"
 kind = "0.31.0"
 kubectl = "1.36.4"
