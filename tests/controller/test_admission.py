@@ -383,8 +383,8 @@ def _with_routes(name: str, *routes: tuple[str, str]) -> Integration:
     """Integration with one route to a made-up Service for each domain and path."""
     integration = make_integration(name)
     integration.spec.network.ingress.http_routes = [
-        IntegrationHttpRoute.model_validate({"host": host, "path": path, "service": "workload", "port": 8080})
-        for host, path in routes
+        IntegrationHttpRoute.model_validate({"domain": domain, "path": path, "service": "workload", "port": 8080})
+        for domain, path in routes
     ]
     return integration
 
@@ -567,7 +567,7 @@ async def test_integration_update_that_keeps_its_ports_is_not_checked() -> None:
 
 def _with_entry(name: str, entry: str) -> Integration:
     integration = make_integration(name)
-    integration.spec.product_info = IntegrationInfo(
+    integration.spec.info = IntegrationInfo(
         ui=IntegrationUi(type="ModuleFederation", module_federation=IntegrationModuleFederation(remote_entry=entry)),
     )
     return integration
@@ -598,14 +598,14 @@ async def test_integration_may_name_an_entry_below_its_own_prefix() -> None:
     ],
 )
 async def test_integration_cannot_name_an_entry_outside_its_prefix(entry: str) -> None:
-    """Another prefix, another host, and a path that climbs out are refused."""
+    """Another prefix, another domain, and a path that climbs out are refused."""
     with pytest.raises(AdmissionDenied) as raised:
         await _validate_integration_entry(FakeAdmissionRequest(resource=_with_entry("example", entry)))
     assert raised.value.reason == "EntryOutsideIntegration"
 
 
 async def test_integration_update_that_keeps_its_entry_is_not_checked() -> None:
-    """A write that leaves `productInfo` alone passes, so an older Integration can still be deleted."""
+    """A write that leaves `info` alone passes, so an older Integration can still be deleted."""
     current = _with_entry("example", "/app/example/entry.js")
     await _validate_integration_entry(
         FakeAdmissionRequest(operation="UPDATE", resource=current, old_resource=current.model_copy(deep=True))

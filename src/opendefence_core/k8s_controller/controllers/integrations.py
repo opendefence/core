@@ -81,9 +81,9 @@ async def validate_integration_paths(request: AdmissionRequest[Integration]) -> 
         for taken in other.spec.network.ingress.http_routes:
             theirs = owned_path(taken.path)
             for route, mine in requested:
-                if route.host == taken.host and (covers(theirs, mine) or covers(mine, theirs)):
+                if route.domain == taken.domain and (covers(theirs, mine) or covers(mine, theirs)):
                     raise AdmissionDenied(
-                        f"Path {route.path} on the {route.host} domain is taken by integration {other.name}",
+                        f"Path {route.path} on the {route.domain} domain is taken by integration {other.name}",
                         reason="PathTaken",
                     )
 
@@ -136,9 +136,9 @@ async def validate_integration_entry(request: AdmissionRequest[Integration]) -> 
     obj = request.resource
     if obj is None:
         return
-    info = obj.spec.product_info
+    info = obj.spec.info
     old = request.old_resource
-    if old is not None and old.spec.product_info == info:
+    if old is not None and old.spec.info == info:
         return  # Other writes leave the entry alone
     remote = info.ui.module_federation if info and info.ui else None
     if remote is None:
@@ -201,8 +201,8 @@ async def _open_ports(integration: Integration, ctx: Context[Integration]) -> No
 @reported
 async def reconcile_integration(integration: Integration, ctx: Context[Integration]) -> None:
     """Write the Integration's Integration roles, routes and ports, and delete the owned ones that the spec no longer lists."""
-    await _delete_unwanted(ctx, Role, integration, {role.name for role in integration.spec.extra_roles})
-    for role in integration.spec.extra_roles:
+    await _delete_unwanted(ctx, Role, integration, {role.name for role in integration.spec.add_roles})
+    for role in integration.spec.add_roles:
         await ctx.ensure(
             Role(
                 kind="Role",
