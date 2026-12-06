@@ -3,29 +3,32 @@ import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { BookOpen, ExternalLink } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { getProductIcon, getCleanProductTitle } from "./productUtils";
-import type { Product } from "@/api/integrations";
+import {
+  getIntegrationIcon,
+  getCleanIntegrationTitle,
+} from "./integrationUtils";
+import type { Integration } from "@/api/integrations";
 
-interface ProductCardProps {
-  product: Product;
+interface IntegrationCardProps {
+  integration: Integration;
   isValidUser: boolean;
-  onProductClick: (product: Product) => void;
+  onIntegrationClick: (integration: Integration) => void;
   onDocsClick: (docsUrl: string | null, e: React.MouseEvent) => void;
 }
 
-export function ProductCard({
-  product,
+export function IntegrationCard({
+  integration,
   isValidUser,
-  onProductClick,
+  onIntegrationClick,
   onDocsClick,
-}: ProductCardProps) {
+}: IntegrationCardProps) {
   const { t } = useTranslation();
 
   return (
     <div
-      data-testid="product-card"
-      data-product-shortname={product.name}
-      data-product-valid={isValidUser ? "true" : "false"}
+      data-testid="integration-card"
+      data-integration-shortname={integration.name}
+      data-integration-valid={isValidUser ? "true" : "false"}
       className={cn(
         "group flex flex-col border border-border rounded-2xl overflow-hidden transition-all duration-300",
         isValidUser
@@ -40,18 +43,18 @@ export function ProductCard({
               {t("home.productCard.label")}
             </p>
             <h3 className="text-lg md:text-xl font-bold text-foreground leading-tight break-words">
-              {getCleanProductTitle(product.title, product.name)}
+              {getCleanIntegrationTitle(integration.title, integration.name)}
             </h3>
           </div>
 
           <p className="text-sm text-muted-foreground leading-relaxed flex-1 mb-6 break-words">
-            {product.description}
+            {integration.description}
           </p>
 
-          {product.icon && (
+          {integration.icon && (
             <img
-              src={product.icon}
-              alt={product.name}
+              src={integration.icon}
+              alt={integration.name}
               className="w-13 h-13 sm:w-20 sm:h-20 lg:w-23 lg:h-23 object-contain absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none"
             />
           )}
@@ -59,9 +62,9 @@ export function ProductCard({
 
         <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-border">
           <Button
-            data-testid="product-card-launch-button"
+            data-testid="integration-card-launch-button"
             size="sm"
-            onClick={() => onProductClick(product)}
+            onClick={() => onIntegrationClick(integration)}
             variant={"outline"}
             className={cn(
               "flex items-center justify-center rounded-lg font-semibold transition-all h-12 text-sm md:text-base w-full sm:flex-1 cursor-pointer",
@@ -72,11 +75,11 @@ export function ProductCard({
             disabled={!isValidUser}
           >
             <span className="inline-flex items-center gap-2">
-              {product.component?.type === "component" ||
-              product.component?.type === "markdown" ? (
+              {integration.component?.type === "component" ||
+              integration.component?.type === "markdown" ? (
                 <>
                   <span className="shrink-0">
-                    {getProductIcon(product.name)}
+                    {getIntegrationIcon(integration.name)}
                   </span>
                   <span>{t("home.productCard.launch")}</span>
                 </>
@@ -88,9 +91,9 @@ export function ProductCard({
               )}
             </span>
           </Button>
-          {product.docs && (
+          {integration.docs && (
             <Button
-              data-testid="product-card-docs-button"
+              data-testid="integration-card-docs-button"
               variant="ghost"
               size="sm"
               className={cn(
@@ -99,7 +102,7 @@ export function ProductCard({
               )}
               onClick={(e) => {
                 e.stopPropagation();
-                onDocsClick(product.docs, e);
+                onDocsClick(integration.docs, e);
               }}
               disabled={!isValidUser}
             >

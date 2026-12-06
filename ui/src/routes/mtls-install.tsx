@@ -32,7 +32,7 @@ import { LinuxInstallFlow } from "@/components/mtls/LinuxInstallFlow";
 import { CompactHeader } from "@/components/CompactHeader";
 import { clearPin, readPin, savedPin } from "@/lib/certificate/pin";
 import { getOperatingSystem, PLATFORM_INSTRUCTIONS } from "@/lib/platformUtils";
-import { useDeployment } from "@/api/health";
+import { useInstance } from "@/api/health";
 import { appUrl } from "@/lib/origins";
 import { LanguageSwitcher } from "@/components/auth/LanguageSwitcher";
 import { HelpCircle } from "lucide-react";
@@ -61,7 +61,7 @@ function MtlsInstallPage() {
   // Counts completed downloads rather than tracking a flag: re-downloading has
   // to move the Android flow on again, and the flag is already true by then.
   const [downloadCount, setDownloadCount] = useState(0);
-  const { deployment, domain } = useDeployment();
+  const { instance, domain } = useInstance();
 
   useEffect(() => {
     setUserOS(getOperatingSystem());
@@ -149,7 +149,7 @@ function MtlsInstallPage() {
     if (!bundle) return;
     downloadBlob(
       new Blob([bundle.pfx], { type: "application/x-pkcs12" }),
-      `${callsign}_${deployment}.pfx`,
+      `${callsign}_${instance}.pfx`,
     );
     writeCertDownloaded(userId);
     setDownloadCount((n) => n + 1);
@@ -174,15 +174,15 @@ function MtlsInstallPage() {
         >
           <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-10">
             <CompactHeader
-              deployment={deployment}
+              instance={instance}
               onHelp={() => setShowGuide(true)}
             />
             <div className="my-auto pb-10">
               {osToShow === "Linux" ? (
                 <LinuxInstallFlow
                   certName={commonName ?? ""}
-                  deployment={deployment}
-                  fileName={`${callsign}_${deployment}.pfx`}
+                  instance={instance}
+                  fileName={`${callsign}_${instance}.pfx`}
                   mtlsUrl={mtlsUrl}
                   onDownload={handleDownloadKey}
                   isDownloading={isPending}
@@ -199,8 +199,8 @@ function MtlsInstallPage() {
               ) : osToShow === "Windows" ? (
                 <WinInstallFlow
                   certName={commonName ?? ""}
-                  deployment={deployment}
-                  fileName={`${callsign}_${deployment}.pfx`}
+                  instance={instance}
+                  fileName={`${callsign}_${instance}.pfx`}
                   mtlsUrl={mtlsUrl}
                   onDownload={handleDownloadKey}
                   isDownloading={isPending}
@@ -217,8 +217,8 @@ function MtlsInstallPage() {
               ) : (
                 <MacInstallFlow
                   certName={commonName ?? ""}
-                  deployment={deployment}
-                  fileName={`${callsign}_${deployment}.pfx`}
+                  instance={instance}
+                  fileName={`${callsign}_${instance}.pfx`}
                   mtlsUrl={mtlsUrl}
                   onDownload={handleDownloadKey}
                   isDownloading={isPending}
@@ -253,7 +253,7 @@ function MtlsInstallPage() {
         >
           <div className="mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col gap-4">
             <CompactHeader
-              deployment={deployment}
+              instance={instance}
               onHelp={() => setShowGuide(true)}
             />
 
@@ -275,7 +275,7 @@ function MtlsInstallPage() {
               />
             ) : (
               <AndroidInstallFlow
-                fileName={`${callsign}_${deployment}.pfx`}
+                fileName={`${callsign}_${instance}.pfx`}
                 mtlsUrl={mtlsUrl}
                 onDownload={handleDownloadKey}
                 isDownloading={isPending}
@@ -322,7 +322,7 @@ function MtlsInstallPage() {
 
           <div className="flex-1 flex flex-col items-center justify-start overflow-y-auto p-6">
             <div className="w-full max-w-6xl space-y-8 py-8">
-              <MtlsPageHeader deployment={deployment} />
+              <MtlsPageHeader instance={instance} />
 
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 auto-rows-max">
                 <div className="lg:col-span-1 space-y-6">
@@ -373,7 +373,7 @@ function MtlsInstallPage() {
             <LanguageSwitcher />
           </div>
 
-          <MtlsPageHeader deployment={deployment} />
+          <MtlsPageHeader instance={instance} />
 
           <MtlsExplanationCard />
 

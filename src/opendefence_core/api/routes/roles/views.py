@@ -3,14 +3,14 @@
 from cloudcoil.errors import APIError, ResourceConflict
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from opendefence_core.api.dependencies import superadmin_user
+from opendefence_core.api.dependencies import admin_user
 from opendefence_core.api.lib.roles import create_role, delete_role, holders, is_managed, list_roles
 from opendefence_core.api.lib.uids import ObjectId
 from opendefence_core.api.lookups import role_or_404
 from opendefence_core.api.routes.roles.schema import CreateRoleRequest, RoleResponse
 from opendefence_core.api.schema import UserSummary
 
-router = APIRouter(prefix="/roles", tags=["roles"], dependencies=[Depends(superadmin_user)])
+router = APIRouter(prefix="/roles", tags=["roles"], dependencies=[Depends(admin_user)])
 
 MANAGED_MESSAGE = "An integration owns this role."
 
@@ -52,8 +52,8 @@ async def remove_role(role_id: ObjectId) -> None:
         raise HTTPException(status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
 
-@router.get("/{role_id}/members")
-async def read_role_members(role_id: ObjectId) -> list[UserSummary]:
+@router.get("/{role_id}/holders")
+async def read_role_holders(role_id: ObjectId) -> list[UserSummary]:
     """Users that name the role directly."""
     role = await role_or_404(role_id)
     return [UserSummary.of(user) for user in await holders(role.name or "")]

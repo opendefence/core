@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 import { useEnrollmentStatus } from "@/api/enrollment";
 import { readToken } from "@/api/token";
-import { useDeployment } from "@/api/health";
+import { useInstance } from "@/api/health";
 import { appUrl } from "@/lib/origins";
 import { CompactHeader } from "@/components/CompactHeader";
 import { ApprovalHandoff } from "@/components/waiting-room/ApprovalHandoff";
@@ -19,7 +19,7 @@ export const Route = createFileRoute("/waiting-room")({
 function WaitingRoomPage() {
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const { deployment, domain } = useDeployment();
+  const { instance, domain } = useInstance();
 
   const {
     data: status,
@@ -50,7 +50,7 @@ function WaitingRoomPage() {
       className="flex min-h-dvh flex-col bg-background p-4 md:p-8"
     >
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 md:max-w-4xl md:gap-8">
-        <CompactHeader deployment={deployment} />
+        <CompactHeader instance={instance} />
 
         <div className="flex flex-col gap-4 md:my-auto md:gap-6">
           <div className="space-y-1 text-center">

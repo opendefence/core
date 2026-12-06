@@ -3,12 +3,7 @@ import { cn } from "cn";
 import { useTranslation } from "react-i18next";
 import type { Group } from "@/api/groups";
 import { NAME_MAX, NAME_PATTERN } from "@/api/names";
-import {
-  isProtected,
-  SUPERADMIN_ROLE,
-  type Member,
-  type Role,
-} from "@/api/roles";
+import { isProtected, ADMIN_ROLE, type Holder, type Role } from "@/api/roles";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -117,7 +112,7 @@ interface ManageRoleDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   role?: Role;
-  holders: Member[];
+  holders: Holder[];
   isLoadingHolders: boolean;
   grantedBy: Group[];
   onAddHolder: () => void;
@@ -170,8 +165,8 @@ export function ManageRoleDialog({
               <p>{t("manageRoles.manage.namePermanent")}</p>
               {kept && (
                 <p data-testid="manage-role-protected">
-                  {role?.name === SUPERADMIN_ROLE
-                    ? t("manageRoles.manage.superadminKept")
+                  {role?.name === ADMIN_ROLE
+                    ? t("manageRoles.manage.adminKept")
                     : t("manageRoles.manage.managedKept")}
                 </p>
               )}

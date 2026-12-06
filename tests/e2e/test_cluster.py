@@ -21,7 +21,7 @@ CONTEXT = os.environ.get("KUBE_CONTEXT", "kind-opendefence-dev")
 GROUP = API_VERSION.partition("/")[0]
 # The objects of examples/demo.yaml that the controller reconciles. Full names, because `roles` alone is RBAC.
 DEMO = [
-    *(f"roles.{GROUP}/{name}" for name in ("superadmin", "group-admin", "role-admin")),
+    *(f"roles.{GROUP}/{name}" for name in ("admin", "group-admin", "role-admin")),
     f"groups.{GROUP}/group-admin",
     *(f"users.{GROUP}/{name}" for name in ("user-1", "user-2")),
     f"invites.{GROUP}/onboarding",
@@ -65,10 +65,10 @@ def test_controller_reports_the_observed_generation() -> None:
 
 
 def test_user_gets_a_role_through_its_group() -> None:
-    """user-1 holds superadmin directly and role-admin through the group group-admin."""
+    """user-1 holds admin directly and role-admin through the group group-admin."""
     user = User.model_validate(read("users", "user-1"))
     assert user.status is not None
-    assert {ref.name for ref in user.status.effective_roles} == {"superadmin", "role-admin"}
+    assert {ref.name for ref in user.status.effective_roles} == {"admin", "role-admin"}
 
 
 def test_admission_webhook_denies_a_taken_callsign() -> None:

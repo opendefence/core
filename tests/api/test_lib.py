@@ -217,11 +217,11 @@ def test_new_user_auto_approved() -> None:
 
 @pytest.fixture
 def made_roles(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
-    """Record the roles ensure_role creates; superadmin already exists."""
+    """Record the roles ensure_role creates; admin already exists."""
     created: list[tuple[str, str]] = []
 
     async def create_role(name: str, display_name: str) -> Role:
-        if name == "superadmin":
+        if name == "admin":
             raise ResourceConflict(name)
         created.append((name, display_name))
         return make_role(name)
@@ -232,7 +232,7 @@ def made_roles(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
 
 async def test_ensure_role_keeps_an_existing_role(made_roles: list[tuple[str, str]]) -> None:
     """A role that is already there is left as it is."""
-    await roles.ensure_role("superadmin", "Superadmin")
+    await roles.ensure_role("admin", "Admin")
     assert made_roles == []
 
 
@@ -243,7 +243,7 @@ async def test_ensure_role_creates_a_missing_role(made_roles: list[tuple[str, st
 
 
 async def test_admin_invite_is_single_use_and_approves(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The first administrator's invite grants the role once and needs no approver."""
+    """The first admin's invite grants the role once and needs no approver."""
     specs: list[InviteSpec] = []
 
     async def ensure_role(name: str, display_name: str) -> None:
@@ -256,10 +256,10 @@ async def test_admin_invite_is_single_use_and_approves(monkeypatch: pytest.Monke
     monkeypatch.setattr(invites, "ensure_role", ensure_role)
     monkeypatch.setattr(invites, "create_invite", create_invite)
 
-    code = await invites.create_admin_invite("superadmin", "Superadmin")
+    code = await invites.create_admin_invite("admin", "Admin")
     [spec] = specs
     assert spec.code == code
     assert len(code) == invites.ADMIN_CODE_LENGTH
-    assert [ref.name for ref in spec.assigned_roles] == ["superadmin"]
+    assert [ref.name for ref in spec.assigned_roles] == ["admin"]
     assert spec.use_count == 1
     assert spec.auto_approve is True

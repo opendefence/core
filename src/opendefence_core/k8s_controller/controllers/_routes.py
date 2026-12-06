@@ -19,7 +19,7 @@ from opendefence_core.naming import (
 IngressRoute = get_dynamic_resource("IngressRoute", "traefik.io/v1alpha1")
 Middleware = get_dynamic_resource("Middleware", "traefik.io/v1alpha1")
 
-# Hostname prefix, shared middlewares, and TLS of each route host
+# Domain prefix, shared middlewares, and TLS of each domain
 _HOSTS: dict[str, tuple[str, tuple[str, ...], dict[str, Any]]] = {
     "Public": ("", (STRIP_IDENTITY_HEADERS_MIDDLEWARE, HSTS_MIDDLEWARE), {}),
     "App": (
@@ -75,7 +75,7 @@ def _strip_name(integration: Integration, prefix: str) -> str:
 def route_resources(integration: Integration, domain: str) -> list[Unstructured]:
     """The Traefik objects for the Integration's routes, in its namespace: strip Middlewares, then IngressRoutes.
 
-    Each distinct stripPrefix gets one Middleware. Each host that has routes gets one IngressRoute.
+    Each distinct stripPrefix gets one Middleware. Each domain that has routes gets one IngressRoute.
     Each blocked path gets one more rule that denies the request.
     """
     http_routes = integration.spec.network.ingress.http_routes

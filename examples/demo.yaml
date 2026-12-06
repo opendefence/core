@@ -7,9 +7,9 @@
 apiVersion: platform.opendefence.fi/v1alpha1
 kind: Role
 metadata:
-  name: superadmin
+  name: admin
 spec:
-  displayName: Superadmin
+  displayName: Admin
 ---
 apiVersion: platform.opendefence.fi/v1alpha1
 kind: Role
@@ -43,7 +43,7 @@ metadata:
 spec:
   callsign: bob
   assignedRoles:
-    - name: superadmin
+    - name: admin
   assignedGroups:
     - name: group-admin
   approvalCode: let-him-in

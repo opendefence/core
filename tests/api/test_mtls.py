@@ -1,4 +1,4 @@
-"""Client certificate authentication, with the User list replaced by a fake."""
+"""User certificate authentication, with the User list replaced by a fake."""
 
 import base64
 from urllib.parse import quote
@@ -107,21 +107,21 @@ def test_me_with_a_client_certificate(users: list[User], groups: list[Group], ro
 
 @pytest.mark.parametrize(
     ("direct", "effective", "allowed"),
-    [([], ["superadmin"], True), ([], ["operator"], False), (["superadmin"], [], False)],
+    [([], ["admin"], True), ([], ["operator"], False), (["admin"], [], False)],
 )
-async def test_superadmin_user(direct: list[str], effective: list[str], allowed: bool) -> None:
-    """The superadmin role counts once the controller lists it in the status; any other caller is 403."""
+async def test_admin_user(direct: list[str], effective: list[str], allowed: bool) -> None:
+    """The admin role counts once the controller lists it in the status; any other caller is 403."""
     user = make_user("user-alpha", roles=direct, effective_roles=effective)
     if allowed:
-        assert await dependencies.superadmin_user(user) is user
+        assert await dependencies.admin_user(user) is user
         return
     with pytest.raises(HTTPException) as raised:
-        await dependencies.superadmin_user(user)
+        await dependencies.admin_user(user)
     assert raised.value.status_code == 403
 
 
-def test_admin_routes_need_superadmin(groups: list[Group]) -> None:
-    """A certificate without the superadmin role is 403 on admin routes; no certificate is 401."""
+def test_admin_routes_need_admin(groups: list[Group]) -> None:
+    """A certificate without the admin role is 403 on admin routes; no certificate is 401."""
     _ = groups
     client = TestClient(app)
     assert client.get("/api/v3/groups").status_code == 401

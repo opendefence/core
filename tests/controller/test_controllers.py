@@ -58,9 +58,9 @@ from tests.fakes import FakeCache, FakeClient, FakeContext
 
 async def test_reconcile_user_resolves_refs() -> None:
     """User status receives UIDs for named roles and groups."""
-    ctx = FakeContext({Role: FakeCache([make_role("superadmin")]), Group: FakeCache([make_group("ops")])})
-    await reconcile_user(make_user("alice", roles=["superadmin"], groups=["ops"]), cast(Context[User], ctx))
-    assert ctx.status["effective_roles"][0].uid == uid("superadmin")
+    ctx = FakeContext({Role: FakeCache([make_role("admin")]), Group: FakeCache([make_group("ops")])})
+    await reconcile_user(make_user("alice", roles=["admin"], groups=["ops"]), cast(Context[User], ctx))
+    assert ctx.status["effective_roles"][0].uid == uid("admin")
     assert ctx.status["effective_groups"][0].uid == uid("ops")
     assert ctx.status["bindings"] == []
     assert (REFERENCES_RESOLVED_CONDITION, True, "Resolved", "") in ctx.conditions
@@ -142,10 +142,10 @@ async def test_reconcile_group_waits_for_missing_ancestor() -> None:
     assert ctx.conditions[0][2] == "MissingReference"
 
 
-async def test_reconcile_integration_syncs_extra_roles() -> None:
-    """Extra roles are created, dropped owned Roles are deleted, and other Roles stay."""
+async def test_reconcile_integration_syncs_integration_roles() -> None:
+    """Integration roles are created, dropped owned Roles are deleted, and other Roles stay."""
     owned = make_role("old-role", owner="tak")
-    other = make_role("superadmin")
+    other = make_role("admin")
     client = FakeClient([owned, other])
     ctx = FakeContext({Role: FakeCache([owned, other])}, {Role: client})
     await reconcile_integration(make_integration("tak", roles=["mission-lead"]), cast(Context[Integration], ctx))
@@ -156,7 +156,7 @@ async def test_reconcile_integration_syncs_extra_roles() -> None:
 
 
 async def test_reconcile_integration_writes_routes() -> None:
-    """Each host with routes gets one IngressRoute in the Integration's namespace."""
+    """Each domain with routes gets one IngressRoute in the Integration's namespace."""
     integration = make_integration("matrix")
     integration.spec.network.ingress.http_routes = [
         IntegrationHttpRoute(host="Public", path="/_matrix", service="matrix-synapse", port=8008),
@@ -338,16 +338,16 @@ def test_stale_binding_condition_does_not_acknowledge_new_spec() -> None:
 async def test_reconcile_role_marks_resolved() -> None:
     """Roles have no outgoing refs and report ReferencesResolved."""
     ctx = FakeContext()
-    await reconcile_role(make_role("superadmin"), cast(Context[Role], ctx))
+    await reconcile_role(make_role("admin"), cast(Context[Role], ctx))
     assert ctx.conditions[-2] == (REFERENCES_RESOLVED_CONDITION, True, "Resolved", "")
 
 
 async def test_reconcile_reports_the_observed_generation() -> None:
     """Cloudcoil records the generation it reconciled and Ready; the API reads a stale generation as pending."""
-    role = make_role("superadmin")
+    role = make_role("admin")
     assert role.metadata is not None
     role.metadata.generation = 3
-    await roles.reconcile(Request(ResourceKey("superadmin"), role))
+    await roles.reconcile(Request(ResourceKey("admin"), role))
     assert role.status is not None
     assert role.status.observed_generation == 3
     ready = get_condition(role, READY_CONDITION)
@@ -377,9 +377,9 @@ async def test_reconcile_that_fails_is_not_ready() -> None:
 
 def test_referrers_of_matches_name_refs() -> None:
     """Reverse mapping finds objects that name the target."""
-    alice = make_user("alice", roles=["superadmin"])
+    alice = make_user("alice", roles=["admin"])
     bob = make_user("bob", roles=["group-admin"])
-    keys = referrers_of([alice, bob], lambda user: user.spec.assigned_roles, make_role("superadmin"))
+    keys = referrers_of([alice, bob], lambda user: user.spec.assigned_roles, make_role("admin"))
     assert keys == [ResourceKey("alice")]
 
 
@@ -451,12 +451,12 @@ def test_user_mappers_requeue_effective_holders(monkeypatch: pytest.MonkeyPatch)
 
 def test_resolve_refs_skips_objects_without_uid() -> None:
     """A cached object without a UID is treated as missing."""
-    role = make_role("superadmin")
+    role = make_role("admin")
     assert role.metadata is not None
     role.metadata.uid = None
     ctx = FakeContext({Role: FakeCache([role])})
     with pytest.raises(Wait):
-        resolve_refs(ctx, Role, [ObjectRef(name="superadmin")])
+        resolve_refs(ctx, Role, [ObjectRef(name="admin")])
 
 
 async def test_reconcile_user_reports_pending_and_synced_bindings() -> None:

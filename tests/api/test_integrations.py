@@ -7,11 +7,11 @@ from fastapi.testclient import TestClient
 
 from lib_opendefence_core.models.v1alpha1 import HEALTHY_CONDITION, PORTS_READY_CONDITION, READY_CONDITION, Integration
 from lib_opendefence_core.models.v1alpha1.integration import (
-    ProductDescription,
-    ProductInfo,
-    ProductModuleFederation,
-    ProductUi,
-    ProductUrl,
+    IntegrationDescription,
+    IntegrationInfo,
+    IntegrationModuleFederation,
+    IntegrationUi,
+    IntegrationUrl,
 )
 from opendefence_core.api.app import app
 from opendefence_core.api.dependencies import mtls_user
@@ -28,22 +28,22 @@ def integration_id(name: str) -> str:
 
 
 def _described() -> Integration:
-    """An integration carrying full product info in two languages."""
+    """An integration carrying full `productInfo` in two languages."""
     integration = make_integration("example", roles=["example-admin"], resolved=True)
-    integration.spec.product_info = ProductInfo(
+    integration.spec.product_info = IntegrationInfo(
         icon="/ui/example/logo.svg",
-        ui=ProductUi(
+        ui=IntegrationUi(
             type="ModuleFederation",
-            module_federation=ProductModuleFederation(remote_entry="/ui/example/remoteEntry.js"),
+            module_federation=IntegrationModuleFederation(remote_entry="/ui/example/remoteEntry.js"),
         ),
         descriptions=[
-            ProductDescription(
+            IntegrationDescription(
                 language="en",
                 title="Example",
-                description="An example product",
+                description="An example integration",
                 docs="https://docs.example.com/",
             ),
-            ProductDescription(
+            IntegrationDescription(
                 language="fi",
                 title="Esimerkki",
                 description="Esimerkkituote",
@@ -57,15 +57,17 @@ def _described() -> Integration:
 def _finnish_only() -> Integration:
     """An integration described only in Finnish."""
     integration = make_integration("example-two")
-    integration.spec.product_info = ProductInfo(
-        descriptions=[ProductDescription(language="fi", title="Esimerkki kaksi", description="Esimerkkituote kaksi")],
+    integration.spec.product_info = IntegrationInfo(
+        descriptions=[
+            IntegrationDescription(language="fi", title="Esimerkki kaksi", description="Esimerkkituote kaksi")
+        ],
     )
     return integration
 
 
 @pytest.fixture
 def integrations(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[Integration]]:
-    """One fully described integration, one Finnish only, and one with no product info."""
+    """One fully described integration, one Finnish only, and one with no `productInfo`."""
     store = [_described(), _finnish_only(), make_integration("example-three")]
 
     async def async_list(cls: type[Integration], **kwargs: object) -> FakeList[Integration]:
@@ -84,7 +86,7 @@ def test_integrations_need_a_token() -> None:
 
 
 def test_read_integrations(integrations: list[Integration]) -> None:
-    """Listing carries one card per installed product."""
+    """Listing carries one card per installed integration."""
     _ = integrations
     response = client.get("/api/v3/integrations")
     assert response.status_code == 200
@@ -105,7 +107,7 @@ def test_read_integration(integrations: list[Integration]) -> None:
         "version": "1.0.0",
         "state": "ready",
         "title": "Example",
-        "description": "An example product",
+        "description": "An example integration",
         "language": "en",
         "icon": "/ui/example/logo.svg",
         "docs": "https://docs.example.com/",
@@ -117,16 +119,19 @@ def test_read_integration(integrations: list[Integration]) -> None:
     ("ui", "component"),
     [
         (
-            ProductUi(type="Link", link=ProductUrl(url="https://example.com/")),
+            IntegrationUi(type="Link", link=IntegrationUrl(url="https://example.com/")),
             {"type": "link", "ref": "https://example.com/"},
         ),
-        (ProductUi(type="Markdown", markdown=ProductUrl(url="/docs.md")), {"type": "markdown", "ref": "/docs.md"}),
-        (ProductUi(type="Link", markdown=ProductUrl(url="/docs.md")), None),
+        (
+            IntegrationUi(type="Markdown", markdown=IntegrationUrl(url="/docs.md")),
+            {"type": "markdown", "ref": "/docs.md"},
+        ),
+        (IntegrationUi(type="Link", markdown=IntegrationUrl(url="/docs.md")), None),
     ],
 )
-def test_ui_type_picks_the_component(integrations: list[Integration], ui: ProductUi, component: object) -> None:
+def test_ui_type_picks_the_component(integrations: list[Integration], ui: IntegrationUi, component: object) -> None:
     """The card carries the member that the type names, and nothing when that member is unset."""
-    integrations[0].spec.product_info = ProductInfo(ui=ui)
+    integrations[0].spec.product_info = IntegrationInfo(ui=ui)
     body = client.get(f"/api/v3/integrations/{integration_id('example')}").json()
     assert body["component"] == component
 
@@ -156,14 +161,14 @@ def test_language_falls_back(integrations: list[Integration]) -> None:
 
 
 def test_read_integration_without_product_info(integrations: list[Integration]) -> None:
-    """An integration that declares no product info falls back to its display name."""
+    """An integration that declares no `productInfo` falls back to its display name."""
     _ = integrations
     body = client.get(f"/api/v3/integrations/{integration_id('example-three')}").json()
     assert (body["title"], body["description"], body["icon"], body["component"]) == ("example-three", "", None, None)
 
 
 def test_version_comes_from_the_package(integrations: list[Integration]) -> None:
-    """The declared version travels even when the integration describes no product."""
+    """The declared version travels even when the integration describes no integration."""
     _ = integrations
     body = client.get(f"/api/v3/integrations/{integration_id('example-three')}").json()
     assert body["version"] == "1.0.0"

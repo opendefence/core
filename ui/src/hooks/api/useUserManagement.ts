@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
-import { SUPERADMIN_ROLE, useRoleId } from "@/api/roles";
+import { ADMIN_ROLE, useRoleId } from "@/api/roles";
 import {
   isAdmin,
   isLastAdmin,
@@ -37,8 +37,8 @@ export function useUserManagement({
 
   const { data: users, isLoading, refetch } = useUsers("active", 10000);
 
-  // Promotion and demotion give and take one role: superadmin.
-  const adminRole = useRoleId(SUPERADMIN_ROLE);
+  // Promotion and demotion give and take one role: admin.
+  const adminRole = useRoleId(ADMIN_ROLE);
 
   const promoteUserMutation = useGiveUserRole({
     onSuccess: () => {
@@ -90,7 +90,7 @@ export function useUserManagement({
     },
   });
 
-  const administrators = users?.filter(isAdmin) || [];
+  const admins = users?.filter(isAdmin) || [];
   const fighters = users?.filter((user) => !isAdmin(user)) || [];
 
   const live = users?.find((user) => user.id === selectedUser?.id);
@@ -98,7 +98,7 @@ export function useUserManagement({
 
   const isCurrentUser = (user: User) => isSelf(user, currentCallsign);
 
-  const hasAdminSelected = administrators.some((admin) =>
+  const hasAdminSelected = admins.some((admin) =>
     selectedUsers.includes(admin.id),
   );
 
@@ -146,7 +146,7 @@ export function useUserManagement({
       return;
     }
 
-    if (isLastAdmin(administrators, selectedUser)) {
+    if (isLastAdmin(admins, selectedUser)) {
       toast.error(t("manageUsers.messages.cannotDeleteLastAdmin"));
       return;
     }
@@ -206,7 +206,7 @@ export function useUserManagement({
   return {
     // Data
     users,
-    administrators,
+    admins,
     fighters,
     isLoading,
 
