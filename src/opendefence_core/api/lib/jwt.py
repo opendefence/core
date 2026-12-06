@@ -72,14 +72,13 @@ def _public_bytes(key: EllipticCurvePrivateKey) -> bytes:
 
 def issue(user: User) -> Token:
     """Issue a token for the user."""
-    if user.metadata is None or user.metadata.uid is None:
-        raise ValueError("User has no uid!")
+    if not user.name:
+        raise ValueError("User has no name")
     config = get_api_config()
     now = datetime.now(UTC)
     expires_at = now + timedelta(seconds=config.jwt_lifetime)
     claims = {
-        "sub": user.name,
-        "uid": user.metadata.uid,
+        "sub": user.name,  # The User name is the identity (ADR 0002)
         "iss": config.jwt_issuer,
         "aud": AUDIENCE,
         "iat": now,
@@ -107,5 +106,5 @@ def _decode(token: str, key: EllipticCurvePublicKey) -> dict[str, Any]:
         algorithms=[ALGORITHM],
         audience=AUDIENCE,
         issuer=get_api_config().jwt_issuer,
-        options={"require": ["sub", "uid", "exp"]},
+        options={"require": ["sub", "exp"]},
     )

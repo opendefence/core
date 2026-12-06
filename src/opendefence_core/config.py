@@ -13,8 +13,9 @@ class Config(BaseSettings):
 
     # The public domain, from the package's domain value
     domain: str = Field(min_length=1)
-    # First DNS label of the domain, e.g. local-dev; 55 + "#<8-hex tag>" is the 64-character CN limit
-    instance: str = Field(min_length=1, max_length=55)
+    # First DNS label of the domain, e.g. local-dev; 53 + "#" + a generated User name (user-xxxxx)
+    # is the 64-character CN limit of a user certificate
+    instance: str = Field(min_length=1, max_length=53)
 
 
 @cache

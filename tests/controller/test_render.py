@@ -123,10 +123,9 @@ def test_controller_rbac() -> None:
     assert ("certificates",) not in rules
     assert ("secrets",) not in rules
     assert "delete" in rules[("certificaterequests",)]
-    assert not any(
-        document["kind"] == "Role" and document["metadata"].get("namespace") == CLIENT_CERT_NAMESPACE
-        for document in documents
-    )
+    # The certificate Secrets hold only public certificates; the controller can only create and list them
+    client_certs = _one(documents, "Role", CLIENT_CERT_NAMESPACE)
+    assert [(rule["resources"], rule["verbs"]) for rule in client_certs["rules"]] == [(["secrets"], ["create", "list"])]
     leases = _one(documents, "Role", SYSTEM_NAMESPACE)
     assert any(rule["resources"] == ["leases"] for rule in leases["rules"])
 
@@ -160,7 +159,7 @@ def test_domain_value_fits_the_certificate_common_name() -> None:
     """Zarf rejects a domain whose first label is too long for CORE_INSTANCE, before any pod starts."""
     schema = json.loads((ROOT / "values" / "values.schema.json").read_text())
     pattern = re.compile(schema["properties"]["domain"]["pattern"])
-    for domain in ("opendefence.invalid", "local-dev.opendefence.fi", f"{'x' * 55}.example.org"):
+    for domain in ("opendefence.invalid", "local-dev.opendefence.fi", f"{'x' * 53}.example.org"):
         assert pattern.fullmatch(domain), domain
-    for domain in (f"{'x' * 56}.example.org", "localhost", "-bad.example.org"):
+    for domain in (f"{'x' * 54}.example.org", "localhost", "-bad.example.org"):
         assert not pattern.fullmatch(domain), domain

@@ -15,7 +15,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 from fastapi.testclient import TestClient
 
-from lib_opendefence_core.models.v1alpha1 import CERTIFICATE_READY_CONDITION, Invite, User, UserStatus
+from lib_opendefence_core.models.v1alpha1 import CERTIFICATE_READY_CONDITION, Invite, User, UserCertificate, UserStatus
 from opendefence_core.api.app import app
 from opendefence_core.api.dependencies import jwt_user
 from opendefence_core.api.lib.invites import InviteNotRedeemable
@@ -25,7 +25,7 @@ from opendefence_core.api.lib.users import CallsignTaken
 from opendefence_core.api.routes.enrollment import views as enrollment_views
 from opendefence_core.api.routes.health import views as health_views
 from opendefence_core.certificates import APPROVAL_ANNOTATION, certificate_identity
-from tests.factories import condition, make_invite, make_user, uid
+from tests.factories import accept_certificate, condition, make_client_certificate, make_invite, make_user, uid
 
 client = TestClient(app)
 
@@ -177,7 +177,17 @@ def _as(user: User) -> None:
 
 
 def _ready(user: User, ready: bool = True) -> User:
-    user.status = UserStatus(conditions=[condition(CERTIFICATE_READY_CONDITION, ready, "Issued")])
+    """CertificateReady, two listed certificates, and the newer one, alpha1-2, accepted."""
+    accept_certificate(user, make_client_certificate(*certificate_identity(user), serial=0xA2))
+    certificates = [
+        UserCertificate(
+            name=f"alpha1-{index}", serial=f"a{index}", not_before=datetime.now(UTC), not_after=datetime.now(UTC)
+        )
+        for index in (1, 2)
+    ]
+    user.status = UserStatus(
+        conditions=[condition(CERTIFICATE_READY_CONDITION, ready, "Issued")], certificates=certificates
+    )
     return user
 
 
@@ -231,7 +241,7 @@ def test_csr_stored_on_the_callers_user(monkeypatch: pytest.MonkeyPatch, as_user
     assert {"op": "add", "path": "/spec/certificateSigningRequest", "value": csr} in operations
 
 
-@pytest.mark.parametrize("state", ["unready", "not-ready", "revoked", "missing", "pending"])
+@pytest.mark.parametrize("state", ["unready", "not-ready", "revoked", "missing", "unlisted", "pending"])
 def test_pem_not_issued(monkeypatch: pytest.MonkeyPatch, as_user: None, state: str) -> None:
     """Only a certificate the controller accepted is served."""
     _ = as_user
@@ -240,6 +250,9 @@ def test_pem_not_issued(monkeypatch: pytest.MonkeyPatch, as_user: None, state: s
         _ready(user, state != "not-ready")
     if state == "revoked":
         user.spec.revoked_at = datetime.now(UTC)
+    if state == "unlisted":
+        assert user.status is not None
+        user.status.certificates = user.status.certificates[:1]
     _as(user)
 
     async def async_get(name: str, namespace: str) -> CertificateRequest:
@@ -252,7 +265,7 @@ def test_pem_not_issued(monkeypatch: pytest.MonkeyPatch, as_user: None, state: s
 
 
 def test_pem_download(monkeypatch: pytest.MonkeyPatch, as_user: None) -> None:
-    """The accepted chain is served leaf first, from the token user's CertificateRequest."""
+    """The accepted chain is served leaf first, from the CertificateRequest of the accepted certificate."""
     _ = as_user
     _as(_ready(_user(approved=True)))
     seen: list[tuple[str, str]] = []
@@ -269,4 +282,4 @@ def test_pem_download(monkeypatch: pytest.MonkeyPatch, as_user: None) -> None:
     assert response.status_code == 200
     assert response.content == b"leaf\nca\n"
     assert response.headers["content-type"] == "application/x-pem-file"
-    assert seen == [("opendefence-client-certs", "user-alpha1")]
+    assert seen == [("opendefence-client-certs", "alpha1-2")]

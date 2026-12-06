@@ -25,8 +25,8 @@ async def _user_from_token(token: str) -> User | None:
         user = await User.async_get(claims["sub"])
     except jwt.InvalidTokenError, ResourceNotFound:
         return None
-    # A User recreated under the same name is a different user
-    if user.metadata is None or user.metadata.uid != claims["uid"] or user.spec.revoked_at:
+    # The User name is the identity (ADR 0002): a restore gives a new UID, and the name still finds the User
+    if user.spec.revoked_at:
         return None
     return user
 
