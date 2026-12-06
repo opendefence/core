@@ -1,21 +1,10 @@
 """User controller: publish effective roles and groups, and issue the user certificate."""
 
-from collections.abc import Sequence
-
 from cloudcoil.admission import AdmissionDenied, AdmissionRequest
 from cloudcoil.controller import Context, Controller, ResourceKey
 from cloudcoil.models.cert_manager.v1 import CertificateRequest
 
-from lib_opendefence_core.models.v1alpha1 import (
-    BINDINGS_SYNCED_CONDITION,
-    BindingObservation,
-    Group,
-    ObjectRef,
-    Role,
-    User,
-    UserBinding,
-    is_synced,
-)
+from lib_opendefence_core.models.v1alpha1 import Group, ObjectRef, Role, User, UserSync
 from lib_opendefence_core.models.v1alpha1.user import normalize_callsign
 from opendefence_core.k8s_controller.controllers._certificates import reconcile_certificate
 from opendefence_core.k8s_controller.controllers._events import recorder
@@ -27,6 +16,7 @@ from opendefence_core.k8s_controller.controllers._refs import (
     reported,
     resolve_refs,
 )
+from opendefence_core.k8s_controller.controllers._syncs import observe_syncs, report_integrations_synced, requeue_named
 
 users = Controller(User, name="users", owns=(CertificateRequest,), events=recorder("users"))
 
@@ -56,14 +46,11 @@ async def validate_user_callsign(request: AdmissionRequest[User]) -> None:
 
 @users.validate(operations=("DELETE",))
 async def validate_user_delete(request: AdmissionRequest[User]) -> None:
-    """Reject User deletes while a UserBinding names this user or a Group names it as manager."""
+    """Reject User deletes while a Group names this user as manager. A UserSync never blocks a delete."""
     name = request.name
     if not name:
         return
-    holders = [
-        *await named_by(request, UserBinding, lambda obj: obj.spec.user_ref, name),
-        *await named_by(request, Group, lambda obj: obj.spec.assigned_managers, name),
-    ]
+    holders = await named_by(request, Group, lambda obj: obj.spec.assigned_managers, name)
     if holders:
         raise AdmissionDenied(f"User is still named by: {', '.join(sorted(holders))}", reason="StillReferenced")
 
@@ -71,10 +58,9 @@ async def validate_user_delete(request: AdmissionRequest[User]) -> None:
 @users.reconcile()
 @reported
 async def reconcile_user(user: User, ctx: Context[User]) -> None:
-    """Write effective roles and groups and observed UserBinding sync state."""
-    observed, pending = observe_bindings(user, ctx.cached(UserBinding).list(all_namespaces=True))
-    report_bindings_synced(ctx, observed, pending)
-    ctx.set_status(bindings=observed)
+    """Write the UserSync states, effective roles and groups, and the user certificate."""
+    syncs = ctx.cached(UserSync).list(all_namespaces=True)
+    report_integrations_synced(ctx, observe_syncs(user, syncs, lambda sync: sync.spec.user_ref))
     await reconcile_certificate(user, ctx)
     resolve_refs(ctx, Group, user.spec.assigned_groups)
     by_name = {group.name: group for group in ctx.cached(Group).list() if group.name}
@@ -82,49 +68,6 @@ async def reconcile_user(user: User, ctx: Context[User]) -> None:
     roles = resolve_refs(ctx, Role, [ObjectRef(name=name) for name in effective_roles(user, by_name)])
     mark_resolved(ctx)
     ctx.set_status(effective_roles=roles, effective_groups=groups)
-
-
-def observe_bindings(user: User, bindings: Sequence[UserBinding]) -> tuple[list[BindingObservation], list[str]]:
-    """Collect UserBindings for this user and the ones that are not yet synced."""
-    observed: list[BindingObservation] = []
-    pending: list[str] = []
-    user_name = user.name
-    for binding in bindings:
-        if binding.spec.user_ref.name != user_name:
-            continue
-        metadata = binding.metadata
-        name = binding.name
-        namespace = binding.namespace
-        uid = metadata.uid if metadata is not None else None
-        if not name or not namespace or not uid:
-            continue
-        synced = is_synced(binding)
-        observed.append(
-            BindingObservation(name=name, namespace=namespace, uid=uid, synced=synced),
-        )
-        if not synced:
-            pending.append(f"{namespace}/{name}")
-    observed.sort(key=lambda item: (item.namespace, item.name))
-    pending.sort()
-    return observed, pending
-
-
-def report_bindings_synced(
-    ctx: Context[User],
-    observed: Sequence[BindingObservation],
-    pending: Sequence[str],
-) -> None:
-    """Record whether every observed UserBinding has finished synchronizing."""
-    if pending:
-        ctx.condition(
-            BINDINGS_SYNCED_CONDITION,
-            False,
-            reason="Pending",
-            message=f"UserBinding not synced: {', '.join(pending)}",
-        )
-        return
-    reason = "NoBindings" if not observed else "Synced"
-    ctx.condition(BINDINGS_SYNCED_CONDITION, True, reason=reason)
 
 
 def _groups_by_name() -> dict[str, Group]:
@@ -160,10 +103,7 @@ def group_changed(group: Group) -> list[ResourceKey]:
     ]
 
 
-@users.watch(UserBinding)
-def userbinding_changed(binding: UserBinding) -> list[ResourceKey]:
-    """Requeue the User named by this binding."""
-    if not users.ready:
-        return []
-    name = binding.spec.user_ref.name
-    return [ResourceKey(name)] if name else []
+@users.watch(UserSync)
+def user_sync_changed(sync: UserSync) -> list[ResourceKey]:
+    """Requeue the User that this UserSync names."""
+    return requeue_named(users, User, sync.spec.user_ref)

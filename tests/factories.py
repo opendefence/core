@@ -19,6 +19,7 @@ from lib_opendefence_core.models.v1alpha1 import (
     SYNCED_CONDITION,
     Group,
     GroupSpec,
+    GroupSync,
     Integration,
     IntegrationRole,
     IntegrationSpec,
@@ -30,12 +31,12 @@ from lib_opendefence_core.models.v1alpha1 import (
     ResolvedRef,
     Role,
     RoleSpec,
+    RoleSync,
+    SyncStatus,
     User,
-    UserBinding,
-    UserBindingSpec,
-    UserBindingStatus,
     UserSpec,
     UserStatus,
+    UserSync,
 )
 from lib_opendefence_core.models.v1alpha1.common import PlatformCondition
 
@@ -232,19 +233,29 @@ def _resolved_condition(resolved: bool) -> PlatformCondition:
     return condition(REFERENCES_RESOLVED_CONDITION, resolved, "Resolved" if resolved else "MissingReference")
 
 
-def make_binding(name: str, *, user: str, namespace: str = "taky", synced: bool | None = None) -> UserBinding:
-    """UserBinding, with a Synced condition unless synced is None."""
-    status = None
+def make_sync[S: UserSync | GroupSync | RoleSync](
+    kind: type[S],
+    ref: str,
+    *,
+    synced: bool | None,
+    synced_generation: int | None,
+    namespace: str = "tak",
+) -> S:
+    """Sync named like the resource it reports on, with a Synced condition unless synced is None."""
+    status = SyncStatus(synced_generation=synced_generation)
     if synced is not None:
-        status = UserBindingStatus(
-            conditions=[condition(SYNCED_CONDITION, synced, "Provisioned" if synced else "Pending")]
-        )
-    return UserBinding(
-        api_version=API_VERSION,
-        kind="UserBinding",
-        metadata=ObjectMeta(name=name, namespace=namespace, uid=uid(f"{namespace}/{name}"), generation=1),
-        spec=UserBindingSpec(user_ref=ObjectRef(name=user)),
-        status=status,
+        reported = condition(SYNCED_CONDITION, synced, "Provisioned" if synced else "Unreachable")
+        reported.message = "" if synced else "TAK server is down"
+        status.conditions = [reported]
+    ref_field = {UserSync: "userRef", GroupSync: "groupRef", RoleSync: "roleRef"}[kind]
+    return kind.model_validate(
+        {
+            "apiVersion": API_VERSION,
+            "kind": kind.__name__,
+            "metadata": {"name": ref, "namespace": namespace, "uid": uid(f"{namespace}/{ref}"), "generation": 1},
+            "spec": {ref_field: {"name": ref}},
+            "status": status.model_dump(by_alias=True, exclude_none=True),
+        }
     )
 
 

@@ -76,22 +76,24 @@ callsign. The invite is single-use and approves itself, so no second
 admin is needed. Download the certificate and import it into your
 browser. Then open `https://app.local-dev.opendefence.fi/`.
 
-Try the platform resources with the examples:
+Try the platform resources with the examples.
+The example UserSync is in the namespace `tak`. Create this namespace first:
 
 ```sh
+kubectl create namespace tak
 kubectl apply -f examples/demo.yaml -f examples/invites/
 kubectl patch user <name> --type merge --patch-file examples/users/approve.yaml
 ```
 
 ## How it works
 
-Users, Groups, Roles, Invites, and Integrations are cluster-scoped; UserBindings are
-namespaced. Objects reference each other by name (`assignedRoles`, `assignedGroups`,
+Users, Groups, Roles, Invites, and Integrations are cluster-scoped. UserSyncs,
+GroupSyncs, and RoleSyncs are namespaced. Objects reference each other by name (`assignedRoles`, `assignedGroups`,
 `assignedParent`, `assignedManagers`), and the controller resolves the names to UIDs in
 their status, reporting `ReferencesResolved`. Enrollment generates the resource
 name. The callsign is mutable display metadata. Two users cannot hold the same
 callsign, compared without regard to case. Callsign changes preserve the
-resource name, UID, certificate, and bindings.
+resource name, UID, certificate, and Syncs.
 
 The **controller** (`opendefence_core controller run`, Deployment `core-controller`)
 reconciles them:
@@ -106,8 +108,8 @@ reconciles them:
   for the certificate contract and settings.
 - The admission webhook rejects Group cycles and missing parent groups. It
   rejects the deletion of a Group that has child groups, or that a User or an
-  Invite names in `assignedGroups`. It rejects the deletion of a User that has
-  UserBindings, or that a Group names in `assignedManagers`. It rejects the
+  Invite names in `assignedGroups`. It rejects the deletion of a User that a
+  Group names in `assignedManagers`. A Sync never blocks a deletion. It rejects the
   deletion of a Role that a User, a Group, or an Invite names in `assignedRoles`.
   It also rejects a direct delete of an Integration role while the owning
   Integration still lists it in `extraRoles`. Garbage collection and the
@@ -190,18 +192,38 @@ Kubernetes ignores a change to `spec` in a status write, so this role cannot cha
 The API shows an Integration as `degraded` while `Healthy`, `PortsReady`, or `Ready` is `False`.
 An Integration with no `Healthy` condition is not degraded.
 
-An integration creates one `UserBinding` per User in its own namespace, naming
-the User in `spec.userRef`, and sets the binding's `Synced` condition to
-`True` once the User is provisioned. The condition must include the current
-binding generation in `observedGeneration`. Core lists the bindings and their sync
-state in the User's `status.bindings` and `BindingsSynced` condition, and
-blocks deleting a User while bindings remain.
+An integration chooses the Users, Groups, and Roles that it handles.
+For each one, it writes a `UserSync`, a `GroupSync`, or a `RoleSync` in its own namespace.
+The namespace is the name of the Integration.
+The Sync names the resource in `spec.userRef`, `spec.groupRef`, or `spec.roleRef`.
+The integration sets the `Synced` condition.
+It sets `status.syncedGeneration` to the `metadata.generation` of the resource that it handled.
+A resource without a Sync is not an error.
+
+Core reads the state of each Sync:
+
+| The Sync has                                  | State     |
+| --------------------------------------------- | --------- |
+| No `Synced` condition                         | `Pending` |
+| `Synced` is `True` and the current generation | `Synced`  |
+| `Synced` is `True` and a different generation | `Pending` |
+| `Synced` is `False`                           | `Failed`  |
+
+Core writes these states in `status.syncs` of the User, Group, or Role.
+It also sets the `IntegrationsSynced` condition.
+The condition is `False` with the reason `Failed` or `Pending` while a Sync is not synced.
+It is `True` when each Sync is synced, and when there is no Sync.
+A Sync never blocks a deletion.
+The integration sees the deletion, does its clean-up, and then removes its Sync.
+
+Accepted limit: a Group change changes the effective Roles of its Users, but not their generation.
+A UserSync does not show that change.
 
 A User's `status.effectiveRoles` and `status.effectiveGroups` are effective: they include each
 ancestor group and the roles that those groups grant. Integrations read them
 when the `ReferencesResolved` condition is `True`.
 
-Integration workloads must not use User or UserBinding identities.
+Integration workloads must not use User identities.
 Core does not issue workload credentials.
 
 Integration repositories include `taskfiles/core.yaml` remotely, pinned to a
@@ -241,7 +263,7 @@ Zarf deploys to the current kube-context, which must equal `KUBE_CONTEXT`
 2. `namespaces`: `opendefence-system` (Linkerd-injected) and
    `opendefence-client-certs` (user certificates).
 3. `crds`: the `platform.opendefence.fi/v1alpha1` CRDs (User, Group, Role,
-   Invite, UserBinding, Integration).
+   Invite, Integration, UserSync, GroupSync, RoleSync).
 4. `traefik-middlewares`: shared middlewares in Traefik's `traefik-system`
    namespace, referenced as `traefik-system-<name>@kubernetescrd`.
 5. `controller`: the controller, its RBAC, and its admission webhook. The webhook's
