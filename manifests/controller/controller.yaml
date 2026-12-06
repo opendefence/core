@@ -51,6 +51,14 @@ rules:
 - apiGroups:
   - platform.opendefence.fi
   resources:
+  - groupsyncs
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - platform.opendefence.fi
+  resources:
   - integrations
   verbs:
   - get
@@ -98,7 +106,7 @@ rules:
 - apiGroups:
   - platform.opendefence.fi
   resources:
-  - userbindings
+  - rolesyncs
   verbs:
   - get
   - list
@@ -118,6 +126,14 @@ rules:
   - users/status
   verbs:
   - patch
+- apiGroups:
+  - platform.opendefence.fi
+  resources:
+  - usersyncs
+  verbs:
+  - get
+  - list
+  - watch
 - apiGroups:
   - traefik.io
   resources:

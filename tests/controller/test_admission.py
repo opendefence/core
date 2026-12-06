@@ -13,6 +13,7 @@ from lib_opendefence_core.models.v1alpha1 import (
     Integration,
     Role,
     User,
+    UserSync,
 )
 from lib_opendefence_core.models.v1alpha1.integration import (
     IntegrationHttpRoute,
@@ -30,11 +31,11 @@ from opendefence_core.k8s_controller.controllers.integrations import (
 from opendefence_core.k8s_controller.controllers.roles import validate_role_delete
 from opendefence_core.k8s_controller.controllers.users import validate_user_callsign, validate_user_delete
 from tests.factories import (
-    make_binding,
     make_group,
     make_integration,
     make_invite,
     make_role,
+    make_sync,
     make_user,
     uid,
 )
@@ -344,11 +345,11 @@ async def test_validate_user_callsign_rejects_a_rename_onto_a_taken_callsign() -
 
 
 async def test_validate_user_delete_allows_user_nothing_names() -> None:
-    """A User with no UserBindings that manages no Group may be deleted."""
-    others = [make_binding("charlie", user="charlie"), make_group("ops", managers=["charlie"])]
+    """A User that manages no Group may be deleted."""
+    others = [make_group("ops", managers=["charlie"])]
     request = FakeAdmissionRequest(operation="DELETE", old_resource=make_user("bob"), objects=others)
     await _validate_user_delete(request)
-    assert request.client_calls == 2
+    assert request.client_calls == 1
 
 
 async def test_validate_user_delete_rejects_group_manager() -> None:
@@ -369,15 +370,13 @@ async def test_validate_user_delete_ignores_empty_delete() -> None:
     assert request.client_calls == 0
 
 
-async def test_validate_user_delete_rejects_user_with_bindings() -> None:
-    """A User named by any UserBinding cannot be deleted."""
-    bindings = [make_binding("bob", user="bob", namespace="taky"), make_binding("bob", user="bob", namespace="radio")]
-    with pytest.raises(AdmissionDenied) as raised:
-        await _validate_user_delete(
-            FakeAdmissionRequest(operation="DELETE", old_resource=make_user("bob"), objects=bindings)
-        )
-    assert raised.value.reason == "StillReferenced"
-    assert str(raised.value) == "User is still named by: UserBinding/radio/bob, UserBinding/taky/bob"
+async def test_sync_does_not_block_user_delete() -> None:
+    """The Integration sees the delete, cleans up, and then removes its UserSync."""
+    syncs = [
+        make_sync(UserSync, "bob", synced=True, synced_generation=1, namespace=namespace)
+        for namespace in ("tak", "radio")
+    ]
+    await _validate_user_delete(FakeAdmissionRequest(operation="DELETE", old_resource=make_user("bob"), objects=syncs))
 
 
 def _with_routes(name: str, *routes: tuple[str, str]) -> Integration:
