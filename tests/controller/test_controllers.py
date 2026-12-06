@@ -163,9 +163,9 @@ async def test_reconcile_integration_writes_routes() -> None:
     """Each domain with routes gets one IngressRoute in the Integration's namespace."""
     integration = make_integration("matrix")
     integration.spec.network.ingress.http_routes = [
-        IntegrationHttpRoute(host="Public", path="/_matrix", service="matrix-synapse", port=8008),
-        IntegrationHttpRoute(host="Public", path="/integrations/matrix/", service="matrix-web", port=8080),
-        IntegrationHttpRoute(host="App", path="/integrations/matrix/ui", service="matrix-ui", port=8080),
+        IntegrationHttpRoute(domain="Public", path="/_matrix", service="matrix-synapse", port=8008),
+        IntegrationHttpRoute(domain="Public", path="/integrations/matrix/", service="matrix-web", port=8080),
+        IntegrationHttpRoute(domain="App", path="/integrations/matrix/ui", service="matrix-ui", port=8080),
     ]
     ctx = FakeContext()
     await reconcile_integration(integration, cast(Context[Integration], ctx))
@@ -214,14 +214,14 @@ async def test_reconcile_integration_strips_route_prefixes() -> None:
     integration = make_integration("matrix")
     integration.spec.network.ingress.http_routes = [
         IntegrationHttpRoute(
-            host="Public",
+            domain="Public",
             path="/integrations/matrix/api",
             strip_prefix="/integrations/matrix/api",
             service="api",
             port=9000,
         ),
         IntegrationHttpRoute(
-            host="Public",
+            domain="Public",
             path="/integrations/matrix/workload",
             strip_prefix="/integrations/matrix/workload",
             service="workload",
@@ -243,7 +243,7 @@ async def test_reconcile_integration_keeps_a_regex_route_below_its_plain_path() 
     """A regex path is matched together with its leading plain segments."""
     integration = make_integration("matrix")
     integration.spec.network.ingress.http_routes = [
-        IntegrationHttpRoute(host="Public", path="^/_workload/(v1|v2)/(start|stop)$", service="workload", port=8080),
+        IntegrationHttpRoute(domain="Public", path="^/_workload/(v1|v2)/(start|stop)$", service="workload", port=8080),
     ]
     ctx = FakeContext()
     await reconcile_integration(integration, cast(Context[Integration], ctx))
@@ -258,7 +258,7 @@ async def test_reconcile_integration_denies_blocked_paths() -> None:
     integration = make_integration("matrix")
     integration.spec.network.ingress.http_routes = [
         IntegrationHttpRoute(
-            host="Public",
+            domain="Public",
             path="/integrations/matrix/workload",
             blocked_paths=["/integrations/matrix/workload/admin"],
             service="workload",
@@ -297,7 +297,7 @@ async def test_reconcile_integration_deletes_dropped_routes() -> None:
 
     integration = make_integration("matrix")
     integration.spec.network.ingress.http_routes = [
-        IntegrationHttpRoute(host="Public", path="/integrations/matrix/workload", service="workload", port=8080),
+        IntegrationHttpRoute(domain="Public", path="/integrations/matrix/workload", service="workload", port=8080),
     ]
     routes = [
         traefik(IngressRoute, "matrix-public", "matrix"),

@@ -118,7 +118,7 @@ class IntegrationInfo(BaseModel):
 class IntegrationHttpRoute(BaseModel):
     """One HTTP path from outside the cluster to a Service in the integration namespace."""
 
-    host: Literal["App", "Public"] = Field(
+    domain: Literal["App", "Public"] = Field(
         description="App is app.<domain> and needs a client certificate. Public is <domain> and needs none.",
     )
     path: str = Field(
@@ -196,7 +196,7 @@ class IntegrationPort(BaseModel):
 class IntegrationIngress(BaseModel):
     """Traffic from outside the cluster."""
 
-    http_routes: Annotated[list[IntegrationHttpRoute], ListType("map", keys=("host", "path"))] = Field(
+    http_routes: Annotated[list[IntegrationHttpRoute], ListType("map", keys=("domain", "path"))] = Field(
         default_factory=list,
         alias="httpRoutes",
         description="HTTP paths to serve.",
@@ -217,7 +217,7 @@ class IntegrationNetwork(BaseModel):
 
 
 class IntegrationSpec(BaseModel):
-    """Desired identity, `productInfo`, roles, and network access of an integration."""
+    """Desired identity, `info`, roles, and network access of an integration."""
 
     display_name: Annotated[str, PrinterColumn(name="Display name")] = Field(
         min_length=1,
@@ -228,9 +228,8 @@ class IntegrationSpec(BaseModel):
         min_length=1,
         description="Version of the integration.",
     )
-    product_info: IntegrationInfo | None = Field(
+    info: IntegrationInfo | None = Field(
         default=None,
-        alias="productInfo",
         description="How the integration is presented in the platform UI.",
     )
     additional_metadata: str | None = Field(
@@ -238,10 +237,10 @@ class IntegrationSpec(BaseModel):
         alias="additionalMetadata",
         description="Extra information about the integration, stored as text.",
     )
-    extra_roles: Annotated[list[IntegrationRole], ListType("map", keys=("name",))] = Field(
+    add_roles: Annotated[list[IntegrationRole], ListType("map", keys=("name",))] = Field(
         default_factory=list,
-        alias="extraRoles",
-        description="Integration roles that this Integration defines. The controller creates each as a cluster Role.",
+        alias="addRoles",
+        description="Integration roles that this Integration adds. The controller creates each as a cluster Role.",
     )
     network: IntegrationNetwork = Field(
         default_factory=IntegrationNetwork,

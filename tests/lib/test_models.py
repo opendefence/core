@@ -242,7 +242,7 @@ def test_approve_patch_applies_to_a_user() -> None:
 )
 def test_route_paths_hold_only_url_path_characters(field: str, value: str, accepted: bool) -> None:
     """A route path that could change a Traefik rule is refused."""
-    route: dict[str, Any] = {"host": "Public", "path": "/", "service": "web", "port": 8080}
+    route: dict[str, Any] = {"domain": "Public", "path": "/", "service": "web", "port": 8080}
     route[field] = [value] if field == "blockedPaths" else value
     if accepted:
         assert IntegrationHttpRoute.model_validate(route)
@@ -263,7 +263,7 @@ def test_route_paths_hold_only_url_path_characters(field: str, value: str, accep
 )
 def test_route_path_can_be_a_regex(field: str, value: str, accepted: bool) -> None:
     """Only path takes a regex. It starts with ^/ and holds no backtick and no whitespace."""
-    route = {"host": "Public", "path": "/_example", "service": "web", "port": 8080, field: value}
+    route = {"domain": "Public", "path": "/_example", "service": "web", "port": 8080, field: value}
     if accepted:
         assert IntegrationHttpRoute.model_validate(route)
     else:

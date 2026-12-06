@@ -14,7 +14,7 @@ roles = Controller(Role, name="roles", events=recorder("roles"))
 
 
 async def _defined_by_integration(request: AdmissionRequest[Role], role: Role, owner: OwnerReference) -> bool:
-    """Whether the live owner Integration, not being deleted, still lists the Role in extraRoles."""
+    """Whether the live owner Integration, not being deleted, still lists the Role in addRoles."""
     try:
         integration = await (await request.client(Integration)).get(owner.name)
     except ResourceNotFound:
@@ -22,7 +22,7 @@ async def _defined_by_integration(request: AdmissionRequest[Role], role: Role, o
     meta = integration.metadata
     if meta is None or meta.deletion_timestamp is not None or meta.uid != owner.uid:
         return False
-    return any(extra.name == role.name for extra in integration.spec.extra_roles)
+    return any(listed.name == role.name for listed in integration.spec.add_roles)
 
 
 @roles.validate(operations=("DELETE",))

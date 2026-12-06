@@ -84,7 +84,7 @@ metadata:
 spec:
   displayName: TAK
   version: "0.0.1"
-  productInfo:
+  info:
     icon: /ui/tak/taklogo.svg
     ui:
       type: ModuleFederation
@@ -98,7 +98,7 @@ spec:
       - language: fi
         title: "TAK: Team Awareness Kit"
         description: Tilannekuvasovellus
-  extraRoles:
+  addRoles:
     - name: tak-user
       displayName: TAK user
     - name: tak-admin
@@ -106,7 +106,7 @@ spec:
   network:
     ingress:
       httpRoutes:
-        - host: App
+        - domain: App
           path: /integrations/tak/ui
           service: tak-ui
           port: 8080

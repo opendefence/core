@@ -485,7 +485,7 @@ spec:
                 minLength: 1
                 title: Version
                 type: string
-              productInfo:
+              info:
                 description: How the integration is presented in the platform UI.
                 properties:
                   icon:
@@ -606,9 +606,9 @@ spec:
                 description: Extra information about the integration, stored as text.
                 title: Additionalmetadata
                 nullable: true
-              extraRoles:
-                description: Integration roles that this Integration defines. The
-                  controller creates each as a cluster Role.
+              addRoles:
+                description: Integration roles that this Integration adds. The controller
+                  creates each as a cluster Role.
                 items:
                   description: A platform role created for an integration.
                   properties:
@@ -630,7 +630,7 @@ spec:
                   - displayName
                   title: IntegrationRole
                   type: object
-                title: Extraroles
+                title: Addroles
                 type: array
                 x-kubernetes-list-map-keys:
                 - name
@@ -647,13 +647,13 @@ spec:
                           description: One HTTP path from outside the cluster to a
                             Service in the integration namespace.
                           properties:
-                            host:
+                            domain:
                               description: App is app.<domain> and needs a client
                                 certificate. Public is <domain> and needs none.
                               enum:
                               - App
                               - Public
-                              title: Host
+                              title: Domain
                               type: string
                             path:
                               description: Path prefix to serve, or a regular expression
@@ -694,7 +694,7 @@ spec:
                               title: Port
                               type: integer
                           required:
-                          - host
+                          - domain
                           - path
                           - service
                           - port
@@ -703,7 +703,7 @@ spec:
                         title: Httproutes
                         type: array
                         x-kubernetes-list-map-keys:
-                        - host
+                        - domain
                         - path
                         x-kubernetes-list-type: map
                       ports:
