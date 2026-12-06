@@ -11,6 +11,7 @@ from opendefence_core.k8s_controller.controllers._events import recorder
 from opendefence_core.k8s_controller.controllers._refs import (
     effective_groups,
     effective_roles,
+    groups_by_name,
     mark_resolved,
     named_by,
     reported,
@@ -85,15 +86,11 @@ async def reconcile_user(user: User, ctx: Context[User]) -> None:
     report_integrations_synced(ctx, observe_syncs(user, syncs, lambda sync: sync.spec.user_ref))
     await reconcile_certificate(user, ctx)
     resolve_refs(ctx, Group, user.spec.assigned_groups)
-    by_name = {group.name: group for group in ctx.cached(Group).list() if group.name}
+    by_name = groups_by_name(ctx)
     groups = resolve_refs(ctx, Group, [ObjectRef(name=name) for name in effective_groups(user, by_name)])
     roles = resolve_refs(ctx, Role, [ObjectRef(name=name) for name in effective_roles(user, by_name)])
     mark_resolved(ctx)
     ctx.set_status(effective_roles=roles, effective_groups=groups)
-
-
-def _groups_by_name() -> dict[str, Group]:
-    return {group.name: group for group in users.cached(Group).list() if group.name}
 
 
 @users.watch(Role)
@@ -102,7 +99,7 @@ def role_changed(role: Role) -> list[ResourceKey]:
     # Initial lists queue every user; reverse lookups need synced caches.
     if not users.ready:
         return []
-    groups = _groups_by_name()
+    groups = groups_by_name(users)
     return [
         ResourceKey(user.name)
         for user in users.cached(User).list()
@@ -115,7 +112,7 @@ def group_changed(group: Group) -> list[ResourceKey]:
     """Requeue users in this group or in a group below it."""
     if not users.ready:
         return []
-    groups = _groups_by_name()
+    groups = groups_by_name(users)
     if group.name:
         groups[group.name] = group
     return [

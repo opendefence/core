@@ -108,7 +108,8 @@ reconciles them:
   for the certificate contract and settings.
 - The admission webhook rejects Group cycles and missing parent groups. It
   rejects the deletion of a Group that has child groups, or that a User or an
-  Invite names in `assignedGroups`. It rejects an update that removes or changes
+  Invite names in `assignedGroups`. It rejects the deletion of a User that has `approvedAt` or
+  `revokedAt`, so a name never goes to another person. It rejects an update that removes or changes
   `approvedAt` or `revokedAt`. It rejects the deletion of a User that a
   Group names in `assignedManagers`. A Sync never blocks a deletion. It rejects the
   deletion of a Role that a User, a Group, or an Invite names in `assignedRoles`.
@@ -224,6 +225,9 @@ A UserSync does not show that change.
 A User's `status.effectiveRoles` and `status.effectiveGroups` are effective: they include each
 ancestor group and the roles that those groups grant. Integrations read them
 when the `ReferencesResolved` condition is `True`.
+
+A Group's `status.effectiveGroups` lists its ancestors.
+Its `status.effectiveRoles` and `status.effectiveManagers` include those of the Group and of each ancestor.
 
 Integration workloads must not use User identities.
 Core does not issue workload credentials.

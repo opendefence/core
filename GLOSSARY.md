@@ -53,10 +53,13 @@ A User who holds the `admin` Role, directly or through a Group.
 _Avoid_: Superadmin, administrator
 
 **Group**:
-A named set of Users. A Group can have one parent Group.
+A named set of Users. A Group can have one parent Group, so the Groups form a tree. Roles can be assigned to a Group. The members of the Group, and of every Group below it, inherit those Roles as effective Roles.
 
 **Member**:
 A User that is in a Group. A User holds a Role and is not a member of it.
+
+**Manager**:
+A User who manages a Group. A manager adds and removes the members and the child Groups of the Group. A manager of a Group also manages each Group below it. A User who holds the `group-admin` Role manages each Group.
 
 **Role**:
 A named label that a User holds. Core and each Integration read the Roles and decide for themselves what a Role allows.
@@ -66,7 +69,7 @@ _Avoid_: Permission
 Named directly on the platform resource itself.
 
 **Effective**:
-True after inheritance through the Group tree. The effective Groups of a User are their assigned Groups and each ancestor of those Groups.
+True after inheritance through the Group tree. The effective Groups of a User are their assigned Groups and each ancestor of those Groups. The effective Groups of a Group are its ancestors.
 
 **Pending**:
 The state of a User who is not active yet. The User waits for approval and for a user certificate.

@@ -366,6 +366,44 @@ async def test_reconcile_that_fails_is_not_ready() -> None:
     assert ctx.conditions[-1] == (READY_CONDITION, False, "ReconcileFailed", "")
 
 
+async def test_reconcile_group_publishes_effective_fields_from_the_tree() -> None:
+    """Group status carries the ancestors, and the roles and managers of the group and of each ancestor."""
+    ctx = FakeContext(
+        {
+            Group: FakeCache(
+                [
+                    make_group("ops", roles=["ops-role"], managers=["olga"]),
+                    make_group("alpha", parent="ops", roles=["alpha-role", "ops-role"], managers=["alma"]),
+                ]
+            ),
+            User: FakeCache([make_user("olga"), make_user("alma"), make_user("tim")]),
+            Role: FakeCache([make_role("ops-role"), make_role("alpha-role"), make_role("team-role")]),
+        }
+    )
+    team = make_group("team", parent="alpha", roles=["team-role"], managers=["tim"])
+    await reconcile_group(team, cast(Context[Group], ctx))
+    assert [ref.name for ref in ctx.status["effective_groups"]] == ["alpha", "ops"]
+    assert ctx.status["effective_parent"].name == "alpha"
+    assert {ref.name for ref in ctx.status["effective_roles"]} == {"team-role", "alpha-role", "ops-role"}
+    assert len(ctx.status["effective_roles"]) == 3
+    assert {ref.name for ref in ctx.status["effective_managers"]} == {"tim", "alma", "olga"}
+
+
+def test_group_change_requeues_every_group_below(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A change to a Group requeues its children and grandchildren, but not other Groups."""
+    cache = FakeCache(
+        [
+            make_group("ops"),
+            make_group("alpha", parent="ops"),
+            make_group("team", parent="alpha"),
+            make_group("other"),
+        ]
+    )
+    monkeypatch.setattr(Controller, "ready", PropertyMock(return_value=True))
+    monkeypatch.setattr(groups, "cached", Mock(return_value=cache))
+    assert sorted(key.name for key in parent_group_changed(make_group("ops"))) == ["alpha", "team"]
+
+
 def test_referrers_of_matches_name_refs() -> None:
     """Reverse mapping finds objects that name the target."""
     alice = make_user("alice", roles=["admin"])

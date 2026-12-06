@@ -1,12 +1,16 @@
-"""Group controller: resolve parent, manager, and role name refs into status."""
+"""Group controller: resolve parent, manager, and role name refs, and the effective fields, into status."""
 
 from cloudcoil.admission import AdmissionDenied, AdmissionRequest
 from cloudcoil.controller import Context, Controller, ResourceKey
 from cloudcoil.errors import ResourceNotFound
 
-from lib_opendefence_core.models.v1alpha1 import Group, GroupSync, Invite, Role, User
+from lib_opendefence_core.models.v1alpha1 import Group, GroupSync, Invite, ObjectRef, Role, User
 from opendefence_core.k8s_controller.controllers._events import recorder
 from opendefence_core.k8s_controller.controllers._refs import (
+    effective_groups,
+    effective_managers,
+    effective_roles,
+    groups_by_name,
     inspect_parent_chain,
     mark_resolved,
     named_by,
@@ -80,20 +84,34 @@ async def reconcile_group(group: Group, ctx: Context[Group]) -> None:
     if issue is not None:
         reject_parent_chain_issue(ctx, issue)
     parent = resolve_optional_ref(ctx, Group, group.spec.assigned_parent)
-    managers = resolve_refs(ctx, User, group.spec.assigned_managers)
-    roles = resolve_refs(ctx, Role, group.spec.assigned_roles)
+    by_name = groups_by_name(ctx)
+    ancestors = resolve_refs(ctx, Group, [ObjectRef(name=name) for name in effective_groups(group, by_name)])
+    managers = resolve_refs(ctx, User, [ObjectRef(name=name) for name in effective_managers(group, by_name)])
+    roles = resolve_refs(ctx, Role, [ObjectRef(name=name) for name in effective_roles(group, by_name)])
     mark_resolved(ctx)
-    ctx.set_status(effective_parent=parent, effective_managers=managers, effective_roles=roles)
+    ctx.set_status(
+        effective_parent=parent,
+        effective_groups=ancestors,
+        effective_managers=managers,
+        effective_roles=roles,
+    )
 
 
 @groups.watch(Group)
 def parent_group_changed(group: Group) -> list[ResourceKey]:
-    """Requeue groups that name this group as parent."""
+    """Requeue every group below this group, however deep."""
     # Initial lists already enqueue every primary; pooled watches can fire
     # before the primary cache is synced, so defer reverse lookups until ready.
     if not groups.ready:
         return []
-    return referrers_of(groups.cached(Group).list(), lambda obj: obj.spec.assigned_parent, group)
+    by_name = groups_by_name(groups)
+    if group.name:
+        by_name[group.name] = group
+    return [
+        ResourceKey(name)
+        for name, other in by_name.items()
+        if name != group.name and group.name in effective_groups(other, by_name)
+    ]
 
 
 @groups.watch(User)
