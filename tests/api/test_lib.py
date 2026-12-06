@@ -115,14 +115,13 @@ async def test_by_uid_scans_the_kind(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_jwt_round_trip(jwt_key: ec.EllipticCurvePrivateKey) -> None:
-    """Issued tokens decode with the user's name and uid."""
+    """Issued tokens decode with the user's name, and carry no uid: the name is the identity."""
     _ = jwt_key
     user = make_user()
     token = api_jwt.issue(user)
     claims = api_jwt.decode(token.access_token)
     assert claims["sub"] == "alpha1"
-    assert user.metadata is not None
-    assert claims["uid"] == user.metadata.uid
+    assert "uid" not in claims
     assert claims["iss"] == get_api_config().jwt_issuer
     assert token.expires_at > datetime.now(UTC)
 
@@ -131,20 +130,18 @@ def test_jwt_rejects_other_keys(jwt_key: ec.EllipticCurvePrivateKey) -> None:
     """Tokens signed with another key don't verify."""
     _ = jwt_key
     other = ec.generate_private_key(ec.SECP256R1())
-    forged = pyjwt.encode(
-        {"sub": "alpha1", "uid": "x", "exp": datetime.now(UTC) + timedelta(hours=1)}, other, algorithm="ES256"
-    )
+    forged = pyjwt.encode({"sub": "alpha1", "exp": datetime.now(UTC) + timedelta(hours=1)}, other, algorithm="ES256")
     with pytest.raises(pyjwt.InvalidTokenError):
         api_jwt.decode(forged)
 
 
-def test_jwt_requires_uid(jwt_key: ec.EllipticCurvePrivateKey) -> None:
-    """A user without a uid can't be issued a token."""
+def test_jwt_requires_a_name(jwt_key: ec.EllipticCurvePrivateKey) -> None:
+    """A user without a name can't be issued a token."""
     _ = jwt_key
     user = make_user()
     assert user.metadata is not None
-    user.metadata.uid = None
-    with pytest.raises(ValueError, match="uid"):
+    user.metadata.name = None
+    with pytest.raises(ValueError, match="name"):
         api_jwt.issue(user)
 
 

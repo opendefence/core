@@ -28,7 +28,7 @@ class UserSpec(BaseModel):
         description=(
             "Mutable callsign displayed for the user, stored as typed and unique "
             "without regard to case. It starts with a letter or a digit. It continues "
-            "with letters, digits or underscores. The Kubernetes UID identifies the user."
+            "with letters, digits or underscores. The resource name identifies the user."
         ),
         pattern=CALLSIGN_PATTERN,
     )
@@ -73,6 +73,21 @@ class UserSpec(BaseModel):
     )
 
 
+class UserCertificate(BaseModel):
+    """One user certificate that core issued to the user."""
+
+    name: str = Field(
+        min_length=1,
+        description=(
+            "Name of the Secret and the CertificateRequest of the certificate in opendefence-client-certs: "
+            "the user name and an index."
+        ),
+    )
+    serial: str = Field(min_length=1, description="Serial number of the certificate, in lowercase hexadecimal.")
+    not_before: datetime = Field(alias="notBefore", description="RFC 3339 timestamp when the certificate starts.")
+    not_after: datetime = Field(alias="notAfter", description="RFC 3339 timestamp when the certificate ends.")
+
+
 class UserStatus(PlatformStatus):
     """Observed identity material, effective roles and groups, and UserSyncs."""
 
@@ -91,6 +106,13 @@ class UserStatus(PlatformStatus):
         alias="effectiveGroups",
         description="Names and UIDs of the groups the user is in, and of every ancestor of them.",
     )
+    certificates: Annotated[list[UserCertificate], ListType("map", keys=("name",))] = Field(
+        default_factory=list,
+        description=(
+            "All the certificates that core issued to the user, also the withdrawn ones. "
+            "The controller builds the list from the certificate Secrets, so a restore keeps the list."
+        ),
+    )
     syncs: Annotated[list[SyncObservation], ListType("map", keys=("namespace", "name"))] = Field(
         default_factory=list,
         description="The UserSyncs that name this user, with their state.",
@@ -105,7 +127,7 @@ class UserStatus(PlatformStatus):
     categories=CATEGORIES,
 )
 class User(Resource):
-    """Cluster-scoped platform user with an immutable Kubernetes UID.
+    """Cluster-scoped platform user. The resource name identifies the user (ADR 0002).
 
     The name is generated and never changes; the callsign is a mutable label, like
     displayName on Group and Role. The controller rejects a callsign another user holds.

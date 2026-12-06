@@ -6,4 +6,4 @@ Each certificate of a User is its own resource. Its name is the User name and an
 
 A name must not go to a different person later. Thus a User can be deleted only if they were never approved.
 
-Not decided: the field of the certificate that contains the name.
+The URI SAN `urn:opendefence:user:<name>` of the user certificate holds the name. The CN `<instance>#<name>` is only a label for the person.

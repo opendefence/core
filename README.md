@@ -99,7 +99,8 @@ The **controller** (`opendefence_core controller run`, Deployment `core-controll
 reconciles them:
 
 - An approved, unrevoked User gets a one-shot cert-manager `CertificateRequest`
-  named `user-<resource-name>` in `opendefence-client-certs`.
+  named `<resource-name>-<index>` in `opendefence-client-certs` for each approval.
+  The controller keeps each issued certificate in a Secret with the same name, and lists all of them in `status.certificates`.
   cert-manager signs the CSR from the user's browser with `core-client-issuer`,
   which uses base's client CA and adds core's OCSP URL.
   The server never holds the user's private key.
@@ -109,8 +110,8 @@ reconciles them:
 - The admission webhook rejects Group cycles and missing parent groups. It
   rejects the deletion of a Group that has child groups, or that a User or an
   Invite names in `assignedGroups`. It rejects the deletion of a User that has `approvedAt` or
-  `revokedAt`, so a name never goes to another person. It rejects an update that removes or changes
-  `approvedAt` or `revokedAt`. It rejects the deletion of a User that a
+  `revokedAt`, so a name never goes to another person. It rejects an update that removes or changes `approvedAt` or `revokedAt`. It rejects a User name that makes the
+  user certificate CN longer than 64 characters. It rejects the deletion of a User that a
   Group names in `assignedManagers`. A Sync never blocks a deletion. It rejects the
   deletion of a Role that a User, a Group, or an Invite names in `assignedRoles`.
   It also rejects a direct delete of an Integration role while the owning
@@ -167,7 +168,7 @@ when cert-manager rotates it. The API reads `CORE_API_*` environment variables:
 The API and the controller read the `core-config` ConfigMap as environment variables.
 `CORE_DOMAIN` is the `domain` value. `CORE_INSTANCE` is the first DNS label
 of `domain`, for example `local-dev`. Both are required.
-`CORE_INSTANCE` must have at most 55 characters.
+`CORE_INSTANCE` must have at most 53 characters.
 The controller also reads `CORE_CONTROLLER_*` environment variables from the `core-controller-config` ConfigMap:
 `CORE_CONTROLLER_USER_CERTIFICATE_DURATION`.
 
@@ -327,7 +328,8 @@ replaces any `domain` in core values or `--set-values`. Tilt and
 
 Set `domain` once per instance and do not change it.
 Its first DNS label becomes `CORE_INSTANCE` and part of every user certificate CN.
-Base's schema limits that label to 55 characters.
+Core's schema limits that label to 53 characters.
+The CN `<instance>#<User name>` must fit in 64 characters, and a generated User name has 10 characters.
 
 ```sh
 task build:lint

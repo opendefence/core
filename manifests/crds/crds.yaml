@@ -1454,7 +1454,8 @@ spec:
     storage: true
     schema:
       openAPIV3Schema:
-        description: 'Cluster-scoped platform user with an immutable Kubernetes UID.
+        description: 'Cluster-scoped platform user. The resource name identifies the
+          user (ADR 0002).
 
 
           The name is generated and never changes; the callsign is a mutable label,
@@ -1475,8 +1476,8 @@ spec:
               callsign:
                 description: Mutable callsign displayed for the user, stored as typed
                   and unique without regard to case. It starts with a letter or a
-                  digit. It continues with letters, digits or underscores. The Kubernetes
-                  UID identifies the user.
+                  digit. It continues with letters, digits or underscores. The resource
+                  name identifies the user.
                 pattern: ^[A-Za-z0-9][A-Za-z0-9_]{2,29}$
                 title: Callsign
                 type: string
@@ -1683,6 +1684,48 @@ spec:
                   title: ResolvedRef
                   type: object
                 title: Effectivegroups
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              certificates:
+                description: All the certificates that core issued to the user, also
+                  the withdrawn ones. The controller builds the list from the certificate
+                  Secrets, so a restore keeps the list.
+                items:
+                  description: One user certificate that core issued to the user.
+                  properties:
+                    name:
+                      description: 'Name of the Secret and the CertificateRequest
+                        of the certificate in opendefence-client-certs: the user name
+                        and an index.'
+                      minLength: 1
+                      title: Name
+                      type: string
+                    serial:
+                      description: Serial number of the certificate, in lowercase
+                        hexadecimal.
+                      minLength: 1
+                      title: Serial
+                      type: string
+                    notBefore:
+                      description: RFC 3339 timestamp when the certificate starts.
+                      format: date-time
+                      title: Notbefore
+                      type: string
+                    notAfter:
+                      description: RFC 3339 timestamp when the certificate ends.
+                      format: date-time
+                      title: Notafter
+                      type: string
+                  required:
+                  - name
+                  - serial
+                  - notBefore
+                  - notAfter
+                  title: UserCertificate
+                  type: object
+                title: Certificates
                 type: array
                 x-kubernetes-list-map-keys:
                 - name
