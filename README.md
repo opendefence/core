@@ -108,8 +108,10 @@ reconciles them:
   rejects the deletion of a Group that has child groups, or that a User or an
   Invite names in `assignedGroups`. It rejects the deletion of a User that has
   UserBindings, or that a Group names in `assignedManagers`. It rejects the
-  deletion of a Role that a User, a Group, or an Invite names in `assignedRoles`,
-  unless an Integration owns the Role. With `failurePolicy: Fail`, those
+  deletion of a Role that a User, a Group, or an Invite names in `assignedRoles`.
+  It also rejects a direct delete of an Integration role while the owning
+  Integration still lists it in `extraRoles`. Garbage collection and the
+  Integration controller can still delete that Role. With `failurePolicy: Fail`, those
   writes are rejected while the controller is down.
 - Each time the controller reconciles an object, it sets `status.observedGeneration`
   to the generation that it read. It also sets this field when it must wait or

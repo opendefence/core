@@ -1,9 +1,11 @@
 """Admission webhooks: Group parent chains and deletes, Role deletes, User callsigns and deletes, Integration paths, ports and entries."""
 
+from datetime import UTC, datetime
 from typing import cast
 
 import pytest
 from cloudcoil.admission import AdmissionDenied, AdmissionRequest
+from cloudcoil.apimachinery import Time
 from cloudcoil.resources import Resource
 
 from lib_opendefence_core.models.v1alpha1 import (
@@ -27,7 +29,15 @@ from opendefence_core.k8s_controller.controllers.integrations import (
 )
 from opendefence_core.k8s_controller.controllers.roles import validate_role_delete
 from opendefence_core.k8s_controller.controllers.users import validate_user_callsign, validate_user_delete
-from tests.factories import make_binding, make_group, make_integration, make_invite, make_role, make_user
+from tests.factories import (
+    make_binding,
+    make_group,
+    make_integration,
+    make_invite,
+    make_role,
+    make_user,
+    uid,
+)
 from tests.fakes import FakeAdmissionRequest
 
 
@@ -184,14 +194,62 @@ async def test_validate_role_delete_rejects_role_while_named(holder: Resource, l
 
 
 async def test_validate_role_delete_allows_integration_role_while_named() -> None:
-    """An Integration-owned Role can be deleted while it is still named."""
+    """An Integration role that no Integration defines can be deleted while it is still named."""
+    await _validate_role_delete(
+        FakeAdmissionRequest(
+            operation="DELETE",
+            old_resource=make_role("medic", owner="tak"),
+            objects=[make_user("user-1", roles=["medic"])],
+        )
+    )
+
+
+async def test_integration_role_delete_refused_while_defined() -> None:
+    """A direct delete of an Integration role fails while its Integration still lists it."""
     request = FakeAdmissionRequest(
         operation="DELETE",
         old_resource=make_role("medic", owner="tak"),
-        objects=[make_user("user-1", roles=["medic"])],
+        objects=[make_integration("tak", roles=["medic"])],
     )
-    await _validate_role_delete(request)
-    assert request.client_calls == 0
+    with pytest.raises(AdmissionDenied) as raised:
+        await _validate_role_delete(request)
+    assert raised.value.reason == "DefinedByIntegration"
+
+
+async def test_integration_role_delete_allowed_when_integration_gone() -> None:
+    """Background garbage collection deletes the Role after its Integration."""
+    await _validate_role_delete(FakeAdmissionRequest(operation="DELETE", old_resource=make_role("medic", owner="tak")))
+
+
+async def test_integration_role_delete_allowed_when_integration_deleting() -> None:
+    """Foreground garbage collection deletes the Role while the Integration has a deletionTimestamp."""
+    integration = make_integration("tak", roles=["medic"])
+    assert integration.metadata
+    integration.metadata.deletion_timestamp = Time(datetime.now(UTC))
+    await _validate_role_delete(
+        FakeAdmissionRequest(operation="DELETE", old_resource=make_role("medic", owner="tak"), objects=[integration])
+    )
+
+
+async def test_integration_role_delete_allowed_when_owner_uid_differs() -> None:
+    """A Role of an older Integration with the same name is not defined by the new Integration."""
+    integration = make_integration("tak", roles=["medic"])
+    assert integration.metadata
+    integration.metadata.uid = uid("tak-new")
+    await _validate_role_delete(
+        FakeAdmissionRequest(operation="DELETE", old_resource=make_role("medic", owner="tak"), objects=[integration])
+    )
+
+
+async def test_integration_role_delete_allowed_when_no_longer_defined() -> None:
+    """The Integration controller deletes a Role that the Integration no longer lists."""
+    await _validate_role_delete(
+        FakeAdmissionRequest(
+            operation="DELETE",
+            old_resource=make_role("medic", owner="tak"),
+            objects=[make_integration("tak", roles=["pilot"])],
+        )
+    )
 
 
 async def test_validate_role_delete_allows_role_nothing_names() -> None:
