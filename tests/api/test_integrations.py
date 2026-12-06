@@ -28,9 +28,9 @@ def integration_id(name: str) -> str:
 
 
 def _described() -> Integration:
-    """An integration carrying full `productInfo` in two languages."""
+    """An integration carrying full `info` in two languages."""
     integration = make_integration("example", roles=["example-admin"], resolved=True)
-    integration.spec.product_info = IntegrationInfo(
+    integration.spec.info = IntegrationInfo(
         icon="/ui/example/logo.svg",
         ui=IntegrationUi(
             type="ModuleFederation",
@@ -57,7 +57,7 @@ def _described() -> Integration:
 def _finnish_only() -> Integration:
     """An integration described only in Finnish."""
     integration = make_integration("example-two")
-    integration.spec.product_info = IntegrationInfo(
+    integration.spec.info = IntegrationInfo(
         descriptions=[
             IntegrationDescription(language="fi", title="Esimerkki kaksi", description="Esimerkkituote kaksi")
         ],
@@ -67,7 +67,7 @@ def _finnish_only() -> Integration:
 
 @pytest.fixture
 def integrations(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[Integration]]:
-    """One fully described integration, one Finnish only, and one with no `productInfo`."""
+    """One fully described integration, one Finnish only, and one with no `info`."""
     store = [_described(), _finnish_only(), make_integration("example-three")]
 
     async def async_list(cls: type[Integration], **kwargs: object) -> FakeList[Integration]:
@@ -131,7 +131,7 @@ def test_read_integration(integrations: list[Integration]) -> None:
 )
 def test_ui_type_picks_the_component(integrations: list[Integration], ui: IntegrationUi, component: object) -> None:
     """The card carries the member that the type names, and nothing when that member is unset."""
-    integrations[0].spec.product_info = IntegrationInfo(ui=ui)
+    integrations[0].spec.info = IntegrationInfo(ui=ui)
     body = client.get(f"/api/v3/integrations/{integration_id('example')}").json()
     assert body["component"] == component
 
@@ -146,7 +146,7 @@ def test_read_integration_in_another_language(integrations: list[Integration]) -
 
 def test_docs_fall_back(integrations: list[Integration]) -> None:
     """A language with no documentation link gets the English one."""
-    info = integrations[0].spec.product_info
+    info = integrations[0].spec.info
     assert info is not None
     info.descriptions[1].docs = None
     body = client.get(f"/api/v3/integrations/{integration_id('example')}", params={"language": "fi"}).json()
@@ -160,8 +160,8 @@ def test_language_falls_back(integrations: list[Integration]) -> None:
     assert (body["language"], body["title"]) == ("fi", "Esimerkki kaksi")
 
 
-def test_read_integration_without_product_info(integrations: list[Integration]) -> None:
-    """An integration that declares no `productInfo` falls back to its display name."""
+def test_read_integration_without_info(integrations: list[Integration]) -> None:
+    """An integration that declares no `info` falls back to its display name."""
     _ = integrations
     body = client.get(f"/api/v3/integrations/{integration_id('example-three')}").json()
     assert (body["title"], body["description"], body["icon"], body["component"]) == ("example-three", "", None, None)

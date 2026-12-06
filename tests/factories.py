@@ -172,7 +172,7 @@ def make_integration(name: str, *, roles: Iterable[str] = (), resolved: bool | N
         spec=IntegrationSpec(
             display_name=name,
             version="1.0.0",
-            extra_roles=[IntegrationRole(name=role, display_name=role) for role in roles],
+            add_roles=[IntegrationRole(name=role, display_name=role) for role in roles],
         ),
         status=status,
     )

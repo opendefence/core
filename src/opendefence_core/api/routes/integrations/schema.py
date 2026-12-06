@@ -36,7 +36,7 @@ class IntegrationResponse(ApiModel):
     @classmethod
     def from_resource(cls, integration: Integration, language: str) -> Self:
         """Response for the Integration resource in the closest language it offers."""
-        info = integration.spec.product_info
+        info = integration.spec.info
         ranked = _descriptions(info, language)
         described = ranked[0] if ranked else None
         return cls(

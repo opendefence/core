@@ -112,7 +112,7 @@ reconciles them:
   Group names in `assignedManagers`. A Sync never blocks a deletion. It rejects the
   deletion of a Role that a User, a Group, or an Invite names in `assignedRoles`.
   It also rejects a direct delete of an Integration role while the owning
-  Integration still lists it in `extraRoles`. Garbage collection and the
+  Integration still lists it in `addRoles`. Garbage collection and the
   Integration controller can still delete that Role. With `failurePolicy: Fail`, those
   writes are rejected while the controller is down.
 - Each time the controller reconciles an object, it sets `status.observedGeneration`
@@ -156,11 +156,12 @@ The controller also reads `CORE_CONTROLLER_*` environment variables from the `co
 
 ### Integrations
 
-An `Integration` resource registers one installed Integration. It records the version, `productInfo` for the UI, the Integration roles, and the traffic that the Integration needs from outside the cluster. The controller creates each Integration role as a cluster `Role` owned by the resource, and deletes that Role when
+An `Integration` resource registers one installed Integration. It records the version, `info` for the UI, the Integration roles, and the traffic that the Integration needs from outside the cluster. The controller creates each Integration role as a cluster `Role` owned by the resource, and deletes that Role when
 the Integration drops it.
 
 `spec.network.ingress.httpRoutes` lists HTTP paths on the app domain (`app.<domain>`) or the public domain (`<domain>`).
-The field `host` selects the domain: `App` or `Public`.
+The field `domain` selects the domain: `App` or `Public`.
+Integrations must use the field names `domain` and `addRoles`.
 `spec.network.ingress.ports` lists TCP and UDP ports.
 The controller opens each port with a Service named `<service>-external` in the namespace named after the Integration.
 Each port sets the `publicPort` that clients connect to. Core does not assign ports.
@@ -177,7 +178,7 @@ A `path` that starts with `^` is a regular expression. Its plain part before the
 The platform answers 403 on each path in a route's `blockedPaths`. A blocked path must be below its route.
 An Integration owns the paths below `/integrations/<name>`. It can also ask for a path that starts with `/.well-known/` or `/_`.
 The controller refuses an Integration that asks for a different path, or for a path that overlaps a path of another Integration on the same domain.
-The controller also refuses a `productInfo.ui.moduleFederation.remoteEntry` that is not a path below `/integrations/<name>/`.
+The controller also refuses an `info.ui.moduleFederation.remoteEntry` that is not a path below `/integrations/<name>/`.
 
 A `ModuleFederation` UI is an ESM remote with the name `<name>-integration` that exposes `./remote-ui`.
 `ui/src/components/integration/remoteContract.ts` defines what the module exports and what the host gives it.
