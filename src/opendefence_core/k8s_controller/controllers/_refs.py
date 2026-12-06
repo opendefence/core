@@ -6,7 +6,7 @@ from functools import wraps
 from typing import Any, Literal, NoReturn, Protocol
 
 from cloudcoil.admission import AdmissionRequest
-from cloudcoil.controller import Context, ResourceKey, TerminalError, Wait
+from cloudcoil.controller import Context, Controller, ResourceKey, TerminalError, Wait
 from cloudcoil.resources import Resource
 
 from lib_opendefence_core.models.v1alpha1 import Group, User
@@ -181,11 +181,21 @@ def mark_resolved(ctx: RefContext) -> None:
     ctx.condition(REFERENCES_RESOLVED_CONDITION, True, reason="Resolved")
 
 
-def effective_groups(user: User, groups: Mapping[str, Group]) -> list[str]:
-    """Names of the groups the user is in, and of every ancestor of them."""
+def groups_by_name(source: Context[Any] | Controller[Any]) -> dict[str, Group]:
+    """Every cached Group, keyed by name."""
+    return {group.name: group for group in source.cached(Group).list() if group.name}
+
+
+def effective_groups(owner: User | Group, groups: Mapping[str, Group]) -> list[str]:
+    """Names of the groups a User is in, or the ancestors of a Group, with every ancestor of them."""
+    start: list[str]
+    if isinstance(owner, User):
+        start = [ref.name for ref in owner.spec.assigned_groups]
+    else:
+        start = [owner.spec.assigned_parent.name] if owner.spec.assigned_parent else []
     found: list[str] = []
-    for ref in user.spec.assigned_groups:
-        name: str | None = ref.name
+    for first in start:
+        name: str | None = first
         while name and name in groups and name not in found:
             found.append(name)
             parent = groups[name].spec.assigned_parent
@@ -193,9 +203,17 @@ def effective_groups(user: User, groups: Mapping[str, Group]) -> list[str]:
     return found
 
 
-def effective_roles(user: User, groups: Mapping[str, Group]) -> list[str]:
-    """Roles the user holds directly and roles granted by every group it is effectively in."""
-    found = {ref.name for ref in user.spec.assigned_roles}
-    for name in effective_groups(user, groups):
+def effective_roles(owner: User | Group, groups: Mapping[str, Group]) -> list[str]:
+    """Roles the owner holds directly and roles granted by every group it is effectively in."""
+    found = {ref.name for ref in owner.spec.assigned_roles}
+    for name in effective_groups(owner, groups):
         found.update(ref.name for ref in groups[name].spec.assigned_roles)
+    return sorted(found)
+
+
+def effective_managers(group: Group, groups: Mapping[str, Group]) -> list[str]:
+    """Managers of the group and of every ancestor of it."""
+    found = {ref.name for ref in group.spec.assigned_managers}
+    for name in effective_groups(group, groups):
+        found.update(ref.name for ref in groups[name].spec.assigned_managers)
     return sorted(found)
