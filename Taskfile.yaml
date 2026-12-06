@@ -184,7 +184,7 @@ tasks:
       - uv run --locked pytest --no-cov tests/e2e {{.CLI_ARGS}}
 
   version:bump:
-    desc: Bump both package versions and refresh the workspace lock
+    desc: Bump both package versions, commit the bump, and check the workspace lock
     cmds:
-      - uv run --no-sync bump-my-version bump {{.CLI_ARGS | default "patch"}}
-      - uv lock
+      - uv run --locked bump-my-version bump {{.CLI_ARGS | default "patch"}}
+      - uv lock --check
