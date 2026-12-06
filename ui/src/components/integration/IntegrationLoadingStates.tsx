@@ -2,14 +2,14 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "react-i18next";
 
-interface ProductLoadingProps {
+interface IntegrationLoadingProps {
   message: string;
 }
 
-export function ProductLoading({ message }: ProductLoadingProps) {
+export function IntegrationLoading({ message }: IntegrationLoadingProps) {
   return (
     <div
-      data-testid="product-loading"
+      data-testid="integration-loading"
       className="fixed inset-0 z-50 bg-background flex items-center justify-center"
     >
       <div className="flex flex-col items-center space-y-4">
@@ -20,21 +20,21 @@ export function ProductLoading({ message }: ProductLoadingProps) {
   );
 }
 
-interface ProductErrorProps {
+interface IntegrationErrorProps {
   onGoHome: () => void;
 }
 
-export function ProductError({ onGoHome }: ProductErrorProps) {
+export function IntegrationError({ onGoHome }: IntegrationErrorProps) {
   const { t } = useTranslation();
 
   return (
     <div
-      data-testid="product-error"
+      data-testid="integration-error"
       className="fixed inset-0 z-50 bg-background flex items-center justify-center"
     >
       <div className="text-center space-y-4">
         <p className="text-sm text-destructive">{t("product.failedToLoad")}</p>
-        <Button data-testid="product-error-home-button" onClick={onGoHome}>
+        <Button data-testid="integration-error-home-button" onClick={onGoHome}>
           {t("product.goHome")}
         </Button>
       </div>

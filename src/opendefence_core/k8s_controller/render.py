@@ -1,4 +1,4 @@
-"""Render the controller's CRDs and deployment manifests for core's Zarf package.
+"""Render the controller's CRDs and manifests for core's Zarf package.
 
 `opendefence_core controller render` writes them; `--check` and the tests fail
 when the committed files are stale, because webhook paths and RBAC follow the

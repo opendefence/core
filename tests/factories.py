@@ -104,7 +104,7 @@ def make_user(
 def make_client_certificate(
     common_name: str, uri: str, *, serial: int = 0x1234, issuer: x509.Name | None = None
 ) -> x509.Certificate:
-    """Client certificate whose only SAN is the URI, valid from an hour ago for a day.
+    """User certificate whose only SAN is the URI, valid from an hour ago for a day.
 
     It is signed with its own key; issuer only sets the issuer name.
     """

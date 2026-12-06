@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from lib_opendefence_core.models.v1alpha1 import Group, Role, User
 from opendefence_core.api.app import app
-from opendefence_core.api.dependencies import mtls_user, superadmin_user
+from opendefence_core.api.dependencies import admin_user, mtls_user
 from opendefence_core.api.lib.uids import compact
 from tests.factories import make_group, make_role, make_user, uid
 from tests.fakes import FakeList
@@ -38,9 +38,9 @@ def users(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[User]]:
     active = make_user(
         "user-1",
         callsign="alpha1",
-        roles=["superadmin"],
+        roles=["admin"],
         groups=["squad"],
-        effective_roles=["comms", "medic", "superadmin"],
+        effective_roles=["comms", "medic", "admin"],
         effective_groups=["squad", "battalion"],
         approved_at=now,
     )
@@ -65,13 +65,13 @@ def users(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[User]]:
 
     async def role_list(cls: type[Role], **kwargs: object) -> FakeList[Role]:
         _ = cls, kwargs
-        return FakeList([make_role(name) for name in ("medic", "comms", "superadmin")])
+        return FakeList([make_role(name) for name in ("medic", "comms", "admin")])
 
     monkeypatch.setattr(Group, "async_list", classmethod(group_list))
     monkeypatch.setattr(Role, "async_list", classmethod(role_list))
     monkeypatch.setattr(User, "async_list", classmethod(async_list))
     monkeypatch.setattr(User, "async_update", async_update)
-    app.dependency_overrides[superadmin_user] = app.dependency_overrides[mtls_user] = lambda: active
+    app.dependency_overrides[admin_user] = app.dependency_overrides[mtls_user] = lambda: active
     yield store
     app.dependency_overrides.clear()
 
@@ -90,8 +90,8 @@ def test_me(users: list[User]) -> None:
         "id": user_id("user-1"),
         "callsign": "alpha1",
         "state": "active",
-        "roles": [role_ref("superadmin")],
-        "effectiveRoles": [role_ref("comms"), role_ref("medic"), role_ref("superadmin")],
+        "roles": [role_ref("admin")],
+        "effectiveRoles": [role_ref("comms"), role_ref("medic"), role_ref("admin")],
     }
 
 
@@ -200,9 +200,9 @@ def test_read_user_roles(users: list[User]) -> None:
     """Direct roles by default, group grants only when asked."""
     _ = users
     alpha = user_id("user-1")
-    assert client.get(f"/api/v3/users/{alpha}/roles").json() == [role_ref("superadmin")]
+    assert client.get(f"/api/v3/users/{alpha}/roles").json() == [role_ref("admin")]
     effective = client.get(f"/api/v3/users/{alpha}/roles", params={"effective": "true"})
-    assert effective.json() == [role_ref("comms"), role_ref("medic"), role_ref("superadmin")]
+    assert effective.json() == [role_ref("comms"), role_ref("medic"), role_ref("admin")]
 
 
 def test_read_user_groups(users: list[User]) -> None:
@@ -258,7 +258,7 @@ def test_approve_rejects_a_user_that_holds_no_code(users: list[User]) -> None:
 
 
 def test_cannot_revoke_yourself(users: list[User]) -> None:
-    """An administrator cannot revoke their own access, named by either form of their id."""
+    """An admin cannot revoke their own access, named by either form of their id."""
     _ = users
     assert client.post(f"/api/v3/users/{user_id('user-1')}/revoke").status_code == 409
     assert client.post(f"/api/v3/users/{uid('user-1')}/revoke").status_code == 409

@@ -9,7 +9,7 @@ from pydantic import Field
 
 from lib_opendefence_core.models.v1alpha1.common import API_VERSION, CATEGORIES, PlatformStatus
 
-# An extra role's name becomes Role metadata.name
+# An Integration role's name becomes Role metadata.name
 ROLE_NAME_PATTERN = r"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
 # Route paths go into Traefik rules, so only unreserved URL path characters are allowed
 ROUTE_PATH_PATTERN = r"^/[A-Za-z0-9._~/-]*$"
@@ -17,7 +17,7 @@ ROUTE_PATH_PATTERN = r"^/[A-Za-z0-9._~/-]*$"
 ROUTE_MATCH_PATTERN = r"^(/[A-Za-z0-9._~/-]*|\^/[^`\s]*)$"
 # Condition an Integration reports once its listed ports are open
 PORTS_READY_CONDITION = "PortsReady"
-# Condition an integration sets on its own Integration to report that its product works
+# Condition an integration sets on its own Integration to report that it works
 HEALTHY_CONDITION = "Healthy"
 
 
@@ -37,7 +37,7 @@ class IntegrationRole(BaseModel):
     )
 
 
-class ProductModuleFederation(BaseModel):
+class IntegrationModuleFederation(BaseModel):
     """A module federation remote that the platform UI loads."""
 
     remote_entry: str = Field(
@@ -47,7 +47,7 @@ class ProductModuleFederation(BaseModel):
     )
 
 
-class ProductUrl(BaseModel):
+class IntegrationUrl(BaseModel):
     """A URL that the platform UI opens or fetches."""
 
     url: str = Field(
@@ -56,29 +56,29 @@ class ProductUrl(BaseModel):
     )
 
 
-class ProductUi(BaseModel):
-    """How the product is opened in the platform UI. Set the member that type names."""
+class IntegrationUi(BaseModel):
+    """How the Integration is opened in the platform UI. Set the member that type names."""
 
     type: Literal["ModuleFederation", "Link", "Markdown"] = Field(
         description="Which member describes the UI: moduleFederation, link, or markdown.",
     )
-    module_federation: ProductModuleFederation | None = Field(
+    module_federation: IntegrationModuleFederation | None = Field(
         default=None,
         alias="moduleFederation",
         description="The remote to load when type is ModuleFederation.",
     )
-    link: ProductUrl | None = Field(
+    link: IntegrationUrl | None = Field(
         default=None,
         description="The link to open when type is Link.",
     )
-    markdown: ProductUrl | None = Field(
+    markdown: IntegrationUrl | None = Field(
         default=None,
         description="The markdown document to show when type is Markdown.",
     )
 
 
-class ProductDescription(BaseModel):
-    """Localized title, description and documentation link of the product."""
+class IntegrationDescription(BaseModel):
+    """Localized title, description and documentation link of the Integration."""
 
     language: str = Field(
         min_length=1,
@@ -86,30 +86,30 @@ class ProductDescription(BaseModel):
     )
     title: str = Field(
         min_length=1,
-        description="Human-readable product title in this language.",
+        description="Human-readable Integration title in this language.",
     )
     description: str = Field(
         min_length=1,
-        description="Short description of the product in this language.",
+        description="Short description of the Integration in this language.",
     )
     docs: str | None = Field(
         default=None,
-        description="URL of the product documentation in this language.",
+        description="URL of the Integration documentation in this language.",
     )
 
 
-class ProductInfo(BaseModel):
-    """Presentation of the integration in the platform UI."""
+class IntegrationInfo(BaseModel):
+    """Presentation of the Integration in the platform UI."""
 
     icon: str | None = Field(
         default=None,
-        description="URL of the product icon.",
+        description="URL of the Integration icon.",
     )
-    ui: ProductUi | None = Field(
+    ui: IntegrationUi | None = Field(
         default=None,
-        description="How the product is opened in the platform UI.",
+        description="How the Integration is opened in the platform UI.",
     )
-    descriptions: Annotated[list[ProductDescription], ListType("map", keys=("language",))] = Field(
+    descriptions: Annotated[list[IntegrationDescription], ListType("map", keys=("language",))] = Field(
         default_factory=list,
         description="Localized titles, descriptions and documentation links, one entry per language.",
     )
@@ -217,7 +217,7 @@ class IntegrationNetwork(BaseModel):
 
 
 class IntegrationSpec(BaseModel):
-    """Desired identity, product info, roles, and network access of an integration."""
+    """Desired identity, `productInfo`, roles, and network access of an integration."""
 
     display_name: Annotated[str, PrinterColumn(name="Display name")] = Field(
         min_length=1,
@@ -228,7 +228,7 @@ class IntegrationSpec(BaseModel):
         min_length=1,
         description="Version of the integration.",
     )
-    product_info: ProductInfo | None = Field(
+    product_info: IntegrationInfo | None = Field(
         default=None,
         alias="productInfo",
         description="How the integration is presented in the platform UI.",
@@ -241,7 +241,7 @@ class IntegrationSpec(BaseModel):
     extra_roles: Annotated[list[IntegrationRole], ListType("map", keys=("name",))] = Field(
         default_factory=list,
         alias="extraRoles",
-        description="Roles this integration adds. The controller creates each as a cluster Role.",
+        description="Integration roles that this Integration defines. The controller creates each as a cluster Role.",
     )
     network: IntegrationNetwork = Field(
         default_factory=IntegrationNetwork,

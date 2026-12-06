@@ -1,4 +1,4 @@
-# Local development of core. The kind cluster, registries, and base operators
+# Local development of core. The kind cluster, registries, and base cluster services
 # come from opendefence/base's taskfiles at BASE_REF; core adds its package,
 # image, and Tilt loop on top. Other repositories include taskfiles/core.yaml.
 version: "3"

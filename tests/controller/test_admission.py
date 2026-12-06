@@ -14,10 +14,10 @@ from lib_opendefence_core.models.v1alpha1 import (
 )
 from lib_opendefence_core.models.v1alpha1.integration import (
     IntegrationHttpRoute,
+    IntegrationInfo,
+    IntegrationModuleFederation,
     IntegrationPort,
-    ProductInfo,
-    ProductModuleFederation,
-    ProductUi,
+    IntegrationUi,
 )
 from opendefence_core.k8s_controller.controllers.groups import validate_group
 from opendefence_core.k8s_controller.controllers.integrations import (
@@ -323,7 +323,7 @@ async def test_validate_user_delete_rejects_user_with_bindings() -> None:
 
 
 def _with_routes(name: str, *routes: tuple[str, str]) -> Integration:
-    """Integration with one route to a made-up Service for each host and path."""
+    """Integration with one route to a made-up Service for each domain and path."""
     integration = make_integration(name)
     integration.spec.network.ingress.http_routes = [
         IntegrationHttpRoute.model_validate({"host": host, "path": path, "service": "workload", "port": 8080})
@@ -362,7 +362,7 @@ async def test_integration_cannot_take_reserved_paths(path: str) -> None:
 
 @pytest.mark.parametrize("path", ["/_other/media", "/_other/media/files", "/_other"])
 async def test_integration_cannot_take_a_path_that_overlaps_another(path: str) -> None:
-    """A path that is equal to, below, or above another integration's path on the same host is refused."""
+    """A path that is equal to, below, or above another integration's path on the same domain is refused."""
     other = _with_routes("other", ("Public", "/_other/media"))
     with pytest.raises(AdmissionDenied) as raised:
         await _validate_integration_paths(
@@ -510,8 +510,8 @@ async def test_integration_update_that_keeps_its_ports_is_not_checked() -> None:
 
 def _with_entry(name: str, entry: str) -> Integration:
     integration = make_integration(name)
-    integration.spec.product_info = ProductInfo(
-        ui=ProductUi(type="ModuleFederation", module_federation=ProductModuleFederation(remote_entry=entry)),
+    integration.spec.product_info = IntegrationInfo(
+        ui=IntegrationUi(type="ModuleFederation", module_federation=IntegrationModuleFederation(remote_entry=entry)),
     )
     return integration
 
@@ -548,7 +548,7 @@ async def test_integration_cannot_name_an_entry_outside_its_prefix(entry: str) -
 
 
 async def test_integration_update_that_keeps_its_entry_is_not_checked() -> None:
-    """A write that leaves the product info alone passes, so an older Integration can still be deleted."""
+    """A write that leaves `productInfo` alone passes, so an older Integration can still be deleted."""
     current = _with_entry("example", "/app/example/entry.js")
     await _validate_integration_entry(
         FakeAdmissionRequest(operation="UPDATE", resource=current, old_resource=current.model_copy(deep=True))

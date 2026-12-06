@@ -146,9 +146,9 @@ async def _issue(ctx: FakeContext) -> CertificateRequest:
     return request
 
 
-def _deployment(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
-    """Use another deployment name in the certificate CN for this test."""
-    config = Config(domain=f"{name}.opendefence.fi", deployment=name)
+def _instance(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
+    """Use another instance name in the certificate CN for this test."""
+    config = Config(domain=f"{name}.opendefence.fi", instance=name)
     monkeypatch.setattr("opendefence_core.certificates.get_core_config", lambda: config)
 
 
@@ -182,11 +182,11 @@ def test_identity_and_configuration(monkeypatch: pytest.MonkeyPatch) -> None:
     assert uri == f"urn:uuid:{user.metadata.uid}"
     user.spec.callsign = "renamed"
     assert certificate_identity(user) == (common_name, uri)
-    _deployment(monkeypatch, "another-deployment")
+    _instance(monkeypatch, "another-instance")
     _duration(monkeypatch, "1440h")
     changed = new_request(user, csr)
     assert changed.spec is not None and changed.spec.duration == "1440h"
-    assert certificate_identity(user)[0].startswith("another-deployment#")
+    assert certificate_identity(user)[0].startswith("another-instance#")
 
 
 @pytest.mark.parametrize("duration", ["0h", "-1h", "4months", "", "1s"])
@@ -196,11 +196,11 @@ def test_invalid_duration(duration: str, monkeypatch: pytest.MonkeyPatch) -> Non
         controller_config.Config()
 
 
-def test_deployment_name_fits_the_common_name(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The longest accepted deployment name still gives a CN of at most 64 characters."""
+def test_instance_name_fits_the_common_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The longest accepted instance name still gives a CN of at most 64 characters."""
     with pytest.raises(ValidationError, match="at most 55"):
-        Config(domain="example.org", deployment="x" * 56)
-    _deployment(monkeypatch, "x" * 55)
+        Config(domain="example.org", instance="x" * 56)
+    _instance(monkeypatch, "x" * 55)
     assert len(certificate_identity(make_user())[0]) == 64
 
 
@@ -301,7 +301,7 @@ async def test_one_shot_issuance_and_publication(monkeypatch: pytest.MonkeyPatch
     assert ctx.conditions[-1] == (CERTIFICATE_READY_CONDITION, True, "Issued", "")
     assert Secret not in ctx.clients
     current.spec.callsign = "renamed"
-    _deployment(monkeypatch, "another-deployment")
+    _instance(monkeypatch, "another-instance")
     _duration(monkeypatch, "24h")
     patches = len(ctx.clients[User].patches)
     ctx.ensured.clear()
@@ -353,7 +353,7 @@ async def test_invalid_request_keeps_the_approval(problem: str) -> None:
 
 
 async def test_request_after_consumption_is_never_signed() -> None:
-    """A CSR sent after its approval was used is cleared, and a later replacement approval waits for a new one."""
+    """A CSR sent after its approval was used is cleared, and a later renewal approval waits for a new one."""
     ctx = _context(_approved())
     await _issue(ctx)
     await _send(ctx)
@@ -502,7 +502,7 @@ async def test_stale_approval_cannot_create_resources() -> None:
 
 
 async def test_old_material_cannot_be_accepted_under_a_new_approval() -> None:
-    """A failed replacement cannot publish the previous request as the newly approved credential."""
+    """A failed renewal cannot publish the previous request as the newly approved credential."""
     ctx = _context(_approved())
     await _reconcile(ctx)
     await _issued(ctx)
@@ -535,7 +535,7 @@ async def test_partial_creation_does_not_retry_issuance(monkeypatch: pytest.Monk
 
 
 @pytest.mark.parametrize("explicit_initial", [False, True])
-async def test_replacement_preserves_original_approval(explicit_initial: bool) -> None:
+async def test_renewal_preserves_original_approval(explicit_initial: bool) -> None:
     """A fresh certificate approval and a new CSR give one new certificate and keep enrollment history."""
     original = datetime.now(UTC)
     first_approval = original + timedelta(seconds=1) if explicit_initial else original
@@ -559,7 +559,7 @@ async def test_replacement_preserves_original_approval(explicit_initial: bool) -
 
 
 @pytest.mark.parametrize("change", ["enrollment", "clear", "older", "same"])
-async def test_only_fresh_certificate_approval_can_replace(change: str) -> None:
+async def test_only_fresh_certificate_approval_can_renew(change: str) -> None:
     """Enrollment edits and old certificate approvals preserve the current certificate."""
     original = datetime.now(UTC)
     approved = original + timedelta(seconds=1)

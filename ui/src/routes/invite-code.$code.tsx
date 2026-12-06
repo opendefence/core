@@ -3,7 +3,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useDeployment } from "@/api/health";
+import { useInstance } from "@/api/health";
 import { baseUrl } from "@/lib/origins";
 import { useInvitePdfExport } from "@/hooks/helpers/useInvitePdfExport";
 import { InviteHeader } from "@/components/invite-code/InviteHeader";
@@ -30,7 +30,7 @@ function getInviteUrl(
     "login?code=" +
     code +
     // Carried in the link rather than stored server side: it is a default for
-    // the people joining with this code, not a deployment-wide policy.
+    // the people joining with this code, not an instance-wide policy.
     (autoOpenGuides ? "" : "&guides=off")
   );
 }
@@ -38,7 +38,7 @@ function getInviteUrl(
 function InviteCodePage() {
   const { code } = Route.useParams();
   const navigate = useNavigate();
-  const { deployment, domain } = useDeployment();
+  const { instance, domain } = useInstance();
   const { t } = useTranslation();
 
   const [autoOpenGuides, setAutoOpenGuides] = useState(true);
@@ -46,7 +46,7 @@ function InviteCodePage() {
   const { qrRef, downloadQRCodeAsPDF } = useInvitePdfExport({
     code: code ?? "",
     inviteUrl,
-    deployment,
+    instance,
   });
 
   return (

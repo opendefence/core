@@ -2,19 +2,19 @@
 
 ![CSR flow](csr_flow_visualization.drawio.svg)
 
-Each approved User gets one client certificate.
+Each approved User gets one user certificate.
 The client generates the key pair, and the server never holds a private key.
 
 ## Flow
 
 1. `POST /api/v3/enrollment` redeems an invite and returns a JWT.
-2. An administrator checks the approval code and sets `approvedAt`.
+2. An admin checks the approval code and sets `approvedAt`.
 3. `GET /api/v3/enrollment` returns `certificateCommonName` and `certificateUri` after approval.
 4. The client sends a CSR for that identity with `POST /api/v3/certificates/csr`.
 5. The controller consumes the approval and creates the CertificateRequest `user-<resource-name>`
    in `opendefence-client-certs`. cert-manager signs it with `core-client-issuer`.
 6. `GET /api/v3/certificates/chain.pem` returns the leaf certificate and the CA.
-7. `GET https://app.<domain>/api/v3/users/me` with the client certificate returns the caller.
+7. `GET https://app.<domain>/api/v3/users/me` with the user certificate returns the caller.
 
 ## API
 
@@ -35,9 +35,9 @@ The body is `{"csr": "<PEM>"}`. A valid CSR has an ECDSA P-256 key, a valid sign
 `CN=<certificateCommonName>`, and one extension: a subjectAltName with the URI `<certificateUri>`.
 The limit is 8192 characters.
 
-## Client certificate authentication
+## User certificate authentication
 
-`app.<domain>` requires a client certificate signed by base's client CA. Traefik verifies it
+`app.<domain>` requires a user certificate signed by base's client CA. Traefik verifies it
 with the TLSOption `core-mtls` against the Secret `client-ca` in `traefik-system`.
 Base creates the CA and the Secret with every `issuer.type`. Server certificates come from `public-issuer`.
 
@@ -98,11 +98,10 @@ The API does not use OCSP. It checks the accepted credentials directly.
 ## Approval
 
 `approvedAt` authorizes the first certificate.
-`certificateApprovedAt` authorizes exactly one replacement. It must be later than the consumed approval.
+`certificateApprovedAt` authorizes exactly one renewal. It must be later than the consumed approval.
 Each approval signs one CSR. After that, the API refuses CSRs until a fresh approval.
 A fresh `certificateApprovedAt` withdraws the current certificate at once.
 Revoking or unapproving a User withdraws the certificate and deletes the CertificateRequest.
-Certificates do not renew.
 
 ## Status
 
@@ -123,7 +122,7 @@ The `CertificateReady` condition reason associated with a `User` shows progress:
 ## Identity
 
 The URI SAN is `urn:uuid:<User UID>`. Integrations use it as the identity.
-The CN is `<CORE_DEPLOYMENT>#<tag>`, for example `local-dev#1a2b3c4d`. The tag is the first eight
+The CN is `<CORE_INSTANCE>#<tag>`, for example `local-dev#1a2b3c4d`. The tag is the first eight
 hexadecimal digits of SHA-256 over the UID. The CN is a label designed to be short. Callsign changes
 keep the certificate. A new User UID needs a new certificate.
 

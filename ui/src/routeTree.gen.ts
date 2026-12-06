@@ -22,7 +22,7 @@ import { Route as ManageUsersRouteImport } from './routes/manage-users'
 import { Route as MtlsInstallRouteImport } from './routes/mtls-install'
 import { Route as WaitingRoomRouteImport } from './routes/waiting-room'
 import { Route as InviteCodeCodeRouteImport } from './routes/invite-code.$code'
-import { Route as ProductShortnameSplatRouteImport } from './routes/product.$shortname.$'
+import { Route as IntegrationShortnameSplatRouteImport } from './routes/integration.$shortname.$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -89,11 +89,12 @@ const InviteCodeCodeRoute = InviteCodeCodeRouteImport.update({
   path: '/invite-code/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ProductShortnameSplatRoute = ProductShortnameSplatRouteImport.update({
-  id: '/product/$shortname/$',
-  path: '/product/$shortname/$',
-  getParentRoute: () => rootRouteImport,
-} as any)
+const IntegrationShortnameSplatRoute =
+  IntegrationShortnameSplatRouteImport.update({
+    id: '/integration/$shortname/$',
+    path: '/integration/$shortname/$',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -109,7 +110,7 @@ export interface FileRoutesByFullPath {
   '/mtls-install': typeof MtlsInstallRoute
   '/waiting-room': typeof WaitingRoomRoute
   '/invite-code/$code': typeof InviteCodeCodeRoute
-  '/product/$shortname/$': typeof ProductShortnameSplatRoute
+  '/integration/$shortname/$': typeof IntegrationShortnameSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -125,7 +126,7 @@ export interface FileRoutesByTo {
   '/mtls-install': typeof MtlsInstallRoute
   '/waiting-room': typeof WaitingRoomRoute
   '/invite-code/$code': typeof InviteCodeCodeRoute
-  '/product/$shortname/$': typeof ProductShortnameSplatRoute
+  '/integration/$shortname/$': typeof IntegrationShortnameSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -142,7 +143,7 @@ export interface FileRoutesById {
   '/mtls-install': typeof MtlsInstallRoute
   '/waiting-room': typeof WaitingRoomRoute
   '/invite-code/$code': typeof InviteCodeCodeRoute
-  '/product/$shortname/$': typeof ProductShortnameSplatRoute
+  '/integration/$shortname/$': typeof IntegrationShortnameSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -160,7 +161,7 @@ export interface FileRouteTypes {
     | '/mtls-install'
     | '/waiting-room'
     | '/invite-code/$code'
-    | '/product/$shortname/$'
+    | '/integration/$shortname/$'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -176,7 +177,7 @@ export interface FileRouteTypes {
     | '/mtls-install'
     | '/waiting-room'
     | '/invite-code/$code'
-    | '/product/$shortname/$'
+    | '/integration/$shortname/$'
   id:
     | '__root__'
     | '/'
@@ -192,7 +193,7 @@ export interface FileRouteTypes {
     | '/mtls-install'
     | '/waiting-room'
     | '/invite-code/$code'
-    | '/product/$shortname/$'
+    | '/integration/$shortname/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -209,7 +210,7 @@ export interface RootRouteChildren {
   MtlsInstallRoute: typeof MtlsInstallRoute
   WaitingRoomRoute: typeof WaitingRoomRoute
   InviteCodeCodeRoute: typeof InviteCodeCodeRoute
-  ProductShortnameSplatRoute: typeof ProductShortnameSplatRoute
+  IntegrationShortnameSplatRoute: typeof IntegrationShortnameSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -305,11 +306,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InviteCodeCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/product/$shortname/$': {
-      id: '/product/$shortname/$'
-      path: '/product/$shortname/$'
-      fullPath: '/product/$shortname/$'
-      preLoaderRoute: typeof ProductShortnameSplatRouteImport
+    '/integration/$shortname/$': {
+      id: '/integration/$shortname/$'
+      path: '/integration/$shortname/$'
+      fullPath: '/integration/$shortname/$'
+      preLoaderRoute: typeof IntegrationShortnameSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -329,7 +330,7 @@ const rootRouteChildren: RootRouteChildren = {
   MtlsInstallRoute: MtlsInstallRoute,
   WaitingRoomRoute: WaitingRoomRoute,
   InviteCodeCodeRoute: InviteCodeCodeRoute,
-  ProductShortnameSplatRoute: ProductShortnameSplatRoute,
+  IntegrationShortnameSplatRoute: IntegrationShortnameSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

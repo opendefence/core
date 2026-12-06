@@ -10,13 +10,13 @@ pdfMake.addVirtualFileSystem(pdfFonts);
 interface UseInvitePdfExportOptions {
   code: string;
   inviteUrl: string;
-  deployment?: string;
+  instance?: string;
 }
 
 export function useInvitePdfExport({
   code,
   inviteUrl,
-  deployment,
+  instance,
 }: UseInvitePdfExportOptions) {
   const qrRef = useRef<HTMLDivElement>(null);
   const { t } = useTranslation();
@@ -69,10 +69,10 @@ export function useInvitePdfExport({
             alignment: "center" as const,
             margin: [0, 0, 0, 10] as [number, number, number, number],
           },
-          ...(deployment
+          ...(instance
             ? [
                 {
-                  text: deployment,
+                  text: instance,
                   fontSize: 12,
                   color: "#666666",
                   alignment: "center" as const,

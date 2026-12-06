@@ -72,7 +72,7 @@ def test_api_invite_prints_the_code_it_created(monkeypatch: pytest.MonkeyPatch) 
     result = runner.invoke(opendefence_core_cli, ["api", "invite"])
     assert result.exit_code == 0, result.output
     assert result.output == "CODE\n"
-    assert created == [(naming.SUPERADMIN_ROLE, naming.SUPERADMIN_ROLE)]
+    assert created == [(naming.ADMIN_ROLE, naming.ADMIN_ROLE)]
 
 
 def test_api_invite_names_the_role_as_typed(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -91,7 +91,7 @@ def test_api_invite_names_the_role_as_typed(monkeypatch: pytest.MonkeyPatch) -> 
     assert created == [("group-admin", "Group admin")]
 
 
-@pytest.mark.parametrize("name", ["Superadmin", "super admin", "-admin", "a" * 64])
+@pytest.mark.parametrize("name", ["Admin", "super admin", "-admin", "a" * 64])
 def test_api_invite_rejects_an_impossible_role_name(name: str) -> None:
     """A name Kubernetes would refuse fails before the command reaches the cluster."""
     result = runner.invoke(opendefence_core_cli, ["api", "invite", "--role", name])

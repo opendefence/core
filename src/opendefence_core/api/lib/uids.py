@@ -32,10 +32,10 @@ def canonical(value: str) -> str:
 
 
 ObjectId = Annotated[str, Path(pattern=ID_PATTERN), AfterValidator(canonical)]
-"""Path parameter naming a platform object. The handler receives the canonical uid."""
+"""Path parameter naming a platform resource. The handler receives the canonical uid."""
 
 RefId = Annotated[str, Field(pattern=ID_PATTERN), AfterValidator(canonical)]
-"""Body field naming another platform object. The model receives the canonical uid."""
+"""Body field naming another platform resource. The model receives the canonical uid."""
 
 
 def id_of(obj: Resource) -> str:

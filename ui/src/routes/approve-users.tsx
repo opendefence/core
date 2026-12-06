@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 
 import { useApproveUser, useRevokeUser, useUsers } from "@/api/users";
-import { useRequireSuperadmin } from "@/hooks/auth/useRequireSuperadmin";
+import { useRequireAdmin } from "@/hooks/auth/useRequireAdmin";
 import { Forbidden } from "@/components/Forbidden";
 
 import {
@@ -34,7 +34,7 @@ function ApproveUsersPage() {
   const [approvalCode, setApprovalCode] = useState("");
 
   const { t } = useTranslation();
-  const { isLoading: userTypeLoading, allowed } = useRequireSuperadmin({
+  const { isLoading: userTypeLoading, allowed } = useRequireAdmin({
     noCallsign: "approveUsers.noCallsignFound",
     forbidden: "approveUsers.forbidden",
   });

@@ -2,10 +2,10 @@
 import { getTheme } from "@/config/themes";
 
 interface LoginHeaderProps {
-  deployment?: string;
+  instance?: string;
 }
 
-export function LoginHeader({ deployment }: LoginHeaderProps) {
+export function LoginHeader({ instance }: LoginHeaderProps) {
   const theme = getTheme();
 
   return (
@@ -14,7 +14,7 @@ export function LoginHeader({ deployment }: LoginHeaderProps) {
         {theme.assets?.logoUrl && (
           <img src={theme.assets.logoUrl} alt="Logo" className="h-8 w-auto" />
         )}
-        <h1 className="text-2xl font-bold">{deployment}</h1>
+        <h1 className="text-2xl font-bold">{instance}</h1>
       </div>
       <p className="text-muted-foreground text-sm">{theme.name}</p>
     </div>

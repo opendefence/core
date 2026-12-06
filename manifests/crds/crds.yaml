@@ -44,7 +44,7 @@ spec:
                 properties:
                   name:
                     description: Kubernetes resource name of the referenced platform
-                      object.
+                      resource.
                     minLength: 1
                     title: Name
                     type: string
@@ -57,11 +57,11 @@ spec:
               assignedManagers:
                 description: References to users who manage the group.
                 items:
-                  description: Name of a cluster-scoped platform object.
+                  description: Name of a cluster-scoped platform resource.
                   properties:
                     name:
                       description: Kubernetes resource name of the referenced platform
-                        object.
+                        resource.
                       minLength: 1
                       title: Name
                       type: string
@@ -77,11 +77,11 @@ spec:
               assignedRoles:
                 description: References to roles assigned to the group.
                 items:
-                  description: Name of a cluster-scoped platform object.
+                  description: Name of a cluster-scoped platform resource.
                   properties:
                     name:
                       description: Kubernetes resource name of the referenced platform
-                        object.
+                        resource.
                       minLength: 1
                       title: Name
                       type: string
@@ -165,12 +165,12 @@ spec:
                 description: Name of the parent group this group belongs to, if configured.
                 properties:
                   name:
-                    description: Kubernetes resource name of the platform object.
+                    description: Kubernetes resource name of the platform resource.
                     minLength: 1
                     title: Name
                     type: string
                   uid:
-                    description: Kubernetes UID of the platform object.
+                    description: Kubernetes UID of the platform resource.
                     minLength: 1
                     title: Uid
                     type: string
@@ -185,15 +185,15 @@ spec:
                 description: Names and UIDs of the users who manage the group.
                 items:
                   description: Name plus the Kubernetes UID of a resolved platform
-                    object.
+                    resource.
                   properties:
                     name:
-                      description: Kubernetes resource name of the platform object.
+                      description: Kubernetes resource name of the platform resource.
                       minLength: 1
                       title: Name
                       type: string
                     uid:
-                      description: Kubernetes UID of the platform object.
+                      description: Kubernetes UID of the platform resource.
                       minLength: 1
                       title: Uid
                       type: string
@@ -211,15 +211,15 @@ spec:
                 description: Names and UIDs of the roles assigned to the group.
                 items:
                   description: Name plus the Kubernetes UID of a resolved platform
-                    object.
+                    resource.
                   properties:
                     name:
-                      description: Kubernetes resource name of the platform object.
+                      description: Kubernetes resource name of the platform resource.
                       minLength: 1
                       title: Name
                       type: string
                     uid:
-                      description: Kubernetes UID of the platform object.
+                      description: Kubernetes UID of the platform resource.
                       minLength: 1
                       title: Uid
                       type: string
@@ -306,11 +306,11 @@ spec:
                   icon:
                     type: string
                     default: null
-                    description: URL of the product icon.
+                    description: URL of the Integration icon.
                     title: Icon
                     nullable: true
                   ui:
-                    description: How the product is opened in the platform UI.
+                    description: How the Integration is opened in the platform UI.
                     properties:
                       type:
                         description: 'Which member describes the UI: moduleFederation,
@@ -331,7 +331,7 @@ spec:
                             type: string
                         required:
                         - remoteEntry
-                        title: ProductModuleFederation
+                        title: IntegrationModuleFederation
                         type: object
                         default: null
                         nullable: true
@@ -345,7 +345,7 @@ spec:
                             type: string
                         required:
                         - url
-                        title: ProductUrl
+                        title: IntegrationUrl
                         type: object
                         default: null
                         nullable: true
@@ -359,13 +359,13 @@ spec:
                             type: string
                         required:
                         - url
-                        title: ProductUrl
+                        title: IntegrationUrl
                         type: object
                         default: null
                         nullable: true
                     required:
                     - type
-                    title: ProductUi
+                    title: IntegrationUi
                     type: object
                     default: null
                     nullable: true
@@ -374,7 +374,7 @@ spec:
                       links, one entry per language.
                     items:
                       description: Localized title, description and documentation
-                        link of the product.
+                        link of the Integration.
                       properties:
                         language:
                           description: Language of this title and description, such
@@ -383,33 +383,35 @@ spec:
                           title: Language
                           type: string
                         title:
-                          description: Human-readable product title in this language.
+                          description: Human-readable Integration title in this language.
                           minLength: 1
                           title: Title
                           type: string
                         description:
-                          description: Short description of the product in this language.
+                          description: Short description of the Integration in this
+                            language.
                           minLength: 1
                           title: Description
                           type: string
                         docs:
                           type: string
                           default: null
-                          description: URL of the product documentation in this language.
+                          description: URL of the Integration documentation in this
+                            language.
                           title: Docs
                           nullable: true
                       required:
                       - language
                       - title
                       - description
-                      title: ProductDescription
+                      title: IntegrationDescription
                       type: object
                     title: Descriptions
                     type: array
                     x-kubernetes-list-map-keys:
                     - language
                     x-kubernetes-list-type: map
-                title: ProductInfo
+                title: IntegrationInfo
                 type: object
                 default: null
                 nullable: true
@@ -420,8 +422,8 @@ spec:
                 title: Additionalmetadata
                 nullable: true
               extraRoles:
-                description: Roles this integration adds. The controller creates each
-                  as a cluster Role.
+                description: Integration roles that this Integration defines. The
+                  controller creates each as a cluster Role.
                 items:
                   description: A platform role created for an integration.
                   properties:
@@ -727,7 +729,7 @@ spec:
                 properties:
                   name:
                     description: Kubernetes resource name of the referenced platform
-                      object.
+                      resource.
                     minLength: 1
                     title: Name
                     type: string
@@ -740,11 +742,11 @@ spec:
               assignedGroups:
                 description: References to groups the invited user will join.
                 items:
-                  description: Name of a cluster-scoped platform object.
+                  description: Name of a cluster-scoped platform resource.
                   properties:
                     name:
                       description: Kubernetes resource name of the referenced platform
-                        object.
+                        resource.
                       minLength: 1
                       title: Name
                       type: string
@@ -760,11 +762,11 @@ spec:
               assignedRoles:
                 description: References to roles assigned when the invite is redeemed.
                 items:
-                  description: Name of a cluster-scoped platform object.
+                  description: Name of a cluster-scoped platform resource.
                   properties:
                     name:
                       description: Kubernetes resource name of the referenced platform
-                        object.
+                        resource.
                       minLength: 1
                       title: Name
                       type: string
@@ -1079,7 +1081,7 @@ spec:
                 properties:
                   name:
                     description: Kubernetes resource name of the referenced platform
-                      object.
+                      resource.
                     minLength: 1
                     title: Name
                     type: string
@@ -1237,11 +1239,11 @@ spec:
               assignedRoles:
                 description: References to roles assigned directly to the user.
                 items:
-                  description: Name of a cluster-scoped platform object.
+                  description: Name of a cluster-scoped platform resource.
                   properties:
                     name:
                       description: Kubernetes resource name of the referenced platform
-                        object.
+                        resource.
                       minLength: 1
                       title: Name
                       type: string
@@ -1257,11 +1259,11 @@ spec:
               assignedGroups:
                 description: References to groups the user belongs to.
                 items:
-                  description: Name of a cluster-scoped platform object.
+                  description: Name of a cluster-scoped platform resource.
                   properties:
                     name:
                       description: Kubernetes resource name of the referenced platform
-                        object.
+                        resource.
                       minLength: 1
                       title: Name
                       type: string
@@ -1277,8 +1279,8 @@ spec:
               approvalCode:
                 type: string
                 default: null
-                description: Code shown to the enrolling user; an administrator checks
-                  it before approving the user.
+                description: Code shown to the enrolling user; an admin checks it
+                  before approving the user.
                 title: Approvalcode
                 nullable: true
               approvedAt:
@@ -1293,8 +1295,8 @@ spec:
                 format: date-time
                 type: string
                 default: null
-                description: RFC 3339 timestamp authorizing certificate replacement.
-                  Must be later than the consumed approval.
+                description: RFC 3339 timestamp that authorizes a renewal. Must be
+                  later than the consumed approval.
                 title: Certificateapprovedat
                 nullable: true
               certificateSigningRequest:
@@ -1375,8 +1377,8 @@ spec:
               publicKey:
                 type: string
                 default: null
-                description: Public key signature of the user's mTLS certificate,
-                  observed from the cluster.
+                description: Public key signature of the user certificate, observed
+                  from the cluster.
                 title: Publickey
                 nullable: true
               effectiveRoles:
@@ -1384,15 +1386,15 @@ spec:
                   or through a group.
                 items:
                   description: Name plus the Kubernetes UID of a resolved platform
-                    object.
+                    resource.
                   properties:
                     name:
-                      description: Kubernetes resource name of the platform object.
+                      description: Kubernetes resource name of the platform resource.
                       minLength: 1
                       title: Name
                       type: string
                     uid:
-                      description: Kubernetes UID of the platform object.
+                      description: Kubernetes UID of the platform resource.
                       minLength: 1
                       title: Uid
                       type: string
@@ -1411,15 +1413,15 @@ spec:
                   ancestor of them.
                 items:
                   description: Name plus the Kubernetes UID of a resolved platform
-                    object.
+                    resource.
                   properties:
                     name:
-                      description: Kubernetes resource name of the platform object.
+                      description: Kubernetes resource name of the platform resource.
                       minLength: 1
                       title: Name
                       type: string
                     uid:
-                      description: Kubernetes UID of the platform object.
+                      description: Kubernetes UID of the platform resource.
                       minLength: 1
                       title: Uid
                       type: string

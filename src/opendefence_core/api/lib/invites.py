@@ -42,7 +42,7 @@ async def find_invite(code: str) -> Invite | None:
 
 
 async def list_invites() -> list[Invite]:
-    """Invites an administrator can manage, auto-approving ones excluded."""
+    """Invites an admin can manage, auto-approving ones excluded."""
     return [invite async for invite in await Invite.async_list() if not invite.spec.auto_approve]
 
 

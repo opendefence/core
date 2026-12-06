@@ -3,7 +3,7 @@
     "language": "Kieli",
     "home": "Koti",
     "navigation": "Navigaatio",
-    "administrators": "Ylläpitäjät",
+    "admins": "Ylläpitäjät",
     "userManagement": "Käyttäjien hallinta",
     "approveUsers": "Hyväksy käyttäjiä",
     "manageUsers": "Hallitse käyttäjiä",
@@ -409,9 +409,9 @@
   "manageUsers": {
     "title": "Hallitse käyttäjiä",
     "forbidden": "403 Kielletty: Ylläpito-oikeudet vaaditaan",
-    "administrators": "Ylläpitäjät",
+    "admins": "Ylläpitäjät",
     "fighters": "Taistelijat",
-    "noAdministrators": "Ei ylläpitäjiä.",
+    "noAdmins": "Ei ylläpitäjiä.",
     "noFighters": "Ei taistelijoita.",
     "you": "Sinä",
     "walkthrough": {
@@ -530,7 +530,7 @@
     "manage": {
       "namePermanent": "Roolia ei voi nimetä uudelleen. Poista se ja luo uusi.",
       "managedKept": "Integraatio omistaa tämän roolin, joten alusta säilyttää sen.",
-      "superadminKept": "Alusta säilyttää superadmin-roolin. Ilman sitä kukaan ei voi hallita tätä asennusta.",
+      "adminKept": "Alusta säilyttää admin-roolin. Ilman sitä kukaan ei voi hallita tätä asennusta.",
       "delete": "Poista rooli"
     },
     "messages": {
@@ -543,7 +543,7 @@
       "giveError": "Roolin antaminen epäonnistui: {{error}}",
       "taken": "Rooli otettu pois",
       "takeError": "Roolin poistaminen epäonnistui: {{error}}",
-      "cannotTakeOwn": "Et voi ottaa superadmin-roolia itseltäsi",
+      "cannotTakeOwn": "Et voi ottaa admin-roolia itseltäsi",
       "cannotTakeLast": "Vähintään yhden ylläpitäjän on säilyttävä"
     }
   },

@@ -36,7 +36,7 @@ interface UserManagementDialogProps {
   onOpenChange: (open: boolean) => void;
   isAdmin: boolean;
   isCurrentUser: boolean;
-  administratorsCount: number;
+  adminsCount: number;
   isLoading: boolean;
   onPromote: () => void;
   onDemote: () => void;
@@ -51,7 +51,7 @@ export function UserManagementDialog({
   onOpenChange,
   isAdmin,
   isCurrentUser,
-  administratorsCount,
+  adminsCount,
   isLoading,
   onPromote,
   onDemote,
@@ -85,7 +85,7 @@ export function UserManagementDialog({
     addGroup.isPending ||
     removeGroup.isPending;
 
-  const canRemove = !isCurrentUser && !(isAdmin && administratorsCount <= 1);
+  const canRemove = !isCurrentUser && !(isAdmin && adminsCount <= 1);
   const canDemote = !isCurrentUser;
 
   const directRoles = user?.roles ?? [];

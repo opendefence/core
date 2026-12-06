@@ -42,7 +42,7 @@ def certificate_identity(user: User) -> tuple[str, str]:
         raise ValueError(f"User {user.name} has no UID; only stored Users get certificates")
     uid = str(UUID(user.metadata.uid))
     tag = hashlib.sha256(uid.encode()).hexdigest()[:8]
-    return f"{get_core_config().deployment}#{tag}", f"urn:uuid:{uid}"
+    return f"{get_core_config().instance}#{tag}", f"urn:uuid:{uid}"
 
 
 def check_csr(pem: bytes, common_name: str, uri: str) -> x509.CertificateSigningRequest:

@@ -10,7 +10,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from lib_opendefence_core.models.v1alpha1 import User
 from opendefence_core.api.lib.jwt import decode
 from opendefence_core.api.lib.mtls import CLIENT_CERT_HEADER, certificate_user, leaf_certificate
-from opendefence_core.naming import SUPERADMIN_ROLE
+from opendefence_core.naming import ADMIN_ROLE
 
 bearer = HTTPBearer(auto_error=False)
 ClientCertificateHeader = Annotated[str | None, Header(alias=CLIENT_CERT_HEADER, include_in_schema=False)]
@@ -40,7 +40,7 @@ JWTUser = Annotated[User, Depends(jwt_user)]
 
 
 async def mtls_user(header: ClientCertificateHeader = None) -> User:
-    """User whose client certificate was passed from the proxy; 401 unless that certificate is still accepted."""
+    """User whose user certificate was passed from the proxy; 401 unless that certificate is still accepted."""
     if not header:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED)
     try:
@@ -56,11 +56,11 @@ async def mtls_user(header: ClientCertificateHeader = None) -> User:
 MTLSUser = Annotated[User, Depends(mtls_user)]
 
 
-async def superadmin_user(user: MTLSUser) -> User:
-    """Certificate user who holds the superadmin role, directly or through a group; 403 otherwise."""
-    if user.status is None or all(role.name != SUPERADMIN_ROLE for role in user.status.effective_roles):
+async def admin_user(user: MTLSUser) -> User:
+    """Certificate user who holds the admin role, directly or through a group; 403 otherwise."""
+    if user.status is None or all(role.name != ADMIN_ROLE for role in user.status.effective_roles):
         raise HTTPException(status.HTTP_403_FORBIDDEN)
     return user
 
 
-SuperadminUser = Annotated[User, Depends(superadmin_user)]
+AdminUser = Annotated[User, Depends(admin_user)]

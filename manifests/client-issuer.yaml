@@ -1,4 +1,4 @@
-# Signs user client certificates and the OCSP responder certificate with base's
+# Signs user certificates and the OCSP responder certificate with base's
 # client CA. Core owns this issuer, not base's client-issuer, because core owns
 # the OCSP URL that every certificate carries.
 apiVersion: cert-manager.io/v1

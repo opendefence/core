@@ -1,4 +1,4 @@
-"""Client certificates that Traefik verified and forwarded to the API."""
+"""User certificates that Traefik verified and forwarded to the API."""
 
 import base64
 from contextlib import suppress

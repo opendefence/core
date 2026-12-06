@@ -3,7 +3,7 @@
     "language": "Språk",
     "home": "Hem",
     "navigation": "Navigering",
-    "administrators": "Administratörer",
+    "admins": "Administratörer",
     "userManagement": "Användarhantering",
     "approveUsers": "Godkänn användare",
     "manageUsers": "Hantera användare",
@@ -409,9 +409,9 @@
   "manageUsers": {
     "title": "Hantera användare",
     "forbidden": "403 Förbjudet: Adminbehörighet krävs",
-    "administrators": "Administratörer",
+    "admins": "Administratörer",
     "fighters": "Krigare",
-    "noAdministrators": "Inga administratörer ännu.",
+    "noAdmins": "Inga administratörer ännu.",
     "noFighters": "Inga krigare ännu.",
     "you": "Du",
     "walkthrough": {
@@ -530,7 +530,7 @@
     "manage": {
       "namePermanent": "En roll kan inte byta namn. Ta bort den och skapa en ny.",
       "managedKept": "En integration äger den här rollen, så plattformen behåller den.",
-      "superadminKept": "Plattformen behåller rollen superadmin. Utan den kan ingen administrera installationen.",
+      "adminKept": "Plattformen behåller rollen admin. Utan den kan ingen administrera installationen.",
       "delete": "Ta bort roll"
     },
     "messages": {
@@ -543,7 +543,7 @@
       "giveError": "Kunde inte ge rollen: {{error}}",
       "taken": "Rollen togs bort",
       "takeError": "Kunde inte ta bort rollen: {{error}}",
-      "cannotTakeOwn": "Du kan inte ta bort superadmin från dig själv",
+      "cannotTakeOwn": "Du kan inte ta bort admin från dig själv",
       "cannotTakeLast": "Minst en administratör måste finnas kvar"
     }
   },
