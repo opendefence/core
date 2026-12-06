@@ -227,7 +227,7 @@ spec:
       serviceAccountName: core-controller
       containers:
       - name: operator
-        image: ghcr.io/opendefence/core:0.14.0-261205
+        image: ghcr.io/opendefence/core:0.15.0-261206
         args:
         - run
         env:

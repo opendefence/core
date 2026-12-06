@@ -1,6 +1,6 @@
 {
   "name": "core-ui",
-  "version": "0.14.0+261205",
+  "version": "0.15.0+261206",
   "private": true,
   "type": "module",
   "scripts": {
