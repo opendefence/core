@@ -633,7 +633,7 @@
       "add": "Lägg till ansvarig",
       "addDescription": "Användaren blir ansvarig för {{group}}. Det gör dem inte till medlem.",
       "remove": "Ta bort den ansvariga",
-      "noAuthority": "En ansvarig registreras bara. Ingen endpoint kontrollerar det ännu."
+      "noAuthority": "En ansvarig lägger till och tar bort medlemmar och underordnade grupper i den här gruppen och i grupperna under den."
     }
   },
   "pickers": {

@@ -633,7 +633,7 @@
       "add": "Add a manager",
       "addDescription": "The user is named a manager of {{group}}. This does not make them a member.",
       "remove": "Remove the manager",
-      "noAuthority": "A manager designation is recorded only. No endpoint checks it yet."
+      "noAuthority": "A manager adds and removes the members and the child groups of this group and of the groups below it."
     }
   },
   "pickers": {

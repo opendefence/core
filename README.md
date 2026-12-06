@@ -140,9 +140,24 @@ under `/api/v3`:
 `/api/docs` on `<domain>` lists only those routes. On `app.<domain>` it lists all routes.
 Every other route needs a user certificate and is served on `app.<domain>`.
 `GET /users/me` and `/integrations` accept any accepted certificate.
-`/users`, `/groups`, `/invites`, and `/roles` also need the `admin` role, held directly or through a group.
+`/users`, `/invites`, and `/roles` also need the `admin` role, held directly or through a group.
+`/groups` is also open to managers and to Users with the `group-admin` role:
+
+| Route                                                               | Allowed callers                                                                                           |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `GET /groups`                                                       | `admin` and `group-admin` get all Groups. A manager gets the Groups that they manage.                     |
+| `GET /groups/{id}`, `GET /groups/{id}/members`                      | `admin`, `group-admin`, and the managers of the Group                                                     |
+| `PUT` and `DELETE /groups/{id}/members/{user_id}`                   | `admin`, `group-admin`, and the managers of the Group                                                     |
+| `POST /groups` with a parent                                        | `admin`, `group-admin`, and the managers of the parent                                                    |
+| `POST /groups` without a parent                                     | `admin` and `group-admin`                                                                                 |
+| `DELETE /groups/{id}`                                               | `admin`, `group-admin`, and the managers of the parent. A top-level Group needs `admin` or `group-admin`. |
+| `PATCH /groups/{id}`, `/groups/{id}/roles`, `/groups/{id}/managers` | `admin`                                                                                                   |
+
 Otherwise the API returns `403`. See
 [docs/certificates/README.md](docs/certificates/README.md#user-certificate-authentication).
+A Group gives a Role when the Group or one of its ancestors assigns that Role.
+Only `admin` can change the members of a Group that gives `admin` or `group-admin`, or delete that Group.
+The managers of a Group are in its `status.effectiveManagers`. This list includes the managers of each ancestor.
 
 JWTs are ES256, signed with a cert-manager-generated key that the API reloads
 when cert-manager rotates it. The API reads `CORE_API_*` environment variables:

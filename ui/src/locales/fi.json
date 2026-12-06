@@ -633,7 +633,7 @@
       "add": "Lisää vastuuhenkilö",
       "addDescription": "Käyttäjä nimetään ryhmän {{group}} vastuuhenkilöksi. Tämä ei tee hänestä jäsentä.",
       "remove": "Poista vastuuhenkilö",
-      "noAuthority": "Vastuuhenkilö vain merkitään. Mikään rajapinta ei vielä tarkista sitä."
+      "noAuthority": "Vastuuhenkilö lisää ja poistaa tämän ryhmän ja sen alaryhmien jäsenet ja alaryhmät."
     }
   },
   "pickers": {

@@ -72,8 +72,6 @@ spec:
   code: let-me-in
   assignedGroups:
     - name: group-admin
-  assignedRoles:
-    - name: group-admin
   useCount: 5
   validUntil: "2137-01-01T00:00:00Z"
 ---

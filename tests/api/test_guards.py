@@ -9,9 +9,17 @@ from fastapi.routing import iter_route_contexts
 from fastapi.testclient import TestClient
 
 from opendefence_core.api.app import JWT_ROUTES, PUBLIC_ROUTES, app
-from opendefence_core.api.dependencies import admin_user, jwt_user, mtls_user
+from opendefence_core.api.dependencies import admin_user, group_manager, jwt_user, mtls_user
 
-GUARDS = {jwt_user, mtls_user, admin_user}
+GUARDS = {jwt_user, mtls_user, admin_user, group_manager}
+# The rest of /groups is open to the managers of each group
+ADMIN_GROUP_ROUTES = {
+    ("PATCH", "/api/v3/groups/{group_id}"),
+    ("PUT", "/api/v3/groups/{group_id}/roles/{role_id}"),
+    ("DELETE", "/api/v3/groups/{group_id}/roles/{role_id}"),
+    ("PUT", "/api/v3/groups/{group_id}/managers/{user_id}"),
+    ("DELETE", "/api/v3/groups/{group_id}/managers/{user_id}"),
+}
 MAIN_DOMAIN_ROUTE = Path(__file__).resolve().parents[2] / "manifests" / "ingress" / "api.yaml"
 
 
@@ -31,11 +39,13 @@ def _expected(method: str, path: str) -> set[Callable[..., object]]:
         return {jwt_user}
     if path == "/api/v3/users/me" or path.startswith("/api/v3/integrations"):
         return {mtls_user}
+    if path.startswith("/api/v3/groups") and (method, path) not in ADMIN_GROUP_ROUTES:
+        return {group_manager, mtls_user}
     return {admin_user, mtls_user}
 
 
 def test_every_route_has_its_guard() -> None:
-    """Public routes have no guard, JWT routes only the JWT, and the rest the certificate or admin."""
+    """Public routes have no guard, JWT routes only the JWT, and the rest the certificate, a manager, or admin."""
     routes = [
         (r.path_format, r)
         for r in iter_route_contexts(app.routes)
