@@ -1,4 +1,8 @@
-"""One-shot user certificates from client CSRs, and the public accepted-credential projection."""
+"""One-shot user certificates from client CSRs, the public accepted-credential projection, and the certificate list.
+
+Each user certificate is a CertificateRequest and, once issued, a Secret, both named `<user name>-<index>`.
+Old ones stay. The Secrets have no owner, so they outlive a restore, and the User status list is built from them.
+"""
 
 import base64
 import hashlib
@@ -8,15 +12,21 @@ from datetime import UTC, datetime
 
 from cloudcoil.apimachinery import ObjectMeta
 from cloudcoil.controller import Context
-from cloudcoil.errors import ResourceNotFound
+from cloudcoil.errors import ResourceConflict, ResourceNotFound
 from cloudcoil.models.cert_manager.v1 import CertificateRequest, CertificateRequestSpec, IssuerRef
+from cloudcoil.models.kubernetes.core.v1 import Secret
 from cloudcoil.patches import diff
 from cloudcoil.resources import Resource
 from cryptography import x509
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
 
-from lib_opendefence_core.models.v1alpha1 import ACCEPTED_CREDENTIALS_ANNOTATION, CERTIFICATE_READY_CONDITION, User
+from lib_opendefence_core.models.v1alpha1 import (
+    ACCEPTED_CREDENTIALS_ANNOTATION,
+    CERTIFICATE_READY_CONDITION,
+    User,
+    UserCertificate,
+)
 from opendefence_core.certificates import (
     APPROVAL_ANNOTATION,
     approval_used,
@@ -26,7 +36,7 @@ from opendefence_core.certificates import (
     wants_certificate,
 )
 from opendefence_core.k8s_controller.config import get_controller_config
-from opendefence_core.naming import CLIENT_CERT_NAMESPACE, CLIENT_ISSUER, user_certificate_name
+from opendefence_core.naming import CLIENT_CERT_NAMESPACE, CLIENT_ISSUER, USER_LABEL, user_certificate_name
 
 REVOKED_REASON = "Revoked"
 PENDING_REASON = "PendingApproval"
@@ -37,11 +47,16 @@ ISSUED_REASON = "Issued"
 EMPTY_CREDENTIALS = '{"version":1,"accepted":[]}'
 
 
-def new_request(user: User, csr: str) -> CertificateRequest:
+def new_request(user: User, csr: str, index: int) -> CertificateRequest:
     """One immutable signing request for the user's PEM CSR under the current approval."""
     approval = {APPROVAL_ANNOTATION: certificate_approval(user).astimezone(UTC).isoformat()}
     return CertificateRequest(
-        metadata=ObjectMeta(name=user_certificate_name(user), namespace=CLIENT_CERT_NAMESPACE, annotations=approval),
+        metadata=ObjectMeta(
+            name=user_certificate_name(user, index),
+            namespace=CLIENT_CERT_NAMESPACE,
+            annotations=approval,
+            labels={USER_LABEL: user.name or ""},
+        ),
         spec=CertificateRequestSpec(
             request=base64.b64encode(csr.encode()).decode(),
             duration=get_controller_config().user_certificate_duration,
@@ -125,6 +140,14 @@ async def _patch_user(
 
 
 async def reconcile_certificate(user: User, ctx: Context[User]) -> None:
+    """Issue and accept the user certificate, then list every certificate of the user in the status."""
+    # List the Secrets once; _keep adds the Secret it creates
+    secrets = await _listed(ctx, Secret, user)
+    await _issue(user, ctx, secrets)
+    ctx.set_status(certificates=_certificates(secrets))
+
+
+async def _issue(user: User, ctx: Context[User], secrets: dict[int, Secret]) -> None:
     """Consume each approval once, for one client CSR; never regenerate missing or expired credentials."""
     if not wants_certificate(user):
         reason = REVOKED_REASON if user.spec.revoked_at else PENDING_REASON
@@ -143,7 +166,9 @@ async def reconcile_certificate(user: User, ctx: Context[User]) -> None:
         except ValueError as exc:
             await _unavailable(user, ctx, INVALID_REQUEST_REASON, message=str(exc))
             return
-        request = new_request(user, pending)
+        # A Secret outlives its CertificateRequest, so its index stays taken too
+        taken = [*await _listed(ctx, CertificateRequest, user), *secrets]
+        request = new_request(user, pending, max(taken, default=0) + 1)
         # Reserve the approval before I/O; a partial creation requires fresh approval
         user = await _patch_user(
             user,
@@ -151,19 +176,18 @@ async def reconcile_certificate(user: User, ctx: Context[User]) -> None:
             {APPROVAL_ANNOTATION: approval, ACCEPTED_CREDENTIALS_ANNOTATION: EMPTY_CREDENTIALS},
             clear_request=True,
         )
-        await remove_certificate(user, ctx)
         request = await ctx.ensure(request)
     else:
         if pending is not None:
             user = await _patch_user(user, ctx, {}, clear_request=True)
-        request = await _get(ctx, CertificateRequest, user_certificate_name(user))
+        request = await _current_request(user, ctx)
     if request is None:
         await _unavailable(user, ctx, "FreshApprovalRequired")
         return
-    await _publish(user, ctx, request)
+    await _publish(user, ctx, request, secrets)
 
 
-async def _publish(user: User, ctx: Context[User], request: CertificateRequest) -> None:
+async def _publish(user: User, ctx: Context[User], request: CertificateRequest, secrets: dict[int, Secret]) -> None:
     """Accept the issued certificate only once it is verified and valid now."""
     certificate = request.status.certificate if request.status else None
     ready = request.status is not None and any(
@@ -174,6 +198,7 @@ async def _publish(user: User, ctx: Context[User], request: CertificateRequest) 
         return
     try:
         credential = accepted_credential(user, request)
+        await _keep(user, ctx, request.name or "", certificate, secrets)
     except ValueError, x509.ExtensionNotFound:
         await _unavailable(user, ctx, "InvalidCertificate")
         raise
@@ -212,23 +237,80 @@ def _check_owner(user: User, resource: Resource) -> None:
         raise ValueError(f"Refusing unrelated {resource.kind} {resource.name}")
 
 
-async def _get[R: Resource](ctx: Context[User], resource: type[R], name: str) -> R | None:
-    """The named resource in the public certificate namespace, or None when it does not exist."""
+async def _listed[R: CertificateRequest | Secret](ctx: Context[User], resource: type[R], user: User) -> dict[int, R]:
+    """The user's resources of this kind in CLIENT_CERT_NAMESPACE, by the index in their name `<user name>-<index>`."""
+    client = await ctx.client(resource)
+    prefix = f"{user.name}-"
+    found: dict[int, R] = {}
+    async for obj in await client.list(namespace=CLIENT_CERT_NAMESPACE, label_selector=f"{USER_LABEL}={user.name}"):
+        index = (obj.name or "").removeprefix(prefix)
+        if (obj.name or "").startswith(prefix) and index.isascii() and index.isdigit():
+            found[int(index)] = obj
+    return found
+
+
+async def _current_request(user: User, ctx: Context[User]) -> CertificateRequest | None:
+    """The request of the consumed approval, or None. Each approval creates at most one request."""
+    consumed = (user.metadata.annotations or {}).get(APPROVAL_ANNOTATION) if user.metadata else None
+    matches = [
+        request
+        for _, request in sorted((await _listed(ctx, CertificateRequest, user)).items())
+        if consumed and request.metadata and (request.metadata.annotations or {}).get(APPROVAL_ANNOTATION) == consumed
+    ]
+    return matches[-1] if matches else None
+
+
+async def _keep(user: User, ctx: Context[User], name: str, certificate: str, secrets: dict[int, Secret]) -> None:
+    """Write the issued leaf certificate, without a private key (ADR 0003), to an immutable Secret with no owner.
+
+    Add the new Secret to `secrets`, the user's listed Secrets by index.
+    Raise if a Secret with this name already holds another certificate: it is planted or stale.
+    """
+    leaf = x509.load_pem_x509_certificates(base64.b64decode(certificate, validate=True))[0]
+    secret = Secret(
+        metadata=ObjectMeta(name=name, namespace=CLIENT_CERT_NAMESPACE, labels={USER_LABEL: user.name or ""}),
+        type="Opaque",
+        immutable=True,
+        data={"tls.crt": base64.b64encode(leaf.public_bytes(serialization.Encoding.PEM)).decode()},
+    )
+    index = int(name.rsplit("-", 1)[1])
+    client = await ctx.client(Secret)
     try:
-        return await ctx.get(resource, name, namespace=CLIENT_CERT_NAMESPACE)
-    except ResourceNotFound:
-        return None
+        secrets[index] = await client.create(secret)
+    except ResourceConflict:
+        # The controller may only list Secrets, not get them
+        existing = secrets.get(index)
+        if existing is None or existing.data != secret.data:
+            raise ValueError(f"Secret {name} holds another certificate") from None
+
+
+def _certificates(secrets: dict[int, Secret]) -> list[UserCertificate]:
+    """Every certificate of the user, from the Secrets; a Secret without a readable certificate is skipped."""
+    listed: list[UserCertificate] = []
+    for _, secret in sorted(secrets.items()):
+        try:
+            leaf = x509.load_pem_x509_certificate(base64.b64decode((secret.data or {})["tls.crt"], validate=True))
+        except KeyError, ValueError:
+            continue
+        listed.append(
+            UserCertificate(
+                name=secret.name or "",
+                serial=format(leaf.serial_number, "x"),
+                not_before=leaf.not_valid_before_utc,
+                not_after=leaf.not_valid_after_utc,
+            )
+        )
+    return listed
 
 
 async def remove_certificate(user: User, ctx: Context[User]) -> None:
-    """Delete the user's one-shot request; its owner reference also removes it with the User."""
-    name = user_certificate_name(user)
-    existing = await _get(ctx, CertificateRequest, name)
+    """Delete the request of the consumed approval, so that a new approval is needed. Its Secret stays."""
+    existing = await _current_request(user, ctx)
     if existing is None:
         return
-    if existing.metadata is None or not existing.metadata.uid:
-        raise ValueError(f"CertificateRequest {name} has no UID")
+    if existing.metadata is None or not existing.metadata.uid or not existing.name:
+        raise ValueError(f"CertificateRequest {existing.name} has no UID")
     _check_owner(user, existing)
     client = await ctx.client(CertificateRequest)
     with suppress(ResourceNotFound):
-        await client.delete(name=name, namespace=CLIENT_CERT_NAMESPACE, uid=existing.metadata.uid)
+        await client.delete(name=existing.name, namespace=CLIENT_CERT_NAMESPACE, uid=existing.metadata.uid)

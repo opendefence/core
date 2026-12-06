@@ -1,10 +1,8 @@
 """User certificate rules shared by the controller and the REST API."""
 
-import hashlib
 import json
 from collections.abc import Iterator
 from datetime import datetime
-from uuid import UUID
 
 from cryptography import x509
 from cryptography.exceptions import UnsupportedAlgorithm
@@ -15,6 +13,10 @@ from lib_opendefence_core.models.v1alpha1 import ACCEPTED_CREDENTIALS_ANNOTATION
 from opendefence_core.config import get_core_config
 
 APPROVAL_ANNOTATION = "platform.opendefence.fi/certificate-approval"
+USER_URI_PREFIX = "urn:opendefence:user:"
+"""The URI SAN of a user certificate is this prefix and the User name (ADR 0002)."""
+MAX_COMMON_NAME = 64
+"""RFC 5280 upper bound of the CN."""
 
 
 def wants_certificate(user: User) -> bool:
@@ -38,12 +40,10 @@ def approval_used(user: User) -> bool:
 
 
 def certificate_identity(user: User) -> tuple[str, str]:
-    """Use the canonical Kubernetes UID; callsign changes do not change identity."""
-    if user.metadata is None or user.metadata.uid is None:
-        raise ValueError(f"User {user.name} has no UID; only stored Users get certificates")
-    uid = str(UUID(user.metadata.uid))
-    tag = hashlib.sha256(uid.encode()).hexdigest()[:8]
-    return f"{get_core_config().instance}#{tag}", f"urn:uuid:{uid}"
+    """The CN and the URI SAN of a user certificate: only the User name identifies the User (ADR 0002)."""
+    if not user.name:
+        raise ValueError("User has no name")
+    return f"{get_core_config().instance}#{user.name}", f"{USER_URI_PREFIX}{user.name}"
 
 
 def check_csr(pem: bytes, common_name: str, uri: str) -> x509.CertificateSigningRequest:
