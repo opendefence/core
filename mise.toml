@@ -12,3 +12,7 @@ task = "3.55.0"
 tilt = "0.37.8"
 uv = "0.12.24"
 zarf = "0.87.0"
+
+[env]
+# Puts the uv-managed tools on PATH, such as pyrefly for its pre-commit hook
+_.python.venv = { path = ".venv" }
