@@ -139,13 +139,13 @@ export interface paths {
     };
     /**
      * Read Groups
-     * @description Groups on the platform.
+     * @description Groups the caller manages: every group for admin and group-admin.
      */
     get: operations["read_groups_api_v3_groups_get"];
     put?: never;
     /**
      * Add Group
-     * @description Create a group.
+     * @description Create a group. A manager of the parent may create a child group; a top-level group needs admin or group-admin.
      */
     post: operations["add_group_api_v3_groups_post"];
     delete?: never;
@@ -171,6 +171,8 @@ export interface paths {
     /**
      * Remove Group
      * @description Delete a group that has no child groups, members, or invites.
+     *
+     *     A manager of the parent may delete a child group; a top-level group needs admin or group-admin.
      */
     delete: operations["remove_group_api_v3_groups__group_id__delete"];
     options?: never;

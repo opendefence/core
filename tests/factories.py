@@ -19,6 +19,7 @@ from lib_opendefence_core.models.v1alpha1 import (
     SYNCED_CONDITION,
     Group,
     GroupSpec,
+    GroupStatus,
     GroupSync,
     Integration,
     IntegrationRole,
@@ -184,8 +185,12 @@ def make_group(
     parent: str | None = None,
     managers: Iterable[str] = (),
     roles: Iterable[str] = (),
+    effective_managers: Iterable[str] = (),
 ) -> Group:
-    """Group displayed by its name."""
+    """Group displayed by its name.
+
+    The effective managers go in the status, as the controller writes them.
+    """
     return Group(
         api_version=API_VERSION,
         kind="Group",
@@ -195,6 +200,9 @@ def make_group(
             assigned_parent=ObjectRef(name=parent) if parent else None,
             assigned_managers=refs(managers),
             assigned_roles=refs(roles),
+        ),
+        status=GroupStatus(
+            effective_managers=[ResolvedRef(name=user, uid=uid(user)) for user in effective_managers],
         ),
     )
 
