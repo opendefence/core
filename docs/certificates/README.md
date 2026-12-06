@@ -101,7 +101,8 @@ The API does not use OCSP. It checks the accepted credentials directly.
 `certificateApprovedAt` authorizes exactly one renewal. It must be later than the consumed approval.
 Each approval signs one CSR. After that, the API refuses CSRs until a fresh approval.
 A fresh `certificateApprovedAt` withdraws the current certificate at once.
-Revoking or unapproving a User withdraws the certificate and deletes the CertificateRequest.
+Revoking a User withdraws the certificate and deletes the CertificateRequest.
+Approval is permanent: the admission webhook refuses an update that removes or changes `approvedAt`.
 
 ## Status
 

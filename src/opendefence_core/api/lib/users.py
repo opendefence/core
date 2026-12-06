@@ -6,6 +6,7 @@ from typing import Literal
 from lib_opendefence_core.logging import get_logger
 from lib_opendefence_core.models.v1alpha1 import User
 from lib_opendefence_core.models.v1alpha1.user import normalize_callsign
+from opendefence_core.certificates import has_user_certificate
 
 type UserState = Literal["pending", "active", "revoked"]
 
@@ -20,7 +21,7 @@ class CallsignTaken(Exception):
 def state_of(user: User) -> UserState:
     if user.spec.revoked_at is not None:
         return "revoked"
-    if user.spec.approved_at is not None:
+    if user.spec.approved_at is not None and has_user_certificate(user, datetime.now(UTC)):
         return "active"
     return "pending"
 

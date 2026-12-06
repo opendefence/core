@@ -108,7 +108,8 @@ reconciles them:
   for the certificate contract and settings.
 - The admission webhook rejects Group cycles and missing parent groups. It
   rejects the deletion of a Group that has child groups, or that a User or an
-  Invite names in `assignedGroups`. It rejects the deletion of a User that a
+  Invite names in `assignedGroups`. It rejects an update that removes or changes
+  `approvedAt` or `revokedAt`. It rejects the deletion of a User that a
   Group names in `assignedManagers`. A Sync never blocks a deletion. It rejects the
   deletion of a Role that a User, a Group, or an Invite names in `assignedRoles`.
   It also rejects a direct delete of an Integration role while the owning

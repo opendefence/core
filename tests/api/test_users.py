@@ -1,5 +1,6 @@
 """User endpoints, with Kubernetes access replaced by fakes."""
 
+import json
 from collections.abc import Iterator
 from datetime import UTC, datetime
 
@@ -10,7 +11,8 @@ from lib_opendefence_core.models.v1alpha1 import Group, Role, User
 from opendefence_core.api.app import app
 from opendefence_core.api.dependencies import admin_user, mtls_user
 from opendefence_core.api.lib.uids import compact
-from tests.factories import make_group, make_role, make_user, uid
+from opendefence_core.api.lib.users import state_of
+from tests.factories import accept_certificate, make_client_certificate, make_group, make_role, make_user, uid
 from tests.fakes import FakeList
 
 client = TestClient(app)
@@ -44,6 +46,7 @@ def users(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[User]]:
         effective_groups=["squad", "battalion"],
         approved_at=now,
     )
+    accept_certificate(active, make_client_certificate("alpha1", "urn:uuid:1"))
     hierarchy = [make_group("battalion", roles=["comms"]), make_group("squad", parent="battalion", roles=["medic"])]
     store = [
         make_user("user-2", callsign="bravo2", approval_code="ABCD1234"),
@@ -90,6 +93,7 @@ def test_me(users: list[User]) -> None:
         "id": user_id("user-1"),
         "callsign": "alpha1",
         "state": "active",
+        "approved": True,
         "roles": [role_ref("admin")],
         "effectiveRoles": [role_ref("comms"), role_ref("medic"), role_ref("admin")],
     }
@@ -112,6 +116,56 @@ def test_read_users(users: list[User]) -> None:
         (user_id("user-2"), "pending"),
         (user_id("user-1"), "active"),
         (user_id("user-3"), "revoked"),
+    ]
+
+
+def test_state_pending_when_approved_without_certificate() -> None:
+    """An approved User with no user certificate is pending."""
+    assert state_of(make_user(approved_at=datetime.now(UTC))) == "pending"
+
+
+def test_state_pending_when_the_certificate_expired() -> None:
+    """An approved User whose only certificate is no longer valid is pending."""
+    user = make_user(approved_at=datetime.now(UTC))
+    accept_certificate(user, make_client_certificate("alpha1", "urn:uuid:1"))
+    assert state_of(user) == "active"
+    assert user.metadata is not None and user.metadata.annotations is not None
+    key = next(iter(user.metadata.annotations))
+    record = json.loads(user.metadata.annotations[key])
+    record["accepted"][0]["notAfter"] = "2000-01-01T00:00:00+00:00"
+    user.metadata.annotations[key] = json.dumps(record)
+    assert state_of(user) == "pending"
+
+
+def test_state_active_when_approved_with_certificate() -> None:
+    """An approved User with a valid user certificate is active."""
+    user = make_user(approved_at=datetime.now(UTC))
+    accept_certificate(user, make_client_certificate("alpha1", "urn:uuid:1"))
+    assert state_of(user) == "active"
+
+
+def test_state_pending_without_approval_even_with_certificate() -> None:
+    """A certificate alone does not make a User active."""
+    user = make_user()
+    accept_certificate(user, make_client_certificate("alpha1", "urn:uuid:1"))
+    assert state_of(user) == "pending"
+
+
+def test_state_revoked_wins() -> None:
+    """A revoked User is revoked, whatever else holds."""
+    now = datetime.now(UTC)
+    user = make_user(approved_at=now, revoked_at=now)
+    accept_certificate(user, make_client_certificate("alpha1", "urn:uuid:1"))
+    assert state_of(user) == "revoked"
+
+
+def test_users_response_has_approved(users: list[User]) -> None:
+    """The response says whether the User is approved, apart from the state."""
+    _ = users
+    assert [(user["id"], user["approved"]) for user in client.get("/api/v3/users").json()] == [
+        (user_id("user-2"), False),
+        (user_id("user-1"), True),
+        (user_id("user-3"), True),
     ]
 
 
@@ -238,7 +292,8 @@ def test_approve_and_revoke(users: list[User]) -> None:
     _ = users
     target = user_id("user-2")
     approved = client.post(f"/api/v3/users/{target}/approve", json={"approvalCode": "ABCD1234"})
-    assert approved.json()["state"] == "active"
+    assert approved.json()["state"] == "pending"
+    assert approved.json()["approved"] is True
     assert client.post(f"/api/v3/users/{target}/revoke").json()["state"] == "revoked"
 
 

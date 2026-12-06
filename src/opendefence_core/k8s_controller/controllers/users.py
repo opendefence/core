@@ -44,11 +44,33 @@ async def validate_user_callsign(request: AdmissionRequest[User]) -> None:
             )
 
 
+@users.validate(operations=("UPDATE",))
+async def validate_user_permanent(request: AdmissionRequest[User]) -> None:
+    """Reject an update that removes or changes approvedAt or revokedAt: both are permanent."""
+    obj = request.resource
+    old = request.old_resource
+    if obj is None or old is None:
+        return
+    if old.spec.approved_at is not None and obj.spec.approved_at != old.spec.approved_at:
+        raise AdmissionDenied("An approved user stays approved", reason="ApprovalIsPermanent")
+    if old.spec.revoked_at is not None and obj.spec.revoked_at != old.spec.revoked_at:
+        raise AdmissionDenied("A revoked user stays revoked", reason="RevokedIsPermanent")
+
+
 @users.validate(operations=("DELETE",))
 async def validate_user_delete(request: AdmissionRequest[User]) -> None:
-    """Reject User deletes while a Group names this user as manager. A UserSync never blocks a delete."""
-    name = request.name
-    if not name:
+    """Reject the delete of an approved or revoked User, or of a User that a Group names as manager.
+
+    A Sync never blocks a delete.
+    """
+    old = request.old_resource
+    if old is None:
+        return
+    if old.spec.revoked_at is not None:
+        raise AdmissionDenied("A revoked user cannot be deleted", reason="Revoked")
+    if old.spec.approved_at is not None:
+        raise AdmissionDenied("An approved user cannot be deleted", reason="Approved")
+    if not (name := old.name):
         return
     holders = await named_by(request, Group, lambda obj: obj.spec.assigned_managers, name)
     if holders:

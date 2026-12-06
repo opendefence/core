@@ -314,6 +314,30 @@ webhooks:
     service:
       name: core-controller
       namespace: opendefence-system
+      path: /validate/validate-user-permanent-ed8759855945
+      port: 443
+    caBundle: LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tClBMQUNFSE9MREVSCi0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K
+  rules:
+  - apiGroups:
+    - platform.opendefence.fi
+    apiVersions:
+    - v1alpha1
+    resources:
+    - users
+    operations:
+    - UPDATE
+    scope: Cluster
+- name: validate-2.core-controller.opendefence-system.cloudcoil.io
+  admissionReviewVersions:
+  - v1
+  sideEffects: None
+  failurePolicy: Fail
+  matchPolicy: Exact
+  timeoutSeconds: 5
+  clientConfig:
+    service:
+      name: core-controller
+      namespace: opendefence-system
       path: /validate/validate-user-delete-47eaf04c2171
       port: 443
     caBundle: LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tClBMQUNFSE9MREVSCi0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K
@@ -327,7 +351,7 @@ webhooks:
     operations:
     - DELETE
     scope: Cluster
-- name: validate-2.core-controller.opendefence-system.cloudcoil.io
+- name: validate-3.core-controller.opendefence-system.cloudcoil.io
   admissionReviewVersions:
   - v1
   sideEffects: None
@@ -353,7 +377,7 @@ webhooks:
     - UPDATE
     - DELETE
     scope: Cluster
-- name: validate-3.core-controller.opendefence-system.cloudcoil.io
+- name: validate-4.core-controller.opendefence-system.cloudcoil.io
   admissionReviewVersions:
   - v1
   sideEffects: None
@@ -377,7 +401,7 @@ webhooks:
     operations:
     - DELETE
     scope: Cluster
-- name: validate-4.core-controller.opendefence-system.cloudcoil.io
+- name: validate-5.core-controller.opendefence-system.cloudcoil.io
   admissionReviewVersions:
   - v1
   sideEffects: None
@@ -402,7 +426,7 @@ webhooks:
     - CREATE
     - UPDATE
     scope: Cluster
-- name: validate-5.core-controller.opendefence-system.cloudcoil.io
+- name: validate-6.core-controller.opendefence-system.cloudcoil.io
   admissionReviewVersions:
   - v1
   sideEffects: None
@@ -427,7 +451,7 @@ webhooks:
     - CREATE
     - UPDATE
     scope: Cluster
-- name: validate-6.core-controller.opendefence-system.cloudcoil.io
+- name: validate-7.core-controller.opendefence-system.cloudcoil.io
   admissionReviewVersions:
   - v1
   sideEffects: None
