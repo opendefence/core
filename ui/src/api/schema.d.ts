@@ -938,6 +938,8 @@ export interface components {
       /** Callsign */
       callsign: string;
       state: components["schemas"]["UserState"];
+      /** Approved */
+      approved: boolean;
       /** Roles */
       roles: components["schemas"]["RoleRef"][];
       /** Effectiveroles */

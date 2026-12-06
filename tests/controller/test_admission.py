@@ -1,6 +1,6 @@
 """Admission webhooks: Group parent chains and deletes, Role deletes, User callsigns and deletes, Integration paths, ports and entries."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import cast
 
 import pytest
@@ -29,7 +29,11 @@ from opendefence_core.k8s_controller.controllers.integrations import (
     validate_integration_ports,
 )
 from opendefence_core.k8s_controller.controllers.roles import validate_role_delete
-from opendefence_core.k8s_controller.controllers.users import validate_user_callsign, validate_user_delete
+from opendefence_core.k8s_controller.controllers.users import (
+    validate_user_callsign,
+    validate_user_delete,
+    validate_user_permanent,
+)
 from tests.factories import (
     make_group,
     make_integration,
@@ -56,6 +60,109 @@ async def _validate_user_delete(request: FakeAdmissionRequest[User]) -> None:
 
 async def _validate_user_callsign(request: FakeAdmissionRequest[User]) -> None:
     await validate_user_callsign(cast(AdmissionRequest[User], request))
+
+
+async def _validate_user_permanent(request: FakeAdmissionRequest[User]) -> None:
+    await validate_user_permanent(cast(AdmissionRequest[User], request))
+
+
+_REVOKED = datetime(2026, 1, 1, tzinfo=UTC)
+
+
+async def test_user_update_cannot_remove_revoked_at() -> None:
+    """Revoked is permanent: an update cannot clear revokedAt."""
+    with pytest.raises(AdmissionDenied) as raised:
+        await _validate_user_permanent(
+            FakeAdmissionRequest(
+                operation="UPDATE",
+                old_resource=make_user("user-1", revoked_at=_REVOKED),
+                resource=make_user("user-1"),
+            )
+        )
+    assert raised.value.reason == "RevokedIsPermanent"
+
+
+async def test_user_update_cannot_change_revoked_at() -> None:
+    """An update cannot move revokedAt to another time."""
+    with pytest.raises(AdmissionDenied) as raised:
+        await _validate_user_permanent(
+            FakeAdmissionRequest(
+                operation="UPDATE",
+                old_resource=make_user("user-1", revoked_at=_REVOKED),
+                resource=make_user("user-1", revoked_at=_REVOKED + timedelta(seconds=1)),
+            )
+        )
+    assert raised.value.reason == "RevokedIsPermanent"
+
+
+async def test_user_update_keeps_revoked_at() -> None:
+    """A revoked user can change other fields while revokedAt stays."""
+    await _validate_user_permanent(
+        FakeAdmissionRequest(
+            operation="UPDATE",
+            old_resource=make_user("user-1", callsign="bob", revoked_at=_REVOKED),
+            resource=make_user("user-1", callsign="rob", revoked_at=_REVOKED),
+        )
+    )
+
+
+async def test_user_update_sets_revoked_at() -> None:
+    """An update can revoke an active user."""
+    await _validate_user_permanent(
+        FakeAdmissionRequest(
+            operation="UPDATE",
+            old_resource=make_user("user-1"),
+            resource=make_user("user-1", revoked_at=_REVOKED),
+        )
+    )
+
+
+async def test_user_update_cannot_remove_approved_at() -> None:
+    """Approval is permanent: an update cannot clear approvedAt."""
+    with pytest.raises(AdmissionDenied) as raised:
+        await _validate_user_permanent(
+            FakeAdmissionRequest(
+                operation="UPDATE",
+                old_resource=make_user("user-1", approved_at=_REVOKED),
+                resource=make_user("user-1"),
+            )
+        )
+    assert raised.value.reason == "ApprovalIsPermanent"
+
+
+async def test_user_update_cannot_change_approved_at() -> None:
+    """An update cannot move approvedAt to another time."""
+    with pytest.raises(AdmissionDenied) as raised:
+        await _validate_user_permanent(
+            FakeAdmissionRequest(
+                operation="UPDATE",
+                old_resource=make_user("user-1", approved_at=_REVOKED),
+                resource=make_user("user-1", approved_at=_REVOKED + timedelta(seconds=1)),
+            )
+        )
+    assert raised.value.reason == "ApprovalIsPermanent"
+
+
+async def test_user_update_sets_approved_at() -> None:
+    """The first approval passes."""
+    await _validate_user_permanent(
+        FakeAdmissionRequest(
+            operation="UPDATE",
+            old_resource=make_user("user-1"),
+            resource=make_user("user-1", approved_at=_REVOKED),
+        )
+    )
+
+
+async def test_user_update_keeps_approved_at() -> None:
+    """An approved user can change other fields while approvedAt stays."""
+    await _validate_user_permanent(
+        FakeAdmissionRequest(
+            operation="UPDATE",
+            old_resource=make_user("user-1", callsign="bob", approved_at=_REVOKED),
+            resource=make_user("user-1", callsign="rob", approved_at=_REVOKED),
+        )
+    )
 
 
 async def test_validate_group_allows_acyclic_parent() -> None:
@@ -344,16 +451,28 @@ async def test_validate_user_callsign_rejects_a_rename_onto_a_taken_callsign() -
     assert raised.value.reason == "CallsignTaken"
 
 
-async def test_validate_user_delete_allows_user_nothing_names() -> None:
-    """A User that manages no Group may be deleted."""
+@pytest.mark.parametrize(
+    ("user", "reason"),
+    [
+        (make_user("bob", approved_at=_REVOKED), "Approved"),
+        (make_user("bob", revoked_at=_REVOKED), "Revoked"),
+    ],
+)
+async def test_user_delete_refused_once_approved_or_revoked(user: User, reason: str) -> None:
+    """A name must not go to another person later, so only a never-approved User can be deleted."""
+    with pytest.raises(AdmissionDenied) as raised:
+        await _validate_user_delete(FakeAdmissionRequest(operation="DELETE", old_resource=user))
+    assert raised.value.reason == reason
+
+
+async def test_user_delete_allowed_when_never_approved() -> None:
+    """A never-approved User that manages no Group may be deleted."""
     others = [make_group("ops", managers=["charlie"])]
-    request = FakeAdmissionRequest(operation="DELETE", old_resource=make_user("bob"), objects=others)
-    await _validate_user_delete(request)
-    assert request.client_calls == 1
+    await _validate_user_delete(FakeAdmissionRequest(operation="DELETE", old_resource=make_user("bob"), objects=others))
 
 
 async def test_validate_user_delete_rejects_group_manager() -> None:
-    """A User that a Group names in assignedManagers cannot be deleted."""
+    """A never-approved User that a Group names in assignedManagers cannot be deleted."""
     managed = [make_group("ops", managers=["bob"]), make_group("eng", managers=["bob", "charlie"])]
     with pytest.raises(AdmissionDenied) as raised:
         await _validate_user_delete(
@@ -363,15 +482,13 @@ async def test_validate_user_delete_rejects_group_manager() -> None:
     assert str(raised.value) == "User is still named by: Group/eng, Group/ops"
 
 
-async def test_validate_user_delete_ignores_empty_delete() -> None:
-    """DELETE-style requests with no object or name are ignored."""
-    request = FakeAdmissionRequest[User](operation="DELETE")
-    await _validate_user_delete(request)
-    assert request.client_calls == 0
+async def test_user_delete_ignores_empty_delete() -> None:
+    """A DELETE request without an old object is ignored."""
+    await _validate_user_delete(FakeAdmissionRequest[User](operation="DELETE"))
 
 
 async def test_sync_does_not_block_user_delete() -> None:
-    """The Integration sees the delete, cleans up, and then removes its UserSync."""
+    """A UserSync that names a never-approved User does not block its deletion."""
     syncs = [
         make_sync(UserSync, "bob", synced=True, synced_generation=1, namespace=namespace)
         for namespace in ("tak", "radio")

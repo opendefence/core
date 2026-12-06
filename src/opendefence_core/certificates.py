@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from collections.abc import Iterator
 from datetime import datetime
 from uuid import UUID
 
@@ -68,17 +69,26 @@ def check_csr(pem: bytes, common_name: str, uri: str) -> x509.CertificateSigning
     return csr
 
 
+def _valid_entries(user: User, at: datetime) -> Iterator[dict[str, str]]:
+    """The user's accepted credentials that are valid at `at`."""
+    if user.metadata is None:
+        return
+    record = json.loads((user.metadata.annotations or {}).get(ACCEPTED_CREDENTIALS_ANNOTATION, '{"accepted":[]}'))
+    for entry in record["accepted"]:
+        if datetime.fromisoformat(entry["notBefore"]) <= at < datetime.fromisoformat(entry["notAfter"]):
+            yield entry
+
+
 def accepted_entry(user: User, serial: int, at: datetime) -> dict[str, str] | None:
     """The user's accepted credential with this serial, if the user is not revoked and it is valid at `at`.
 
     Keyed by serial so an OCSP responder, which never sees the certificate, can use it too.
     """
-    if user.spec.revoked_at is not None or user.metadata is None:
+    if user.spec.revoked_at is not None:
         return None
-    record = json.loads((user.metadata.annotations or {}).get(ACCEPTED_CREDENTIALS_ANNOTATION, '{"accepted":[]}'))
-    for entry in record["accepted"]:
-        if entry["serial"] == format(serial, "x") and datetime.fromisoformat(
-            entry["notBefore"]
-        ) <= at < datetime.fromisoformat(entry["notAfter"]):
-            return entry
-    return None
+    return next((entry for entry in _valid_entries(user, at) if entry["serial"] == format(serial, "x")), None)
+
+
+def has_user_certificate(user: User, at: datetime) -> bool:
+    """Whether the user has an accepted user certificate that is valid at `at`."""
+    return next(_valid_entries(user, at), None) is not None

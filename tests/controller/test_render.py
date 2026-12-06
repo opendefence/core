@@ -143,6 +143,7 @@ def test_webhooks_have_ca_injected() -> None:
     assert policies == {
         ("groups", frozenset({"CREATE", "UPDATE", "DELETE"})),
         ("users", frozenset({"CREATE", "UPDATE"})),
+        ("users", frozenset({"UPDATE"})),
         ("users", frozenset({"DELETE"})),
         ("roles", frozenset({"DELETE"})),
         ("integrations", frozenset({"CREATE", "UPDATE"})),
