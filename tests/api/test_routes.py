@@ -49,10 +49,10 @@ def as_user() -> Iterator[None]:
 
 
 def test_health() -> None:
-    """The public summary names the deployment."""
+    """The public summary names the instance."""
     response = client.get("/api/v3/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "deployment": "local-dev", "domain": "local-dev.opendefence.fi"}
+    assert response.json() == {"status": "ok", "instance": "local-dev", "domain": "local-dev.opendefence.fi"}
 
 
 def test_probes_are_not_versioned() -> None:

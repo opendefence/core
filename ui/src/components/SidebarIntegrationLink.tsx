@@ -1,34 +1,34 @@
 import { Link } from "@tanstack/react-router";
 import { ExternalLink } from "lucide-react";
 import { cn } from "cn";
-import { getCleanProductTitle } from "@/components/home/productUtils";
-import type { Product } from "@/api/integrations";
+import { getCleanIntegrationTitle } from "@/components/home/integrationUtils";
+import type { Integration } from "@/api/integrations";
 
-interface SidebarProductLinkProps {
-  product: Product;
+interface SidebarIntegrationLinkProps {
+  integration: Integration;
   isActive: boolean;
   isMobile: boolean;
   onClose: () => void;
 }
 
-export function SidebarProductLink({
-  product,
+export function SidebarIntegrationLink({
+  integration,
   isActive,
   isMobile,
   onClose,
-}: SidebarProductLinkProps) {
-  const title = getCleanProductTitle(product.title, product.name);
+}: SidebarIntegrationLinkProps) {
+  const title = getCleanIntegrationTitle(integration.title, integration.name);
   const handleClick = () => {
     if (isMobile) onClose();
   };
 
-  if (product.component?.type === "link") {
+  if (integration.component?.type === "link") {
     return (
       <a
-        data-testid="sidebar-product-link"
-        data-product-shortname={product.name}
-        data-product-external="true"
-        href={product.component.ref}
+        data-testid="sidebar-integration-link"
+        data-integration-shortname={integration.name}
+        data-integration-external="true"
+        href={integration.component.ref}
         target="_blank"
         rel="noopener noreferrer"
         onClick={handleClick}
@@ -42,10 +42,10 @@ export function SidebarProductLink({
 
   return (
     <Link
-      data-testid="sidebar-product-link"
-      data-product-shortname={product.name}
-      to="/product/$shortname"
-      params={{ shortname: product.name }}
+      data-testid="sidebar-integration-link"
+      data-integration-shortname={integration.name}
+      to="/integration/$shortname"
+      params={{ shortname: integration.name }}
       onClick={handleClick}
       className={cn(
         "block px-3 py-2 text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent/60 rounded-lg transition-colors",

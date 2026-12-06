@@ -6,7 +6,7 @@ import { SupportedBrowsersList } from "./SupportedBrowsersList";
 import type { BrowserInfo } from "@/lib/browserDetection";
 
 interface DesktopGuardProps {
-  deployment: string;
+  instance: string;
   logoUrl?: string;
   browserInfo: BrowserInfo;
   os: string;
@@ -14,7 +14,7 @@ interface DesktopGuardProps {
 }
 
 export function DesktopGuard({
-  deployment,
+  instance,
   logoUrl,
   browserInfo,
   os,
@@ -30,7 +30,7 @@ export function DesktopGuard({
       data-browser-os={os}
       className="min-h-screen flex flex-col bg-background"
     >
-      <GuardHeader deployment={deployment} logoUrl={logoUrl} />
+      <GuardHeader instance={instance} logoUrl={logoUrl} />
 
       <div className="flex-1 flex items-center justify-center p-4">
         <div className="w-full max-w-2xl space-y-6">

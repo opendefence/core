@@ -1,4 +1,4 @@
-"""User controller: publish effective roles and groups, and issue the user's mTLS certificate."""
+"""User controller: publish effective roles and groups, and issue the user certificate."""
 
 from collections.abc import Sequence
 

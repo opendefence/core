@@ -1,14 +1,14 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, reason, type Options } from "./client";
-import { SUPERADMIN_ROLE } from "./roles";
+import { ADMIN_ROLE } from "./roles";
 import type { components } from "./schema";
 
 export type User = components["schemas"]["UserResponse"];
 export type UserState = components["schemas"]["UserState"];
 
-/** Whether the user holds the superadmin role, however they came by it. */
+/** Whether the user holds the admin role, however they came by it. */
 export function isAdmin(user: User): boolean {
-  return user.effectiveRoles.some((role) => role.name === SUPERADMIN_ROLE);
+  return user.effectiveRoles.some((role) => role.name === ADMIN_ROLE);
 }
 
 /** Whether the user is the one the caller is signed in as. */
@@ -20,7 +20,7 @@ export function isSelf(
 }
 
 /**
- * Whether the user is the only administrator left. The deployment must never
+ * Whether the user is the only admin left. The instance must never
  * lose its last one, so the caller refuses the change rather than test it.
  */
 export function isLastAdmin(

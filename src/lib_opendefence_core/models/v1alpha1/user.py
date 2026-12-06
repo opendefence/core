@@ -70,7 +70,7 @@ class UserSpec(BaseModel):
     approval_code: str | None = Field(
         default=None,
         alias="approvalCode",
-        description="Code shown to the enrolling user; an administrator checks it before approving the user.",
+        description="Code shown to the enrolling user; an admin checks it before approving the user.",
     )
     approved_at: Annotated[datetime | None, PrinterColumn(name="Approved")] = Field(
         default=None,
@@ -80,7 +80,7 @@ class UserSpec(BaseModel):
     certificate_approved_at: datetime | None = Field(
         default=None,
         alias="certificateApprovedAt",
-        description="RFC 3339 timestamp authorizing certificate replacement. Must be later than the consumed approval.",
+        description="RFC 3339 timestamp that authorizes a renewal. Must be later than the consumed approval.",
     )
     certificate_signing_request: str | None = Field(
         default=None,
@@ -99,7 +99,7 @@ class UserStatus(PlatformStatus):
     public_key: str | None = Field(
         default=None,
         alias="publicKey",
-        description="Public key signature of the user's mTLS certificate, observed from the cluster.",
+        description="Public key signature of the user certificate, observed from the cluster.",
     )
     effective_roles: Annotated[list[ResolvedRef], ListType("map", keys=("name",))] = Field(
         default_factory=list,

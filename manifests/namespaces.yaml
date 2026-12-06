@@ -5,7 +5,7 @@ metadata:
   annotations:
     linkerd.io/inject: enabled
 ---
-# User mTLS certificates issued by the controller from core-client-issuer
+# User certificates issued by the controller from core-client-issuer
 apiVersion: v1
 kind: Namespace
 metadata:

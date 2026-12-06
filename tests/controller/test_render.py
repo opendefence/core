@@ -153,7 +153,7 @@ def test_api_runs_the_controller_image() -> None:
 
 
 def test_domain_value_fits_the_certificate_common_name() -> None:
-    """Zarf rejects a domain whose first label is too long for CORE_DEPLOYMENT, before any pod starts."""
+    """Zarf rejects a domain whose first label is too long for CORE_INSTANCE, before any pod starts."""
     schema = json.loads((ROOT / "values" / "values.schema.json").read_text())
     pattern = re.compile(schema["properties"]["domain"]["pattern"])
     for domain in ("opendefence.invalid", "local-dev.opendefence.fi", f"{'x' * 55}.example.org"):

@@ -1,4 +1,4 @@
-"""Integration controller: write extra roles, routes and port Services, and delete the ones no longer listed."""
+"""Integration controller: write Integration roles, routes and port Services, and delete the ones no longer listed."""
 
 import re
 from contextlib import suppress
@@ -52,7 +52,7 @@ def _check_route(route: IntegrationHttpRoute) -> None:
 
 @integrations.validate(operations=("CREATE", "UPDATE"))
 async def validate_integration_paths(request: AdmissionRequest[Integration]) -> None:
-    """Reject a route path that is reserved, or that overlaps a path of another Integration on the same host.
+    """Reject a route path that is reserved, or that overlaps a path of another Integration on the same domain.
 
     Paths below /integrations/<name> belong to the Integration. Other paths must be requestable.
     """
@@ -83,7 +83,7 @@ async def validate_integration_paths(request: AdmissionRequest[Integration]) -> 
             for route, mine in requested:
                 if route.host == taken.host and (covers(theirs, mine) or covers(mine, theirs)):
                     raise AdmissionDenied(
-                        f"Path {route.path} on the {route.host} host is taken by integration {other.name}",
+                        f"Path {route.path} on the {route.host} domain is taken by integration {other.name}",
                         reason="PathTaken",
                     )
 
@@ -200,7 +200,7 @@ async def _open_ports(integration: Integration, ctx: Context[Integration]) -> No
 @integrations.reconcile()
 @reported
 async def reconcile_integration(integration: Integration, ctx: Context[Integration]) -> None:
-    """Write the Integration's extra Roles, routes and ports, and delete the owned ones that the spec no longer lists."""
+    """Write the Integration's Integration roles, routes and ports, and delete the owned ones that the spec no longer lists."""
     await _delete_unwanted(ctx, Role, integration, {role.name for role in integration.spec.extra_roles})
     for role in integration.spec.extra_roles:
         await ctx.ensure(

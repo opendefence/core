@@ -3,9 +3,9 @@ import type { ComponentType } from "react";
 /** What the host gives a remote. Constant while the remote is mounted. */
 export interface Host {
   locale: string;
-  /** The base domain of the deployment, without the `app.` label. */
+  /** The base domain of the instance, without the `app.` label. */
   domain: string;
-  /** The path of the remote's page, as in `/product/<name>`. A router in the remote uses it as its base. */
+  /** The path of the remote's page, as in `/integration/<name>`. A router in the remote uses it as its base. */
   basePath: string;
   guides: { open: (id: string) => void };
 }

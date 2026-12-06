@@ -3,7 +3,7 @@
     "language": "Language",
     "home": "Home",
     "navigation": "Navigation",
-    "administrators": "Administrators",
+    "admins": "Admins",
     "userManagement": "User Management",
     "approveUsers": "Approve Users",
     "manageUsers": "Manage Users",
@@ -135,12 +135,12 @@
       },
       "methods": {
         "title": "Authentication Options",
-        "description": "Certificate login: Use your installed mTLS certificate. Code login: Enter your temporary access code."
+        "description": "Certificate login: Use your installed user certificate. Code login: Enter your temporary access code."
       }
     }
   },
   "mtlsGuide": {
-    "title": "mTLS Certificate Guide",
+    "title": "User certificate guide",
     "steps": {
       "intro": {
         "title": "Secure Connection",
@@ -148,7 +148,7 @@
       },
       "download": {
         "title": "Download Certificate",
-        "description": "Click 'Download Certificate' to get your personal mTLS certificate. Keep this file secure."
+        "description": "Click 'Download Certificate' to get your personal user certificate. Keep this file secure."
       },
       "install": {
         "title": "Installation",
@@ -308,7 +308,7 @@
   "error": {
     "mtls_fail": {
       "title": "Certificate Authentication Failed",
-      "description": "Your mTLS certificate could not be verified.",
+      "description": "Your user certificate could not be verified.",
       "icon": "🔐",
       "steps": {
         "installCorrect": "Ensure you have installed the correct certificate.",
@@ -394,7 +394,7 @@
         "step1": "Point your camera at the QR code above",
         "step2": "Or visit the link and follow the enrollment process",
         "step3": "Set your callsign when prompted",
-        "step4": "Wait for administrator approval"
+        "step4": "Wait for admin approval"
       },
       "generated": "Generated:",
       "footer": "Deploy App",
@@ -409,9 +409,9 @@
   "manageUsers": {
     "title": "Manage Users",
     "forbidden": "403 Forbidden: Admin access required",
-    "administrators": "Administrators",
+    "admins": "Admins",
     "fighters": "Fighters",
-    "noAdministrators": "No administrators yet.",
+    "noAdmins": "No admins yet.",
     "noFighters": "No fighters yet.",
     "you": "You",
     "walkthrough": {
@@ -448,17 +448,17 @@
     "tooltips": {
       "cannotRemove": "You cannot remove yourself from this application",
       "cannotDemote": "You cannot demote yourself",
-      "cannotPromoteAdmins": "You cannot promote a user who is already an administrator",
-      "cannotDemoteNonAdmins": "You can only demote administrators"
+      "cannotPromoteAdmins": "You cannot promote a user who is already an admin",
+      "cannotDemoteNonAdmins": "You can only demote admins"
     },
     "confirmModals": {
       "promote": {
         "title": "Promote User",
-        "description": "Are you sure you want to promote {{callsign}} to administrator? They will have full access to user management tools."
+        "description": "Are you sure you want to promote {{callsign}} to admin? They will have full access to user management tools."
       },
       "demote": {
         "title": "Demote User",
-        "description": "Are you sure you want to demote {{callsign}} from administrator to fighter? They will lose access to user management tools."
+        "description": "Are you sure you want to demote {{callsign}} from admin to fighter? They will lose access to user management tools."
       },
       "remove": {
         "title": "Remove User",
@@ -467,7 +467,7 @@
     },
     "messages": {
       "noCandidateFound": "No callsign found. Please log in.",
-      "promoted": "{{callsign}} promoted to administrator!",
+      "promoted": "{{callsign}} promoted to admin!",
       "promoteFailed": "Failed to promote user: {{error}}",
       "demoted": "{{callsign}} demoted to fighter!",
       "demoteFailed": "Failed to demote user: {{error}}",
@@ -530,7 +530,7 @@
     "manage": {
       "namePermanent": "A role cannot be renamed. Delete it and create a new one.",
       "managedKept": "An integration owns this role, so the platform keeps it.",
-      "superadminKept": "The platform keeps the superadmin role. Without it nobody can administer this deployment.",
+      "adminKept": "The platform keeps the admin role. Without it nobody can administer this instance.",
       "delete": "Delete role"
     },
     "messages": {
@@ -543,8 +543,8 @@
       "giveError": "Failed to give the role: {{error}}",
       "taken": "Role taken away",
       "takeError": "Failed to take the role away: {{error}}",
-      "cannotTakeOwn": "You cannot take superadmin away from yourself",
-      "cannotTakeLast": "At least one administrator must remain"
+      "cannotTakeOwn": "You cannot take admin away from yourself",
+      "cannotTakeLast": "At least one admin must remain"
     }
   },
   "manageGroups": {
@@ -647,7 +647,7 @@
   },
   "mtlsInstall": {
     "title": "Download & Install Your Key",
-    "description": "Install your mTLS certificate to securely access all services. This ensures only you can connect with your identity.",
+    "description": "Install your user certificate to securely access all services. This ensures only you can connect with your identity.",
     "whatIsTitle": "What is mTLS?",
     "whatIsDesc": "By using an mTLS key installed on your device to connect to our service, we can ensure the connection comes from you. No one else can impersonate you.",
     "choosePlatform": "Choose your platform:",

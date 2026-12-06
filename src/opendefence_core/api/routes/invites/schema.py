@@ -47,7 +47,7 @@ class UpdateInviteRequest(InviteLimits):
 
 
 class InviteResponse(ApiModel):
-    """Invite as an administrator sees it, including the code."""
+    """Invite as an admin sees it, including the code."""
 
     id: str
     code: str

@@ -317,7 +317,7 @@ export function MtlsGuide({ open, onOpenChange }: MtlsGuideProps) {
       {enlargedImageModal}
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogTitle className="sr-only">
-          {t("mtlsGuide.title") || "mTLS Certificate Guide"}
+          {t("mtlsGuide.title") || "User certificate guide"}
         </DialogTitle>
         <DialogContent className="flex flex-col max-h-[90vh] w-full max-w-2xl bg-background">
           {contentComponent}

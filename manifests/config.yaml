@@ -8,5 +8,5 @@ metadata:
 data:
   CORE_DOMAIN: {{ .Values.domain | quote }}
   # First DNS label of the domain, e.g. local-dev
-  CORE_DEPLOYMENT: {{ .Values.domain | splitList "." | first | quote }}
+  CORE_INSTANCE: {{ .Values.domain | splitList "." | first | quote }}
   CORE_CONTROLLER_PORT_SERVICE_TYPE: {{ .Values.ports.serviceType | quote }}

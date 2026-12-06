@@ -28,6 +28,6 @@ async def readyz() -> dict[str, str]:
 
 @router.get("/health")
 async def health() -> HealthResponse:
-    """The deployment that answered."""
+    """The instance that answered."""
     config = get_core_config()
-    return HealthResponse(status="ok", deployment=config.deployment, domain=config.domain)
+    return HealthResponse(status="ok", instance=config.instance, domain=config.domain)

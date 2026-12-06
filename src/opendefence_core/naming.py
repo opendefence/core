@@ -12,7 +12,7 @@ CLIENT_CERT_NAMESPACE = "opendefence-client-certs"
 """Namespace of the users' certificate signing requests."""
 
 CLIENT_ISSUER = "core-client-issuer"
-"""ClusterIssuer for the users' mTLS certificates: base's client CA, with core's OCSP URL."""
+"""ClusterIssuer for user certificates: base's client CA, with core's OCSP URL."""
 
 CONTROLLER_NAME = "core-controller"
 """Controller Application name: its Deployment, ServiceAccount, Service, Lease, and RBAC."""
@@ -20,7 +20,7 @@ CONTROLLER_NAME = "core-controller"
 CONTROLLER_TLS_SECRET = "core-controller-tls"  # nosec B105  # pragma: allowlist secret
 """Serving certificate of the controller's admission webhook."""
 
-SUPERADMIN_ROLE = "superadmin"
+ADMIN_ROLE = "admin"
 """Role that grants full administration of the platform."""
 
 TRAEFIK_NAMESPACE = "traefik-system"

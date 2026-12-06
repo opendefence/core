@@ -1,4 +1,4 @@
-"""Event recording for cluster-scoped platform objects."""
+"""Event recording for cluster-scoped platform resources."""
 
 from typing import Any, cast
 from unittest.mock import AsyncMock, Mock

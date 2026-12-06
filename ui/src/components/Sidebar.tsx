@@ -20,8 +20,8 @@ import {
 import { User, UserSearch as UserStar } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useLanguage } from "@/hooks/useLanguage";
-import { useProducts } from "@/api/integrations";
-import { SidebarProductLink } from "@/components/SidebarProductLink";
+import { useIntegrations } from "@/api/integrations";
+import { SidebarIntegrationLink } from "@/components/SidebarIntegrationLink";
 
 interface SidebarProps {
   isOpen: boolean;
@@ -35,23 +35,23 @@ export function Sidebar({ isOpen, onClose, isMobile }: SidebarProps) {
   const { t } = useTranslation();
   const { currentLanguage, changeLanguage } = useLanguage();
   const { callsign } = useUserType();
-  const { data: products = [] } = useProducts(currentLanguage);
+  const { data: integrations = [] } = useIntegrations(currentLanguage);
 
   const currentPath = location.pathname;
 
-  // Check if we're on product pages
-  const isProductPage = currentPath.startsWith("/product/");
-  const currentProductShortname = isProductPage
+  // Check if we're on integration pages
+  const isIntegrationPage = currentPath.startsWith("/integration/");
+  const currentIntegrationShortname = isIntegrationPage
     ? currentPath.split("/")[2]
     : null;
 
-  const [deployappsOpen, setDeployappsOpen] = useState(isProductPage);
+  const [deployappsOpen, setDeployappsOpen] = useState(isIntegrationPage);
 
   useEffect(() => {
-    if (isProductPage) {
+    if (isIntegrationPage) {
       setDeployappsOpen(true);
     }
-  }, [isProductPage]);
+  }, [isIntegrationPage]);
 
   return (
     <aside
@@ -74,7 +74,7 @@ export function Sidebar({ isOpen, onClose, isMobile }: SidebarProps) {
       )}
     >
       <nav className="flex-1 flex flex-col gap-6 p-4 overflow-y-auto">
-        {products.length > 0 ? (
+        {integrations.length > 0 ? (
           <div className="space-y-1">
             <h3 className="text-xs font-semibold text-sidebar-foreground/50 mb-3 px-3 uppercase tracking-wider">
               {t("common.navigation")}
@@ -115,11 +115,11 @@ export function Sidebar({ isOpen, onClose, isMobile }: SidebarProps) {
                 data-testid="sidebar-deployapps-list"
                 className="ml-3 mt-1 space-y-1 border-l border-sidebar-border pl-3"
               >
-                {products.map((product) => (
-                  <SidebarProductLink
-                    key={product.name}
-                    product={product}
-                    isActive={currentProductShortname === product.name}
+                {integrations.map((integration) => (
+                  <SidebarIntegrationLink
+                    key={integration.name}
+                    integration={integration}
+                    isActive={currentIntegrationShortname === integration.name}
                     isMobile={isMobile}
                     onClose={onClose}
                   />
@@ -147,10 +147,10 @@ export function Sidebar({ isOpen, onClose, isMobile }: SidebarProps) {
           </div>
         )}
 
-        {userType === "superadmin" && (
+        {userType === "admin" && (
           <div className="space-y-1">
             <h3 className="text-xs font-semibold text-sidebar-foreground/50 mb-3 px-3 uppercase tracking-wider">
-              {t("common.administrators")}
+              {t("common.admins")}
             </h3>
             <div className="space-y-1">
               <Link
@@ -271,13 +271,13 @@ export function Sidebar({ isOpen, onClose, isMobile }: SidebarProps) {
                     {callsign || "UNKNOWN"}
                   </p>
                   <p className="text-xs text-sidebar-foreground/60 capitalize">
-                    {userType === "superadmin"
+                    {userType === "admin"
                       ? t("common.admin")
                       : t("common.user")}
                   </p>
                 </div>
 
-                {userType === "superadmin" ? (
+                {userType === "admin" ? (
                   <UserStar className="w-4 h-4 text-green-400" />
                 ) : (
                   <User className="w-4 h-4 text-blue-400" />

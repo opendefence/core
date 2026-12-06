@@ -16,7 +16,7 @@ export function isActive(invite: Invite, now: number = Date.now()): boolean {
   return !expired && !usedUp;
 }
 
-/** Invites an administrator may manage. Given an interval, keeps the list fresh. */
+/** Invites an admin may manage. Given an interval, keeps the list fresh. */
 export function useInvites(pollMs?: number) {
   return useQuery({
     queryKey: ["invites"],
