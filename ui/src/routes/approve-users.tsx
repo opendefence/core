@@ -40,10 +40,11 @@ function ApproveUsersPage() {
   });
 
   const {
-    data: waitingUsers = [],
+    data: pendingUsers = [],
     isLoading,
     refetch,
   } = useUsers("pending", 5000);
+  const waitingUsers = pendingUsers.filter((user) => !user.approved);
 
   const approveUserMutation = useApproveUser({
     onSuccess: () => {

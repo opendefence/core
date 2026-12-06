@@ -69,7 +69,7 @@ Named directly on the platform resource itself.
 True after inheritance through the Group tree. The effective Groups of a User are their assigned Groups and each ancestor of those Groups.
 
 **Pending**:
-The state of a User who is not active yet. The User waits for approval or for their first user certificate.
+The state of a User who is not active yet. The User waits for approval and for a user certificate.
 
 **Active**:
 The state of a User who is approved and has a user certificate.

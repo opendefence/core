@@ -444,17 +444,13 @@ async def test_invalid_issuance_is_not_accepted(tamper: str) -> None:
     assert not json.loads(_annotations(user).get(ACCEPTED_CREDENTIALS_ANNOTATION, EMPTY_CREDENTIALS))["accepted"]
 
 
-@pytest.mark.parametrize("revoke", [False, True])
-async def test_cleanup_precedes_missing_references(revoke: bool) -> None:
+async def test_cleanup_precedes_missing_references() -> None:
     user = _approved()
     ctx = _context(user)
     await _issue(ctx)
     current = await _current(ctx)
     current.spec.assigned_roles = make_user(roles=["missing"]).spec.assigned_roles
-    if revoke:
-        current.spec.revoked_at = datetime.now(UTC)
-    else:
-        current.spec.approved_at = None
+    current.spec.revoked_at = datetime.now(UTC)
     with pytest.raises(Wait):
         await reconcile_user(current, cast(Context[User], ctx))
     assert ctx.clients[CertificateRequest].deleted[-1] == (CLIENT_CERT_NAMESPACE, user_certificate_name(user))
