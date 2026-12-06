@@ -381,8 +381,9 @@ the Git tag. The application is delivered in the image; CI does not publish
 an application wheel. The OCI tag uses `-` in place of `+`: version `0.2.1+261010`
 uses tag `0.2.1-261010`.
 
-Run `task version:bump` to update both package versions, the exact library
-dependency, the image tags, and `uv.lock`. The application version comes from
+Run `task version:bump -- <part>` to update both package versions, the exact
+library dependency, the image tags, and `uv.lock`. The task commits the change as
+`chore: bump version to <version>`, so start with a clean working tree. The application version comes from
 installed package metadata. The library version is in its `__init__.py` file.
 Set `NEXUSBOT_PAT` in the `opendefence/core` repository before a release.
 
