@@ -23,6 +23,9 @@ CONTROLLER_TLS_SECRET = "core-controller-tls"  # nosec B105  # pragma: allowlist
 ADMIN_ROLE = "admin"
 """Role that grants full administration of the platform."""
 
+GROUP_ADMIN_ROLE = "group-admin"
+"""Role that makes a User manage each Group."""
+
 TRAEFIK_NAMESPACE = "traefik-system"
 """Namespace of Traefik and of the middlewares that every route uses."""
 

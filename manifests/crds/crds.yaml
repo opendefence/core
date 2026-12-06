@@ -162,7 +162,7 @@ spec:
                 title: Observedgeneration
                 nullable: true
               effectiveParent:
-                description: Name of the parent group this group belongs to, if configured.
+                description: The assigned parent group, if configured.
                 properties:
                   name:
                     description: Kubernetes resource name of the platform resource.
@@ -181,8 +181,36 @@ spec:
                 type: object
                 default: null
                 nullable: true
+              effectiveGroups:
+                description: 'Names and UIDs of the ancestors of the group: its parent,
+                  that group''s parent, and so on.'
+                items:
+                  description: Name plus the Kubernetes UID of a resolved platform
+                    resource.
+                  properties:
+                    name:
+                      description: Kubernetes resource name of the platform resource.
+                      minLength: 1
+                      title: Name
+                      type: string
+                    uid:
+                      description: Kubernetes UID of the platform resource.
+                      minLength: 1
+                      title: Uid
+                      type: string
+                  required:
+                  - name
+                  - uid
+                  title: ResolvedRef
+                  type: object
+                title: Effectivegroups
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
               effectiveManagers:
-                description: Names and UIDs of the users who manage the group.
+                description: Names and UIDs of the users who manage the group or any
+                  ancestor of it.
                 items:
                   description: Name plus the Kubernetes UID of a resolved platform
                     resource.
@@ -208,7 +236,8 @@ spec:
                 - name
                 x-kubernetes-list-type: map
               effectiveRoles:
-                description: Names and UIDs of the roles assigned to the group.
+                description: Names and UIDs of the roles assigned to the group or
+                  to any ancestor of it.
                 items:
                   description: Name plus the Kubernetes UID of a resolved platform
                     resource.
