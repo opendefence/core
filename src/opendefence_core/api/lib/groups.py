@@ -1,5 +1,7 @@
 """Reading and managing platform groups."""
 
+from collections.abc import Iterator, Mapping
+
 from cloudcoil.apimachinery import ObjectMeta
 
 from lib_opendefence_core.logging import get_logger
@@ -12,6 +14,22 @@ logger = get_logger(__name__)
 async def list_groups() -> list[Group]:
     """Every group."""
     return [group async for group in await Group.async_list()]
+
+
+def ancestry(group: Group, groups: Mapping[str, Group]) -> Iterator[Group]:
+    """The group, then each ancestor, read from the specs: the status can be missing or stale. A cycle ends the walk."""
+    seen: set[str] = set()
+    current: Group | None = group
+    while current is not None and (name := current.name or "") not in seen:
+        seen.add(name)
+        yield current
+        parent = current.spec.assigned_parent
+        current = groups.get(parent.name) if parent else None
+
+
+def given_roles(group: Group, groups: Mapping[str, Group]) -> set[str]:
+    """Roles the group and each ancestor assign."""
+    return {ref.name for member in ancestry(group, groups) for ref in member.spec.assigned_roles}
 
 
 async def create_group(name: str, spec: GroupSpec) -> Group:
