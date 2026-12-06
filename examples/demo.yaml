@@ -1,7 +1,9 @@
 # Demo platform.opendefence.fi/v1alpha1 objects for a cluster running core
 # (`task up`). User, Group, Role, Invite, and Integration are cluster-scoped;
-# UserBinding is namespaced. A User is named independently of its callsign, so
+# UserSync, GroupSync, and RoleSync are namespaced. A User is named independently of its callsign, so
 # the callsign can change; everything refers to the user by name.
+# The UserSync is in the namespace tak. Create it before you apply this file:
+#   kubectl create namespace tak
 #   kubectl apply -f examples/demo.yaml
 ---
 apiVersion: platform.opendefence.fi/v1alpha1
@@ -109,13 +111,13 @@ spec:
           service: tak-ui
           port: 8080
 ---
-# Integrations create UserBindings in their own namespaces. Status.conditions
-# with type Synced is written by the integration, not this controller.
+# An Integration writes a UserSync in its own namespace for each User that it
+# handles. The Integration writes the Synced condition and syncedGeneration.
 apiVersion: platform.opendefence.fi/v1alpha1
-kind: UserBinding
+kind: UserSync
 metadata:
   name: user-1
-  namespace: default
+  namespace: tak
 spec:
   userRef:
     name: user-1

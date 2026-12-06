@@ -9,8 +9,8 @@ from cloudcoil.resources import Resource
 from pydantic import Field
 
 from lib_opendefence_core.models.v1alpha1.common import API_VERSION, CATEGORIES, ObjectRef, PlatformStatus, ResolvedRef
+from lib_opendefence_core.models.v1alpha1.sync import SyncObservation
 
-BINDINGS_SYNCED_CONDITION = "BindingsSynced"
 CERTIFICATE_READY_CONDITION = "CertificateReady"
 ACCEPTED_CREDENTIALS_ANNOTATION = "platform.opendefence.fi/accepted-credentials"
 CALLSIGN_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_]{2,29}$"
@@ -19,26 +19,6 @@ CALLSIGN_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_]{2,29}$"
 def normalize_callsign(callsign: str) -> str:
     """Key a callsign for uniqueness. Callsigns are stored as typed and compared folded."""
     return callsign.casefold()
-
-
-class BindingObservation(BaseModel):
-    """A UserBinding observed for this user in an integration namespace."""
-
-    name: str = Field(
-        min_length=1,
-        description="Kubernetes resource name of the UserBinding.",
-    )
-    namespace: str = Field(
-        min_length=1,
-        description="Namespace of the UserBinding, identifying the integration.",
-    )
-    uid: str = Field(
-        min_length=1,
-        description="Kubernetes UID of the UserBinding.",
-    )
-    synced: bool = Field(
-        description="Whether the UserBinding Synced condition is True.",
-    )
 
 
 class UserSpec(BaseModel):
@@ -94,7 +74,7 @@ class UserSpec(BaseModel):
 
 
 class UserStatus(PlatformStatus):
-    """Observed identity material, effective roles and groups, and integration UserBindings."""
+    """Observed identity material, effective roles and groups, and UserSyncs."""
 
     public_key: str | None = Field(
         default=None,
@@ -111,9 +91,9 @@ class UserStatus(PlatformStatus):
         alias="effectiveGroups",
         description="Names and UIDs of the groups the user is in, and of every ancestor of them.",
     )
-    bindings: Annotated[list[BindingObservation], ListType("map", keys=("namespace", "name"))] = Field(
+    syncs: Annotated[list[SyncObservation], ListType("map", keys=("namespace", "name"))] = Field(
         default_factory=list,
-        description="UserBindings created by integrations for this user, with their sync state.",
+        description="The UserSyncs that name this user, with their state.",
     )
 
 

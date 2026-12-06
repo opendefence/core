@@ -1,13 +1,14 @@
-"""Role controller: roles have no refs, so they resolve as soon as they exist."""
+"""Role controller: roles have no refs, so they resolve as soon as they exist. Report their RoleSyncs."""
 
 from cloudcoil.admission import AdmissionDenied, AdmissionRequest
 from cloudcoil.apimachinery import OwnerReference
-from cloudcoil.controller import Context, Controller
+from cloudcoil.controller import Context, Controller, ResourceKey
 from cloudcoil.errors import ResourceNotFound
 
-from lib_opendefence_core.models.v1alpha1 import Group, Integration, Invite, Role, User
+from lib_opendefence_core.models.v1alpha1 import Group, Integration, Invite, Role, RoleSync, User
 from opendefence_core.k8s_controller.controllers._events import recorder
 from opendefence_core.k8s_controller.controllers._refs import mark_resolved, named_by, reported
+from opendefence_core.k8s_controller.controllers._syncs import observe_syncs, report_integrations_synced, requeue_named
 
 roles = Controller(Role, name="roles", events=recorder("roles"))
 
@@ -49,5 +50,13 @@ async def validate_role_delete(request: AdmissionRequest[Role]) -> None:
 @roles.reconcile()
 @reported
 async def reconcile_role(role: Role, ctx: Context[Role]) -> None:
-    """Roles have no outgoing refs; mark them resolved."""
+    """Write the RoleSync states. Roles have no outgoing refs; mark them resolved."""
+    syncs = ctx.cached(RoleSync).list(all_namespaces=True)
+    report_integrations_synced(ctx, observe_syncs(role, syncs, lambda sync: sync.spec.role_ref))
     mark_resolved(ctx)
+
+
+@roles.watch(RoleSync)
+def role_sync_changed(sync: RoleSync) -> list[ResourceKey]:
+    """Requeue the Role that this RoleSync names."""
+    return requeue_named(roles, Role, sync.spec.role_ref)

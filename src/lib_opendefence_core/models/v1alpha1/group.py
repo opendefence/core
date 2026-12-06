@@ -8,6 +8,7 @@ from cloudcoil.resources import Resource
 from pydantic import Field
 
 from lib_opendefence_core.models.v1alpha1.common import API_VERSION, CATEGORIES, ObjectRef, PlatformStatus, ResolvedRef
+from lib_opendefence_core.models.v1alpha1.sync import SyncObservation
 
 
 class GroupSpec(BaseModel):
@@ -52,6 +53,10 @@ class GroupStatus(PlatformStatus):
         default_factory=list,
         alias="effectiveRoles",
         description="Names and UIDs of the roles assigned to the group.",
+    )
+    syncs: Annotated[list[SyncObservation], ListType("map", keys=("namespace", "name"))] = Field(
+        default_factory=list,
+        description="The GroupSyncs that name this group, with their state.",
     )
 
 

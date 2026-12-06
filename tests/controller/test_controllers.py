@@ -12,18 +12,19 @@ from cloudcoil.resources import Resource
 
 from lib_opendefence_core.models.v1alpha1 import (
     API_VERSION,
-    BINDINGS_SYNCED_CONDITION,
+    INTEGRATIONS_SYNCED_CONDITION,
     PORTS_READY_CONDITION,
     READY_CONDITION,
     REFERENCES_RESOLVED_CONDITION,
     Group,
+    GroupSync,
     Integration,
     Invite,
     ObjectRef,
     Role,
+    RoleSync,
     User,
-    UserBinding,
-    is_synced,
+    UserSync,
 )
 from lib_opendefence_core.models.v1alpha1.integration import (
     IntegrationHttpRoute,
@@ -33,23 +34,28 @@ from opendefence_core.k8s_controller.config import get_controller_config
 from opendefence_core.k8s_controller.controllers import groups, integrations, invites, roles, users
 from opendefence_core.k8s_controller.controllers._refs import referrers_of, resolve_refs
 from opendefence_core.k8s_controller.controllers._routes import IngressRoute, Middleware
-from opendefence_core.k8s_controller.controllers.groups import manager_changed, parent_group_changed, reconcile_group
+from opendefence_core.k8s_controller.controllers.groups import (
+    group_sync_changed,
+    manager_changed,
+    parent_group_changed,
+    reconcile_group,
+)
 from opendefence_core.k8s_controller.controllers.groups import role_changed as group_role_changed
 from opendefence_core.k8s_controller.controllers.integrations import backend_changed, reconcile_integration
 from opendefence_core.k8s_controller.controllers.invites import group_changed as invite_group_changed
 from opendefence_core.k8s_controller.controllers.invites import reconcile_invite
 from opendefence_core.k8s_controller.controllers.invites import role_changed as invite_role_changed
-from opendefence_core.k8s_controller.controllers.roles import reconcile_role
+from opendefence_core.k8s_controller.controllers.roles import reconcile_role, role_sync_changed
 from opendefence_core.k8s_controller.controllers.users import group_changed as user_group_changed
-from opendefence_core.k8s_controller.controllers.users import reconcile_user, userbinding_changed
+from opendefence_core.k8s_controller.controllers.users import reconcile_user, user_sync_changed
 from opendefence_core.k8s_controller.controllers.users import role_changed as user_role_changed
 from tests.factories import (
-    make_binding,
     make_group,
     make_integration,
     make_invite,
     make_role,
     make_service,
+    make_sync,
     make_user,
     uid,
 )
@@ -62,9 +68,7 @@ async def test_reconcile_user_resolves_refs() -> None:
     await reconcile_user(make_user("alice", roles=["admin"], groups=["ops"]), cast(Context[User], ctx))
     assert ctx.status["effective_roles"][0].uid == uid("admin")
     assert ctx.status["effective_groups"][0].uid == uid("ops")
-    assert ctx.status["bindings"] == []
     assert (REFERENCES_RESOLVED_CONDITION, True, "Resolved", "") in ctx.conditions
-    assert (BINDINGS_SYNCED_CONDITION, True, "NoBindings", "") in ctx.conditions
 
 
 async def test_reconcile_user_publishes_effective_roles_and_groups() -> None:
@@ -121,7 +125,7 @@ async def test_reconcile_group_rejects_self_parent() -> None:
     ctx = FakeContext()
     with pytest.raises(TerminalError):
         await reconcile_group(make_group("ops", parent="ops"), cast(Context[Group], ctx))
-    assert ctx.conditions[0][2] == "SelfReference"
+    assert ctx.conditions[1][2] == "SelfReference"
 
 
 async def test_reconcile_group_rejects_parent_cycle() -> None:
@@ -129,8 +133,8 @@ async def test_reconcile_group_rejects_parent_cycle() -> None:
     ctx = FakeContext({Group: FakeCache([make_group("eng", parent="ops")])})
     with pytest.raises(TerminalError):
         await reconcile_group(make_group("ops", parent="eng"), cast(Context[Group], ctx))
-    assert ctx.conditions[0][2] == "CycleDetected"
-    assert "ops -> eng -> ops" in ctx.conditions[0][3]
+    assert ctx.conditions[1][2] == "CycleDetected"
+    assert "ops -> eng -> ops" in ctx.conditions[1][3]
 
 
 async def test_reconcile_group_waits_for_missing_ancestor() -> None:
@@ -139,7 +143,7 @@ async def test_reconcile_group_waits_for_missing_ancestor() -> None:
     with pytest.raises(Wait) as raised:
         await reconcile_group(make_group("ops", parent="eng"), cast(Context[Group], ctx))
     assert raised.value.reason == "MissingReference"
-    assert ctx.conditions[0][2] == "MissingReference"
+    assert ctx.conditions[1][2] == "MissingReference"
 
 
 async def test_reconcile_integration_syncs_integration_roles() -> None:
@@ -321,20 +325,6 @@ async def test_integration_does_not_delete_replaced_role() -> None:
     assert client.deleted == []
 
 
-def test_stale_binding_condition_does_not_acknowledge_new_spec() -> None:
-    binding = make_binding("binding", user="alice", synced=True)
-    assert binding.metadata is not None and binding.status is not None
-    binding.metadata.generation = 2
-    binding.spec.user_ref.name = "bobby"
-    assert not is_synced(binding)
-    binding.status.conditions[0].observed_generation = None
-    assert not is_synced(binding)
-    binding.status.conditions[0].observed_generation = 2
-    assert is_synced(binding)
-    binding.metadata.generation = None
-    assert not is_synced(binding)
-
-
 async def test_reconcile_role_marks_resolved() -> None:
     """Roles have no outgoing refs and report ReferencesResolved."""
     ctx = FakeContext()
@@ -342,8 +332,9 @@ async def test_reconcile_role_marks_resolved() -> None:
     assert ctx.conditions[-2] == (REFERENCES_RESOLVED_CONDITION, True, "Resolved", "")
 
 
-async def test_reconcile_reports_the_observed_generation() -> None:
+async def test_reconcile_reports_the_observed_generation(monkeypatch: pytest.MonkeyPatch) -> None:
     """Cloudcoil records the generation it reconciled and Ready; the API reads a stale generation as pending."""
+    monkeypatch.setattr(Context, "cached", Mock(return_value=FakeCache()))  # No informers run in tests
     role = make_role("admin")
     assert role.metadata is not None
     role.metadata.generation = 3
@@ -459,42 +450,104 @@ def test_resolve_refs_skips_objects_without_uid() -> None:
         resolve_refs(ctx, Role, [ObjectRef(name="admin")])
 
 
-async def test_reconcile_user_reports_pending_and_synced_bindings() -> None:
-    """User status lists UserBindings and BindingsSynced follows the Synced condition."""
-    pending = make_binding("bob", user="alice", namespace="taky", synced=False)
-    synced = make_binding("alice", user="alice", namespace="radio", synced=True)
-    other = make_binding("bob", user="bob", namespace="radio", synced=True)
-    ctx = FakeContext({UserBinding: FakeCache([pending, synced, other])})
-    await reconcile_user(make_user("alice"), cast(Context[User], ctx))
-    bindings = ctx.status["bindings"]
-    assert [(item.namespace, item.name, item.synced) for item in bindings] == [
-        ("radio", "alice", True),
-        ("taky", "bob", False),
+@pytest.mark.parametrize(
+    "case",
+    [
+        pytest.param((UserSync, make_user, reconcile_user), id="UserSync"),
+        pytest.param((GroupSync, make_group, reconcile_group), id="GroupSync"),
+        pytest.param((RoleSync, make_role, reconcile_role), id="RoleSync"),
+    ],
+)
+@pytest.mark.parametrize(
+    ("synced", "synced_generation", "expected", "condition"),
+    [
+        pytest.param(None, None, None, (True, "NoSyncs", ""), id="no-sync"),
+        pytest.param(None, None, ("Pending", ""), (False, "Pending", "Not synced: tak/alpha"), id="no-condition"),
+        pytest.param(True, 2, ("Synced", ""), (True, "Synced", ""), id="current"),
+        pytest.param(
+            True, 1, ("Pending", "Synced generation 1"), (False, "Pending", "Not synced: tak/alpha"), id="older"
+        ),
+        pytest.param(
+            True, 3, ("Pending", "Synced generation 3"), (False, "Pending", "Not synced: tak/alpha"), id="newer"
+        ),
+        pytest.param(
+            False,
+            2,
+            ("Failed", "Unreachable: TAK server is down"),
+            (False, "Failed", "Not synced: tak/alpha"),
+            id="failed",
+        ),
+    ],
+)
+async def test_reconcile_reports_the_sync_state(
+    case: tuple[type[UserSync | GroupSync | RoleSync], Callable[[str], User | Group | Role], Callable[..., Any]],
+    synced: bool | None,
+    synced_generation: int | None,
+    expected: tuple[str, str] | None,
+    condition: tuple[bool, str, str],
+) -> None:
+    """Each User, Group, and Role lists its Syncs in status.syncs and sums them up in IntegrationsSynced.
+
+    No Sync is no error. A syncedGeneration newer than the generation, as after a restore, is Pending too.
+    """
+    kind, make, reconcile = case
+    resource = make("alpha")
+    assert resource.metadata is not None
+    resource.metadata.generation = 2
+    syncs = [make_sync(kind, "bravo", synced=True, synced_generation=2)]  # Names another resource
+    if expected is not None:
+        syncs.append(make_sync(kind, "alpha", synced=synced, synced_generation=synced_generation))
+    ctx = FakeContext({kind: FakeCache(syncs)})
+    await reconcile(resource, ctx)
+    observed = [(item.namespace, item.name, item.state, item.message) for item in ctx.status["syncs"]]
+    assert observed == ([] if expected is None else [("tak", "alpha", *expected)])
+    assert (INTEGRATIONS_SYNCED_CONDITION, *condition) in ctx.conditions
+
+
+async def test_a_failed_sync_outranks_a_pending_sync() -> None:
+    """IntegrationsSynced says Failed when one Sync failed, and names each Sync that is not synced."""
+    syncs = [
+        make_sync(UserSync, "alpha", synced=None, synced_generation=None, namespace="radio"),
+        make_sync(UserSync, "alpha", synced=False, synced_generation=1, namespace="mumble"),
     ]
-    assert (BINDINGS_SYNCED_CONDITION, False, "Pending", "UserBinding not synced: taky/bob") in ctx.conditions
-
-    synced_only = FakeContext({UserBinding: FakeCache([synced])})
-    await reconcile_user(make_user("alice"), cast(Context[User], synced_only))
-    assert synced_only.status["bindings"][0].synced is True
-    assert (BINDINGS_SYNCED_CONDITION, True, "Synced", "") in synced_only.conditions
+    ctx = FakeContext({UserSync: FakeCache(syncs)})
+    await reconcile_user(make_user("alpha"), cast(Context[User], ctx))
+    assert [item.namespace for item in ctx.status["syncs"]] == ["mumble", "radio"]
+    assert (INTEGRATIONS_SYNCED_CONDITION, False, "Failed", "Not synced: mumble/alpha, radio/alpha") in ctx.conditions
 
 
-def test_is_synced_reads_synced_condition() -> None:
-    """UserBinding synchronization is True only when the Synced condition is True."""
-    assert is_synced(make_binding("bob", user="bob")) is False
-    assert is_synced(make_binding("bob", user="bob", synced=False)) is False
-    assert is_synced(make_binding("bob", user="bob", synced=True)) is True
-
-
-def test_userbinding_changed_requeues_named_user(monkeypatch: pytest.MonkeyPatch) -> None:
-    """UserBinding events requeue the cluster-scoped User named in userRef."""
+@pytest.mark.parametrize(
+    ("controller", "mapper", "kind", "target"),
+    [
+        (users, user_sync_changed, UserSync, User),
+        (groups, group_sync_changed, GroupSync, Group),
+        (roles, role_sync_changed, RoleSync, Role),
+    ],
+)
+def test_sync_changed_requeues_the_named_resource(
+    monkeypatch: pytest.MonkeyPatch,
+    controller: Controller[Any],
+    mapper: Callable[[Any], list[ResourceKey]],
+    kind: type[UserSync | GroupSync | RoleSync],
+    target: type[User | Group | Role],
+) -> None:
+    """A Sync event requeues the resource it names; a Sync that names a missing resource requeues nothing."""
     ready = PropertyMock(return_value=False)
     monkeypatch.setattr(Controller, "ready", ready)
-    binding = make_binding("bob", user="alice", namespace="taky")
-    assert userbinding_changed(binding) == []
+    caches = {
+        User: FakeCache([make_user("alpha")]),
+        Group: FakeCache([make_group("alpha")]),
+        Role: FakeCache([make_role("alpha")]),
+    }
+    cached = Mock(side_effect=caches.__getitem__)
+    monkeypatch.setattr(controller, "cached", cached)
+    sync = make_sync(kind, "alpha", synced=True, synced_generation=1)
+    assert mapper(sync) == []
 
     ready.return_value = True
-    assert userbinding_changed(binding) == [ResourceKey("alice")]
+    assert mapper(sync) == [ResourceKey("alpha")]
+    cached.assert_called_with(target)
+    assert mapper(make_sync(kind, "ghost", synced=True, synced_generation=1)) == []
 
 
 @pytest.mark.parametrize("service_type", ["LoadBalancer", "NodePort"])

@@ -41,14 +41,16 @@ def test_committed_manifests_are_current() -> None:
 
 
 def test_crds() -> None:
-    """All six kinds, with a mutable callsign on users."""
+    """All eight kinds, with a mutable callsign on users."""
     crds = {document["metadata"]["name"]: document for document in _documents(CRDS_PATH)}
     assert set(crds) == {
         "users.platform.opendefence.fi",
         "groups.platform.opendefence.fi",
         "roles.platform.opendefence.fi",
         "invites.platform.opendefence.fi",
-        "userbindings.platform.opendefence.fi",
+        "usersyncs.platform.opendefence.fi",
+        "groupsyncs.platform.opendefence.fi",
+        "rolesyncs.platform.opendefence.fi",
         "integrations.platform.opendefence.fi",
     }
     schema = crds["users.platform.opendefence.fi"]["spec"]["versions"][0]["schema"]["openAPIV3Schema"]
@@ -110,13 +112,14 @@ def test_certificate_settings_are_overridable(tmp_path: Path) -> None:
 
 
 def test_controller_rbac() -> None:
-    """Leases for leader election, read-only UserBindings, and no access to private keys."""
+    """Leases for leader election, read-only Syncs, and no access to private keys."""
     documents = _documents(CONTROLLER_PATH)
     cluster_role = _one(documents, "ClusterRole")
     assert cluster_role["metadata"]["name"] == f"{CONTROLLER_NAME}.{SYSTEM_NAMESPACE}"
     rules = {tuple(rule["resources"]): rule["verbs"] for rule in cluster_role["rules"]}
-    assert rules[("userbindings",)] == ["get", "list", "watch"]
-    assert ("userbindings/status",) not in rules
+    for plural in ("usersyncs", "groupsyncs", "rolesyncs"):
+        assert rules[(plural,)] == ["get", "list", "watch"]
+        assert (f"{plural}/status",) not in rules
     assert ("certificates",) not in rules
     assert ("secrets",) not in rules
     assert "delete" in rules[("certificaterequests",)]

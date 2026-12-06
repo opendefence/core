@@ -4,7 +4,7 @@ from cloudcoil.admission import AdmissionDenied, AdmissionRequest
 from cloudcoil.controller import Context, Controller, ResourceKey
 from cloudcoil.errors import ResourceNotFound
 
-from lib_opendefence_core.models.v1alpha1 import Group, Invite, Role, User
+from lib_opendefence_core.models.v1alpha1 import Group, GroupSync, Invite, Role, User
 from opendefence_core.k8s_controller.controllers._events import recorder
 from opendefence_core.k8s_controller.controllers._refs import (
     inspect_parent_chain,
@@ -16,6 +16,7 @@ from opendefence_core.k8s_controller.controllers._refs import (
     resolve_optional_ref,
     resolve_refs,
 )
+from opendefence_core.k8s_controller.controllers._syncs import observe_syncs, report_integrations_synced, requeue_named
 
 groups = Controller(Group, name="groups", events=recorder("groups"))
 
@@ -68,7 +69,9 @@ async def _deny_delete_while_named(request: AdmissionRequest[Group]) -> None:
 @groups.reconcile()
 @reported
 async def reconcile_group(group: Group, ctx: Context[Group]) -> None:
-    """Write resolved parent, manager, and role UIDs, waiting for missing targets."""
+    """Write the GroupSync states and resolved parent, manager, and role UIDs, waiting for missing targets."""
+    syncs = ctx.cached(GroupSync).list(all_namespaces=True)
+    report_integrations_synced(ctx, observe_syncs(group, syncs, lambda sync: sync.spec.group_ref))
 
     async def get(name: str) -> Group | None:
         return ctx.cached(Group).get(name)
@@ -107,3 +110,9 @@ def role_changed(role: Role) -> list[ResourceKey]:
     if not groups.ready:
         return []
     return referrers_of(groups.cached(Group).list(), lambda obj: obj.spec.assigned_roles, role)
+
+
+@groups.watch(GroupSync)
+def group_sync_changed(sync: GroupSync) -> list[ResourceKey]:
+    """Requeue the Group that this GroupSync names."""
+    return requeue_named(groups, Group, sync.spec.group_ref)
