@@ -571,6 +571,92 @@ spec:
                         x-kubernetes-list-map-keys:
                         - name
                         x-kubernetes-list-type: map
+                      httpsPorts:
+                        description: TLS ports of Traefik to claim. Each one serves
+                          a Service as the origin https://<domain>:<publicPort>.
+                        items:
+                          description: A TLS port of Traefik that serves a Service
+                            in the integration namespace as its own origin.
+                          properties:
+                            name:
+                              description: Name of this port, unique in the integration.
+                              maxLength: 63
+                              minLength: 1
+                              title: Name
+                              type: string
+                            publicPort:
+                              description: Port that clients connect to, at https://<domain>:<publicPort>.
+                                It must be one of the TLS ports of base. No other
+                                integration can list it.
+                              maximum: 65535
+                              minimum: 1024
+                              title: Publicport
+                              type: integer
+                            service:
+                              description: Name of the Service in the integration
+                                namespace that gets every request on the port.
+                              maxLength: 63
+                              minLength: 1
+                              title: Service
+                              type: string
+                            port:
+                              description: Port of the Service.
+                              maximum: 65535
+                              minimum: 1
+                              title: Port
+                              type: integer
+                            backendTLS:
+                              description: TLS to the Service. Unset sends plain HTTP.
+                              properties:
+                                caSecret:
+                                  description: Secret in the integration namespace
+                                    whose ca.crt verifies the backend certificate.
+                                    The certificate must name <service>.<namespace>.svc.
+                                  maxLength: 253
+                                  minLength: 1
+                                  title: Casecret
+                                  type: string
+                              required:
+                              - caSecret
+                              title: IntegrationBackendTLS
+                              type: object
+                              default: null
+                              nullable: true
+                            clientCert:
+                              default: None
+                              description: Required makes the TLS handshake demand
+                                a platform client certificate, and forwards the verified
+                                certificate in the X-Forwarded-Tls-Client-Cert header.
+                                Traefik does not check revocation.
+                              enum:
+                              - None
+                              - Required
+                              title: Clientcert
+                              type: string
+                            tls:
+                              default: Terminate
+                              description: 'Terminate ends TLS in Traefik. Passthrough
+                                sends the TLS stream to the Service unopened, routed
+                                by the SNI <domain>: the Service presents a certificate
+                                for <domain> and sees any client certificate itself.
+                                Passthrough cannot set backendTLS or clientCert.'
+                              enum:
+                              - Terminate
+                              - Passthrough
+                              title: Tls
+                              type: string
+                          required:
+                          - name
+                          - publicPort
+                          - service
+                          - port
+                          title: IntegrationHttpsPort
+                          type: object
+                        title: Httpsports
+                        type: array
+                        x-kubernetes-list-map-keys:
+                        - name
+                        x-kubernetes-list-type: map
                     title: IntegrationIngress
                     type: object
                 title: IntegrationNetwork

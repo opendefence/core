@@ -25,13 +25,20 @@ from lib_opendefence_core.models.v1alpha1 import (
     is_synced,
 )
 from lib_opendefence_core.models.v1alpha1.integration import (
+    IntegrationBackendTLS,
     IntegrationHttpRoute,
+    IntegrationHttpsPort,
     IntegrationPort,
 )
 from opendefence_core.k8s_operator.config import get_operator_config
 from opendefence_core.k8s_operator.controllers import groups, integrations, invites, users
 from opendefence_core.k8s_operator.controllers._refs import referrers_of, resolve_refs
-from opendefence_core.k8s_operator.controllers._routes import IngressRoute, Middleware
+from opendefence_core.k8s_operator.controllers._routes import (
+    IngressRoute,
+    IngressRouteTCP,
+    Middleware,
+    ServersTransport,
+)
 from opendefence_core.k8s_operator.controllers.groups import manager_changed, parent_group_changed, reconcile_group
 from opendefence_core.k8s_operator.controllers.groups import role_changed as group_role_changed
 from opendefence_core.k8s_operator.controllers.integrations import backend_changed, reconcile_integration
@@ -300,11 +307,129 @@ async def test_reconcile_integration_deletes_dropped_routes() -> None:
         traefik(IngressRoute, "other-app", "other"),
     ]
     strips = [traefik(Middleware, "matrix-strip-00000000", "matrix")]
-    clients: dict[type[Resource], FakeClient[Any]] = {IngressRoute: FakeClient(routes), Middleware: FakeClient(strips)}
-    ctx = FakeContext({IngressRoute: FakeCache(routes), Middleware: FakeCache(strips)}, clients)
+    transports = [traefik(ServersTransport, "matrix-tls-8443", "matrix")]
+    tcp_routes = [traefik(IngressRouteTCP, "matrix-tls-9443", "matrix")]
+    clients: dict[type[Resource], FakeClient[Any]] = {
+        IngressRoute: FakeClient(routes),
+        IngressRouteTCP: FakeClient(tcp_routes),
+        Middleware: FakeClient(strips),
+        ServersTransport: FakeClient(transports),
+    }
+    caches: dict[type[Resource], FakeCache[Any]] = {
+        IngressRoute: FakeCache(routes),
+        IngressRouteTCP: FakeCache(tcp_routes),
+        Middleware: FakeCache(strips),
+        ServersTransport: FakeCache(transports),
+    }
+    ctx = FakeContext(caches, clients)
     await reconcile_integration(integration, cast(Context[Integration], ctx))
     assert clients[IngressRoute].deleted == [("matrix", "matrix-app")]
     assert clients[Middleware].deleted == [("matrix", "matrix-strip-00000000")]
+    assert clients[ServersTransport].deleted == [("matrix", "matrix-tls-8443")]
+    assert clients[IngressRouteTCP].deleted == [("matrix", "matrix-tls-9443")]
+
+
+def _traefik_service(*entrypoints: str) -> Service:
+    """Traefik's Service, with a port named after each entrypoint."""
+    return Service.model_validate(
+        {
+            "metadata": {"name": "traefik", "namespace": "traefik-system", "uid": uid("traefik")},
+            "spec": {"ports": [{"name": name, "port": 1024 + index} for index, name in enumerate(entrypoints)]},
+        }
+    )
+
+
+async def test_reconcile_integration_routes_https_ports() -> None:
+    """Each HTTPS port gets an IngressRoute on its entrypoint. A TLS backend gets a ServersTransport that verifies it.
+
+    A required client certificate uses the mTLS options and forwards the certificate, on the Public hostname.
+    """
+    integration = make_integration("kanidm")
+    integration.spec.network.ingress.https_ports = [
+        IntegrationHttpsPort(
+            name="https",
+            public_port=8443,
+            service="kanidm",
+            port=8443,
+            backend_tls=IntegrationBackendTLS(ca_secret="kanidm-tls"),
+            client_cert="Required",
+        ),
+        IntegrationHttpsPort(name="web", public_port=9443, service="web", port=8080),
+    ]
+    ctx = FakeContext({Service: FakeCache([_traefik_service("web", "websecure", "tls-8443", "tls-9443")])})
+    await reconcile_integration(integration, cast(Context[Integration], ctx))
+    transport, mtls, plain = ctx.ensured
+    assert (transport.kind, transport.name, transport.namespace) == ("ServersTransport", "kanidm-tls-8443", "kanidm")
+    assert cast(Any, transport)["spec"] == {
+        "serverName": "kanidm.kanidm.svc",
+        "rootCAs": [{"secret": "kanidm-tls"}],  # pragma: allowlist secret - a Secret name
+    }
+    assert (mtls.kind, mtls.name, mtls.namespace) == ("IngressRoute", "kanidm-tls-8443", "kanidm")
+    assert cast(Any, mtls)["spec"] == {
+        "entryPoints": ["tls-8443"],
+        "routes": [
+            {
+                "kind": "Rule",
+                "match": "Host(`local-dev.opendefence.fi`)",
+                "middlewares": [
+                    {"name": "strip-identity-headers", "namespace": "traefik-system"},
+                    {"name": "pass-client-cert", "namespace": "traefik-system"},
+                    {"name": "hsts", "namespace": "traefik-system"},
+                ],
+                "services": [
+                    {"name": "kanidm", "port": 8443, "scheme": "https", "serversTransport": "kanidm-tls-8443"}
+                ],
+            }
+        ],
+        "tls": {"options": {"name": "core-mtls", "namespace": "traefik-system"}},
+    }
+    assert cast(Any, plain)["spec"] == {
+        "entryPoints": ["tls-9443"],
+        "routes": [
+            {
+                "kind": "Rule",
+                "match": "Host(`local-dev.opendefence.fi`)",
+                "middlewares": [
+                    {"name": "strip-identity-headers", "namespace": "traefik-system"},
+                    {"name": "hsts", "namespace": "traefik-system"},
+                ],
+                "services": [{"name": "web", "port": 8080}],
+            }
+        ],
+        "tls": {},
+    }
+    assert (PORTS_READY_CONDITION, True, "Opened", "") in ctx.conditions
+
+
+async def test_reconcile_integration_passes_tls_through() -> None:
+    """A passthrough HTTPS port gets only an IngressRouteTCP that sends the TLS stream for the domain to its Service."""
+    integration = make_integration("kanidm")
+    integration.spec.network.ingress.https_ports = [
+        IntegrationHttpsPort(name="https", public_port=8443, service="kanidm", port=8443, tls="Passthrough")
+    ]
+    ctx = FakeContext({Service: FakeCache([_traefik_service("tls-8443")])})
+    await reconcile_integration(integration, cast(Context[Integration], ctx))
+    (route,) = ctx.ensured
+    assert (route.kind, route.name, route.namespace) == ("IngressRouteTCP", "kanidm-tls-8443", "kanidm")
+    assert cast(Any, route)["spec"] == {
+        "entryPoints": ["tls-8443"],
+        "routes": [{"match": "HostSNI(`local-dev.opendefence.fi`)", "services": [{"name": "kanidm", "port": 8443}]}],
+        "tls": {"passthrough": True},
+    }
+    assert (PORTS_READY_CONDITION, True, "Opened", "") in ctx.conditions
+
+
+@pytest.mark.parametrize("cached", [[], [_traefik_service("web", "websecure")]])
+async def test_reconcile_integration_waits_for_a_tls_entrypoint(cached: list[Service]) -> None:
+    """An HTTPS port whose entrypoint Traefik's Service lacks, or with no Traefik Service, is reported."""
+    integration = make_integration("kanidm")
+    integration.spec.network.ingress.https_ports = [
+        IntegrationHttpsPort(name="https", public_port=8443, service="kanidm", port=8443)
+    ]
+    ctx = FakeContext({Service: FakeCache(cached)})
+    with pytest.raises(Wait):
+        await reconcile_integration(integration, cast(Context[Integration], ctx))
+    assert ctx.conditions[-1][:3] == (PORTS_READY_CONDITION, False, "EntrypointNotFound")
 
 
 async def test_integration_does_not_delete_replaced_role() -> None:

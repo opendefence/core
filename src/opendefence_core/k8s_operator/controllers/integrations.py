@@ -1,6 +1,7 @@
 """Integration controller: write extra roles, routes and port Services, and delete the ones no longer listed."""
 
 import re
+from collections.abc import Iterator
 from contextlib import suppress
 
 from cloudcoil.admission import AdmissionDenied, AdmissionRequest
@@ -24,15 +25,22 @@ from opendefence_core.k8s_operator.controllers._ports import MAX_PORT_RANGE, por
 from opendefence_core.k8s_operator.controllers._refs import mark_resolved
 from opendefence_core.k8s_operator.controllers._routes import (
     IngressRoute,
+    IngressRouteTCP,
     Middleware,
+    ServersTransport,
     covers,
     owned_path,
     requestable,
     route_resources,
+    tls_entrypoint,
 )
+from opendefence_core.naming import TRAEFIK_NAMESPACE, TRAEFIK_SERVICE
 
 integrations = Controller(
-    Integration, name="integrations", owns=(Role, IngressRoute, Middleware, Service), events=recorder("integrations")
+    Integration,
+    name="integrations",
+    owns=(Role, IngressRoute, IngressRouteTCP, Middleware, ServersTransport, Service),
+    events=recorder("integrations"),
 )
 
 
@@ -93,27 +101,25 @@ async def validate_integration_ports(request: AdmissionRequest[Integration]) -> 
     """Reject a port range that is not valid, and a public port that is listed twice or that another Integration lists.
 
     One Integration can list the same number on TCP and on UDP. A number that another Integration lists is taken on
-    both protocols.
+    both protocols. An HTTPS port is a TCP port: Traefik listens on it on the node, as a port Service can.
     """
     obj = request.resource
     if obj is None:
         return
     ports = obj.spec.network.ingress.ports
+    https_ports = obj.spec.network.ingress.https_ports
     old = request.old_resource
-    if old is not None and old.spec.network.ingress.ports == ports:
+    if old is not None and (old.spec.network.ingress.ports, old.spec.network.ingress.https_ports) == (
+        ports,
+        https_ports,
+    ):
         return  # Other writes leave the ports alone
+    _check_port_shapes(obj)
     wanted: set[tuple[str, int]] = set()
-    for port in ports:
-        numbers = public_numbers(port)
-        if not 0 < len(numbers) <= MAX_PORT_RANGE or port.port + len(numbers) - 1 > 65535:
-            raise AdmissionDenied(
-                f"Port {port.name} needs a range of 1 to {MAX_PORT_RANGE} ports that ends at or below port 65535",
-                reason="InvalidPortRange",
-            )
-        for number in numbers:
-            if (port.protocol, number) in wanted:
-                raise AdmissionDenied(f"{port.protocol} port {number} is listed twice", reason="PortTaken")
-            wanted.add((port.protocol, number))
+    for protocol, number in _public_ports(obj):
+        if (protocol, number) in wanted:
+            raise AdmissionDenied(f"{protocol} port {number} is listed twice", reason="PortTaken")
+        wanted.add((protocol, number))
     if not wanted:
         return
     wanted_numbers = {number for _, number in wanted}
@@ -121,13 +127,43 @@ async def validate_integration_ports(request: AdmissionRequest[Integration]) -> 
     async for other in await client.list():
         if other.name == obj.name:
             continue
-        for taken in other.spec.network.ingress.ports:
-            for number in public_numbers(taken):
-                if number in wanted_numbers:
-                    raise AdmissionDenied(
-                        f"Port {number} is taken by integration {other.name}",
-                        reason="PortTaken",
-                    )
+        for _, number in _public_ports(other):
+            if number in wanted_numbers:
+                raise AdmissionDenied(
+                    f"Port {number} is taken by integration {other.name}",
+                    reason="PortTaken",
+                )
+
+
+def _check_port_shapes(integration: Integration) -> None:
+    """Reject a port range that is not valid, and a passthrough HTTPS port that sets backendTLS or clientCert.
+
+    Traefik does not open a passed-through TLS stream, so it can neither verify the backend nor demand a certificate.
+    """
+    ingress = integration.spec.network.ingress
+    for port in ingress.ports:
+        numbers = public_numbers(port)
+        if not 0 < len(numbers) <= MAX_PORT_RANGE or port.port + len(numbers) - 1 > 65535:
+            raise AdmissionDenied(
+                f"Port {port.name} needs a range of 1 to {MAX_PORT_RANGE} ports that ends at or below port 65535",
+                reason="InvalidPortRange",
+            )
+    for https_port in ingress.https_ports:
+        if https_port.tls == "Passthrough" and (https_port.backend_tls or https_port.client_cert == "Required"):
+            raise AdmissionDenied(
+                f"HTTPS port {https_port.name} passes TLS through, so it cannot set backendTLS or clientCert",
+                reason="PassthroughConflict",
+            )
+
+
+def _public_ports(integration: Integration) -> Iterator[tuple[str, int]]:
+    """The protocol and number of each public port that the Integration lists. An HTTPS port is on TCP."""
+    ingress = integration.spec.network.ingress
+    for port in ingress.ports:
+        for number in public_numbers(port):
+            yield port.protocol, number
+    for https_port in ingress.https_ports:
+        yield "TCP", https_port.public_port
 
 
 @integrations.validate(operations=("CREATE", "UPDATE"))
@@ -193,7 +229,10 @@ async def _delete_unwanted(
 
 
 async def _open_ports(integration: Integration, ctx: Context[Integration]) -> None:
-    """Write the Services for the Integration's public ports, and report the result in status."""
+    """Write the Services for the Integration's public ports, and report the result in status.
+
+    An HTTPS port is open once Traefik's Service has the port of its entrypoint, which base adds.
+    """
     services, missing = port_services(integration, ctx.cached(Service), get_operator_config().port_service_type)
     # A dropped Service goes first, because it can hold a port that another Service now needs
     await _delete_unwanted(ctx, Service, integration, {service.name for service in services})
@@ -203,6 +242,15 @@ async def _open_ports(integration: Integration, ctx: Context[Integration]) -> No
         message = f"No backend Service port for: {', '.join(missing)}"
         ctx.condition(PORTS_READY_CONDITION, False, reason="BackendNotFound", message=message)
         raise Wait("BackendNotFound", message, after=60)
+    traefik = ctx.cached(Service).get(TRAEFIK_SERVICE, TRAEFIK_NAMESPACE)
+    entrypoints = {port.name for port in traefik.spec.ports or []} if traefik and traefik.spec else set()
+    closed = [
+        port.name for port in integration.spec.network.ingress.https_ports if tls_entrypoint(port) not in entrypoints
+    ]
+    if closed:
+        message = f"No TLS port of Traefik for: {', '.join(closed)}"
+        ctx.condition(PORTS_READY_CONDITION, False, reason="EntrypointNotFound", message=message)
+        raise Wait("EntrypointNotFound", message, after=60)
     ctx.condition(PORTS_READY_CONDITION, True, reason="Opened")
 
 
@@ -221,8 +269,8 @@ async def reconcile_integration(integration: Integration, ctx: Context[Integrati
     resources = route_resources(integration, get_core_config().domain)
     for resource in resources:
         await ctx.ensure(resource)
-    # Routes go before the Middlewares that they name
-    for kind in (IngressRoute, Middleware):
+    # Routes go before the Middlewares and ServersTransports that they name
+    for kind in (IngressRoute, IngressRouteTCP, Middleware, ServersTransport):
         await _delete_unwanted(ctx, kind, integration, {item.name for item in resources if isinstance(item, kind)})
     await _open_ports(integration, ctx)
     mark_resolved(ctx)

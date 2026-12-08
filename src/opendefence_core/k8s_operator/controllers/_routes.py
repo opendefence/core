@@ -1,4 +1,4 @@
-"""Traefik routes for the HTTP paths that an Integration lists."""
+"""Traefik routes for the HTTP paths and the HTTPS ports that an Integration lists."""
 
 import re
 from hashlib import sha256
@@ -7,6 +7,7 @@ from typing import Any
 from cloudcoil.resources import Unstructured, get_dynamic_resource
 
 from lib_opendefence_core.models.v1alpha1 import Integration
+from lib_opendefence_core.models.v1alpha1.integration import IntegrationHttpsPort
 from opendefence_core.naming import (
     DENY_MIDDLEWARE,
     HSTS_MIDDLEWARE,
@@ -17,7 +18,9 @@ from opendefence_core.naming import (
 )
 
 IngressRoute = get_dynamic_resource("IngressRoute", "traefik.io/v1alpha1")
+IngressRouteTCP = get_dynamic_resource("IngressRouteTCP", "traefik.io/v1alpha1")
 Middleware = get_dynamic_resource("Middleware", "traefik.io/v1alpha1")
+ServersTransport = get_dynamic_resource("ServersTransport", "traefik.io/v1alpha1")
 
 # Hostname prefix, shared middlewares, and TLS of each route host
 _HOSTS: dict[str, tuple[str, tuple[str, ...], dict[str, Any]]] = {
@@ -67,6 +70,61 @@ def _match(host: str, path: str) -> str:
     return f"Host(`{host}`) && {paths}{regex}"
 
 
+def tls_entrypoint(port: IntegrationHttpsPort) -> str:
+    """Name of the Traefik entrypoint that base opens for the port's public port."""
+    return f"tls-{port.public_port}"
+
+
+def _https_port_resources(integration: Integration, port: IntegrationHttpsPort, domain: str) -> list[Unstructured]:
+    """The IngressRoute that sends every request on the port to its Service, after its ServersTransport if any.
+
+    A required client certificate takes the TLS options and middlewares of the App host, on the Public hostname.
+    Passthrough gives one IngressRouteTCP instead, which sends the TLS stream for the SNI <domain> to the Service.
+    """
+    name = f"{integration.name}-{tls_entrypoint(port)}"
+    if port.tls == "Passthrough":
+        route = {"match": f"HostSNI(`{domain}`)", "services": [{"name": port.service, "port": port.port}]}
+        return [
+            IngressRouteTCP.model_validate(
+                {
+                    "metadata": {"name": name, "namespace": integration.name},
+                    "spec": {"entryPoints": [tls_entrypoint(port)], "routes": [route], "tls": {"passthrough": True}},
+                }
+            )
+        ]
+    _, middlewares, tls = _HOSTS["App" if port.client_cert == "Required" else "Public"]
+    service: dict[str, Any] = {"name": port.service, "port": port.port}
+    resources: list[Unstructured] = []
+    if port.backend_tls:
+        resources.append(
+            ServersTransport.model_validate(
+                {
+                    "metadata": {"name": name, "namespace": integration.name},
+                    "spec": {
+                        "serverName": f"{port.service}.{integration.name}.svc",
+                        "rootCAs": [{"secret": port.backend_tls.ca_secret}],
+                    },
+                }
+            )
+        )
+        service |= {"scheme": "https", "serversTransport": name}
+    rule = {
+        "kind": "Rule",
+        "match": f"Host(`{domain}`)",
+        "middlewares": [{"name": middleware, "namespace": TRAEFIK_NAMESPACE} for middleware in middlewares],
+        "services": [service],
+    }
+    resources.append(
+        IngressRoute.model_validate(
+            {
+                "metadata": {"name": name, "namespace": integration.name},
+                "spec": {"entryPoints": [tls_entrypoint(port)], "routes": [rule], "tls": tls},
+            }
+        )
+    )
+    return resources
+
+
 def _strip_name(integration: Integration, prefix: str) -> str:
     """Name of the Middleware that strips this prefix. It stays the same when routes move."""
     return f"{integration.name}-strip-{sha256(prefix.encode()).hexdigest()[:8]}"
@@ -77,6 +135,7 @@ def route_resources(integration: Integration, domain: str) -> list[Unstructured]
 
     Each distinct stripPrefix gets one Middleware. Each host that has routes gets one IngressRoute.
     Each blocked path gets one more rule that denies the request.
+    Each HTTPS port gets one IngressRoute, after a ServersTransport when the backend serves TLS.
     """
     http_routes = integration.spec.network.ingress.http_routes
     resources = [
@@ -111,4 +170,6 @@ def route_resources(integration: Integration, domain: str) -> list[Unstructured]
                     }
                 )
             )
+    for port in integration.spec.network.ingress.https_ports:
+        resources += _https_port_resources(integration, port, domain)
     return resources

@@ -132,7 +132,29 @@ rules:
 - apiGroups:
   - traefik.io
   resources:
+  - ingressroutetcps
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - watch
+- apiGroups:
+  - traefik.io
+  resources:
   - middlewares
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - watch
+- apiGroups:
+  - traefik.io
+  resources:
+  - serverstransports
   verbs:
   - create
   - delete
