@@ -4,7 +4,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { HelpCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useRequireSuperadmin } from "@/hooks/auth/useRequireSuperadmin";
+import { useRequireAdmin } from "@/hooks/auth/useRequireAdmin";
 import { Forbidden } from "@/components/Forbidden";
 import { TypeConfirmationModal } from "@/components/ConfirmationModals";
 import { useTranslation } from "react-i18next";
@@ -22,13 +22,13 @@ export const Route = createFileRoute("/manage-users")({
 });
 
 function ManageUsersPage() {
-  const [administratorsOpen, setAdministratorsOpen] = useState(true);
+  const [adminsOpen, setAdminsOpen] = useState(true);
   const [fightersOpen, setFightersOpen] = useState(false);
   const {
     callsign,
     isLoading: userTypeLoading,
     allowed,
-  } = useRequireSuperadmin({
+  } = useRequireAdmin({
     noCallsign: "manageUsers.messages.noCandidateFound",
     forbidden: "manageUsers.forbidden",
   });
@@ -39,7 +39,7 @@ function ManageUsersPage() {
   const { t } = useTranslation();
 
   const {
-    administrators,
+    admins,
     fighters,
     isLoading,
     selectedUser,
@@ -78,14 +78,14 @@ function ManageUsersPage() {
     confirmBulkAction,
   } = useUserManagement({ currentCallsign: callsign });
 
-  const handleAdministratorsOpen = (open: boolean) => {
-    setAdministratorsOpen(open);
+  const handleAdminsOpen = (open: boolean) => {
+    setAdminsOpen(open);
     if (open) setFightersOpen(false);
   };
 
   const handleFightersOpen = (open: boolean) => {
     setFightersOpen(open);
-    if (open) setAdministratorsOpen(false);
+    if (open) setAdminsOpen(false);
   };
 
   if (!userTypeLoading && !allowed) {
@@ -162,12 +162,12 @@ function ManageUsersPage() {
       )}
 
       <UserList
-        testIdPrefix="administrators-list"
-        title={t("manageUsers.administrators")}
-        users={administrators}
-        open={administratorsOpen}
-        onOpenChange={handleAdministratorsOpen}
-        emptyMessage={t("manageUsers.noAdministrators")}
+        testIdPrefix="admins-list"
+        title={t("manageUsers.admins")}
+        users={admins}
+        open={adminsOpen}
+        onOpenChange={handleAdminsOpen}
+        emptyMessage={t("manageUsers.noAdmins")}
         bulkMode={bulkMode}
         selectedUsers={selectedUsers}
         currentCallsign={callsign}
@@ -201,7 +201,7 @@ function ManageUsersPage() {
         onChanged={refetch}
         isAdmin={selectedUser ? isAdmin(selectedUser) : false}
         isCurrentUser={selectedUser ? isCurrentUser(selectedUser) : false}
-        administratorsCount={administrators.length}
+        adminsCount={admins.length}
         isLoading={isMutating}
         onPromote={handlePromoteClick}
         onDemote={handleDemoteClick}

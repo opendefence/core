@@ -16,9 +16,10 @@ This repository holds OpenDefence core: a cloudcoil controller and a FastAPI RES
 
 ## Conventions
 
-- Every deployment is new. No deployment lives long, so no existing certificates, databases, or resources need compatibility. Do not add migrations or upgrade paths for changes in this repository.
+- Use the terms in `GLOSSARY.md`. Read `docs/adr/` before a design change.
+- Every instance is new. No instance lives long, so no existing certificates, databases, or resources need compatibility. Do not add migrations or upgrade paths for changes in this repository.
 - Never edit the generated manifests by hand. After changing models, controllers, webhooks, or `RBACRule`s, run `task build:manifests`; `tests/test_render.py` and `task build:manifests:check` fail while the files are stale.
-- Every CRD field needs a description (a test checks this). Refer to other platform objects by name with `ObjectRef` and resolve them with the `_refs.py` helpers. Condition types are constants in the models.
+- Every CRD field needs a description (a test checks this). Refer to other platform resources by name with `ObjectRef` and resolve them with the `_refs.py` helpers. Condition types are constants in the models.
 - The API speaks camelCase JSON through `ApiModel`. Routes live under `/api/v3` and get their configuration from `get_core_config()` or `get_api_config()`, never from a module-level instance.
 - The controller only gains permissions through `RBACRule` in `k8s_controller/app.py`; the API's RBAC is hand-written in `manifests/api/rbac.yaml`. Keep both least-privilege.
 - The image is `ghcr.io/opendefence/core` and the Zarf package `core` is published under `oci://ghcr.io/opendefence/packages`. They share version tags, so they must stay in separate repositories.
@@ -28,7 +29,7 @@ This repository holds OpenDefence core: a cloudcoil controller and a FastAPI RES
 - Use the [`ponytail`](https://github.com/DietrichGebert/ponytail) skill for all coding work.
 - Ensure pre-commit checks are enabled the local clone. `uv run --locked prek install` will do it, this installs the basic pre-commit checks.
 - Run `uv run --locked prek run --all-files` regularly. Run it before pushing or creating a PR when those actions are authorized.
-- Run `ponytail-audit` before every commit. Fix findings caused by the staged change before committing.
+- Run `ponytail-review` on the staged change before every commit. Fix its findings before committing.
 - Never modify `*.drawio.svg` files. People edit these diagrams in draw.io. When a change makes a diagram incorrect, tell the user which boxes, arrows, and labels to change.
 - Write all documentation in Simplified Technical English (STE). Use short, active sentences and consistent terms. Give one instruction per sentence. Preserve exact commands and identifiers.
 

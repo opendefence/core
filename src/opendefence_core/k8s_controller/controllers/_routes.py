@@ -19,8 +19,8 @@ from opendefence_core.naming import (
 IngressRoute = get_dynamic_resource("IngressRoute", "traefik.io/v1alpha1")
 Middleware = get_dynamic_resource("Middleware", "traefik.io/v1alpha1")
 
-# Hostname prefix, shared middlewares, and TLS of each route host
-_HOSTS: dict[str, tuple[str, tuple[str, ...], dict[str, Any]]] = {
+# Domain prefix, shared middlewares, and TLS of each domain
+_DOMAINS: dict[str, tuple[str, tuple[str, ...], dict[str, Any]]] = {
     "Public": ("", (STRIP_IDENTITY_HEADERS_MIDDLEWARE, HSTS_MIDDLEWARE), {}),
     "App": (
         "app.",
@@ -75,7 +75,7 @@ def _strip_name(integration: Integration, prefix: str) -> str:
 def route_resources(integration: Integration, domain: str) -> list[Unstructured]:
     """The Traefik objects for the Integration's routes, in its namespace: strip Middlewares, then IngressRoutes.
 
-    Each distinct stripPrefix gets one Middleware. Each host that has routes gets one IngressRoute.
+    Each distinct stripPrefix gets one Middleware. Each domain that has routes gets one IngressRoute.
     Each blocked path gets one more rule that denies the request.
     """
     http_routes = integration.spec.network.ingress.http_routes
@@ -89,11 +89,11 @@ def route_resources(integration: Integration, domain: str) -> list[Unstructured]
         for prefix in sorted({route.strip_prefix for route in http_routes if route.strip_prefix})
     ]
     deny = {"name": DENY_MIDDLEWARE, "namespace": TRAEFIK_NAMESPACE}
-    for host, (prefix, middlewares, tls) in _HOSTS.items():
+    for route_domain, (prefix, middlewares, tls) in _DOMAINS.items():
         shared = [{"name": name, "namespace": TRAEFIK_NAMESPACE} for name in middlewares]
         rules: list[dict[str, Any]] = []
         for route in http_routes:
-            if route.host != host:
+            if route.domain != route_domain:
                 continue
             rule = {"kind": "Rule", "services": [{"name": route.service, "port": route.port}]}
             strip = [{"name": _strip_name(integration, route.strip_prefix)}] if route.strip_prefix else []
@@ -106,7 +106,10 @@ def route_resources(integration: Integration, domain: str) -> list[Unstructured]
             resources.append(
                 IngressRoute.model_validate(
                     {
-                        "metadata": {"name": f"{integration.name}-{host.lower()}", "namespace": integration.name},
+                        "metadata": {
+                            "name": f"{integration.name}-{route_domain.lower()}",
+                            "namespace": integration.name,
+                        },
                         "spec": {"entryPoints": ["websecure"], "routes": rules, "tls": tls},
                     }
                 )

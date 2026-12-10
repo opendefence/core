@@ -73,7 +73,7 @@ function RootLayout() {
     ENROLLMENT_PATHS.includes(location.pathname) ||
     location.pathname === "/approve-user";
 
-  const isProductPage = location.pathname.startsWith("/product/");
+  const isIntegrationPage = location.pathname.startsWith("/integration/");
 
   useEffect(() => {
     if (!userTypeLoading && isValidUser) {
@@ -88,7 +88,7 @@ function RootLayout() {
         location.pathname.startsWith(path),
       );
 
-      if (isAdminPath && isAppOrigin() && userType !== "superadmin") {
+      if (isAdminPath && isAppOrigin() && userType !== "admin") {
         toast.error(t("common.forbiddenAdminAccess"));
         navigate({ to: "/" });
       }
@@ -145,11 +145,11 @@ function RootLayout() {
         <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
           <main className="flex-1 overflow-y-auto flex flex-col">
             <div
-              className={`flex-1 ${isProductPage ? "p-2 md:p-4" : "p-4 md:p-8"}`}
+              className={`flex-1 ${isIntegrationPage ? "p-2 md:p-4" : "p-4 md:p-8"}`}
             >
               <Outlet />
             </div>
-            {!isProductPage && (
+            {!isIntegrationPage && (
               <Footer onMtlsInfoClick={() => setMtlsModalOpen(true)} />
             )}
           </main>

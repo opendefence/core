@@ -4,10 +4,10 @@ import { useTranslation } from "react-i18next";
 import { granting, useGroups } from "@/api/groups";
 import {
   isProtected,
-  SUPERADMIN_ROLE,
+  ADMIN_ROLE,
   useCreateRole,
   useDeleteRole,
-  useRoleMembers,
+  useRoleHolders,
   useRoles,
   type Role,
 } from "@/api/roles";
@@ -17,7 +17,7 @@ import {
   useGiveUserRole,
   useTakeUserRole,
 } from "@/api/users";
-import { useRequireSuperadmin } from "@/hooks/auth/useRequireSuperadmin";
+import { useRequireAdmin } from "@/hooks/auth/useRequireAdmin";
 
 export function useRoleManagement() {
   const { t } = useTranslation();
@@ -26,7 +26,7 @@ export function useRoleManagement() {
     callsign,
     isLoading: userTypeLoading,
     allowed,
-  } = useRequireSuperadmin({
+  } = useRequireAdmin({
     noCallsign: "manageRoles.messages.noCallsign",
     forbidden: "manageRoles.forbidden",
   });
@@ -44,7 +44,7 @@ export function useRoleManagement() {
     data: holders,
     isLoading: isLoadingHolders,
     refetch: refetchHolders,
-  } = useRoleMembers(selectedRole?.id);
+  } = useRoleHolders(selectedRole?.id);
 
   const failed = (key: string) => (error: Error) =>
     toast.error(t(key, { error: error.message }));
@@ -119,7 +119,7 @@ export function useRoleManagement() {
     takeRole: (userId: string) => {
       const holder = holders?.find((user) => user.id === userId);
       if (!selectedRole || !holder) return;
-      if (selectedRole.name === SUPERADMIN_ROLE) {
+      if (selectedRole.name === ADMIN_ROLE) {
         if (isSelf(holder, callsign)) {
           toast.error(t("manageRoles.messages.cannotTakeOwn"));
           return;

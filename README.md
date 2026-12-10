@@ -1,7 +1,7 @@
 # core
 
 OpenDefence core: the controller, REST API, CRDs, and Traefik middlewares of the
-operational platform. It runs on top of the operators from
+operational platform. It runs on top of the cluster services from
 [opendefence/base](https://github.com/opendefence/base) and produces:
 
 - the Zarf package `oci://ghcr.io/opendefence/packages/core:<version>`;
@@ -58,14 +58,14 @@ curl --cacert public-root-ca.pem https://local-dev.opendefence.fi/api/v3/health
 ```
 
 `https://app.local-dev.opendefence.fi/` serves the UI and the rest of the API.
-It requires a user client certificate. The name also resolves to 127.0.0.1:
+It requires a user certificate. The name also resolves to 127.0.0.1:
 
 ```sh
 curl --cacert public-root-ca.pem --cert user.pem --key user.key \
   https://app.local-dev.opendefence.fi/api/v3/users/me
 ```
 
-A new deployment has no users. Create the first administrator's invite:
+A new instance has no users. Create the first admin's invite:
 
 ```sh
 uv run --locked opendefence_core api invite
@@ -73,31 +73,34 @@ uv run --locked opendefence_core api invite
 
 Open `https://local-dev.opendefence.fi/login?code=<code>` and choose a
 callsign. The invite is single-use and approves itself, so no second
-administrator is needed. Download the certificate and import it into your
+admin is needed. Download the certificate and import it into your
 browser. Then open `https://app.local-dev.opendefence.fi/`.
 
-Try the platform objects with the examples:
+Try the platform resources with the examples.
+The example UserSync is in the namespace `tak`. Create this namespace first:
 
 ```sh
+kubectl create namespace tak
 kubectl apply -f examples/demo.yaml -f examples/invites/
 kubectl patch user <name> --type merge --patch-file examples/users/approve.yaml
 ```
 
 ## How it works
 
-Users, Groups, Roles, Invites, and Integrations are cluster-scoped; UserBindings are
-namespaced. Objects reference each other by name (`assignedRoles`, `assignedGroups`,
+Users, Groups, Roles, Invites, and Integrations are cluster-scoped. UserSyncs,
+GroupSyncs, and RoleSyncs are namespaced. Objects reference each other by name (`assignedRoles`, `assignedGroups`,
 `assignedParent`, `assignedManagers`), and the controller resolves the names to UIDs in
 their status, reporting `ReferencesResolved`. Enrollment generates the resource
 name. The callsign is mutable display metadata. Two users cannot hold the same
 callsign, compared without regard to case. Callsign changes preserve the
-resource name, UID, certificate, and bindings.
+resource name, UID, certificate, and Syncs.
 
 The **controller** (`opendefence_core controller run`, Deployment `core-controller`)
 reconciles them:
 
 - An approved, unrevoked User gets a one-shot cert-manager `CertificateRequest`
-  named `user-<resource-name>` in `opendefence-client-certs`.
+  named `<resource-name>-<index>` in `opendefence-client-certs` for each approval.
+  The controller keeps each issued certificate in a Secret with the same name, and lists all of them in `status.certificates`.
   cert-manager signs the CSR from the user's browser with `core-client-issuer`,
   which uses base's client CA and adds core's OCSP URL.
   The server never holds the user's private key.
@@ -106,10 +109,14 @@ reconciles them:
   for the certificate contract and settings.
 - The admission webhook rejects Group cycles and missing parent groups. It
   rejects the deletion of a Group that has child groups, or that a User or an
-  Invite names in `assignedGroups`. It rejects the deletion of a User that has
-  UserBindings, or that a Group names in `assignedManagers`. It rejects the
-  deletion of a Role that a User, a Group, or an Invite names in `assignedRoles`,
-  unless an Integration owns the Role. With `failurePolicy: Fail`, those
+  Invite names in `assignedGroups`. It rejects the deletion of a User that has `approvedAt` or
+  `revokedAt`, so a name never goes to another person. It rejects an update that removes or changes `approvedAt` or `revokedAt`. It rejects a User name that makes the
+  user certificate CN longer than 64 characters. It rejects the deletion of a User that a
+  Group names in `assignedManagers`. A Sync never blocks a deletion. It rejects the
+  deletion of a Role that a User, a Group, or an Invite names in `assignedRoles`.
+  It also rejects a direct delete of an Integration role while the owning
+  Integration still lists it in `addRoles`. Garbage collection and the
+  Integration controller can still delete that Role. With `failurePolicy: Fail`, those
   writes are rejected while the controller is down.
 - Each time the controller reconciles an object, it sets `status.observedGeneration`
   to the generation that it read. It also sets this field when it must wait or
@@ -132,11 +139,26 @@ under `/api/v3`:
 
 `<domain>` serves only the routes above and the API docs. Other paths return `404` there.
 `/api/docs` on `<domain>` lists only those routes. On `app.<domain>` it lists all routes.
-Every other route needs a client certificate and is served on `app.<domain>`.
+Every other route needs a user certificate and is served on `app.<domain>`.
 `GET /users/me` and `/integrations` accept any accepted certificate.
-`/users`, `/groups`, `/invites`, and `/roles` also need the `superadmin` role, held directly or through a group.
+`/users`, `/invites`, and `/roles` also need the `admin` role, held directly or through a group.
+`/groups` is also open to managers and to Users with the `group-admin` role:
+
+| Route                                                               | Allowed callers                                                                                           |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `GET /groups`                                                       | `admin` and `group-admin` get all Groups. A manager gets the Groups that they manage.                     |
+| `GET /groups/{id}`, `GET /groups/{id}/members`                      | `admin`, `group-admin`, and the managers of the Group                                                     |
+| `PUT` and `DELETE /groups/{id}/members/{user_id}`                   | `admin`, `group-admin`, and the managers of the Group                                                     |
+| `POST /groups` with a parent                                        | `admin`, `group-admin`, and the managers of the parent                                                    |
+| `POST /groups` without a parent                                     | `admin` and `group-admin`                                                                                 |
+| `DELETE /groups/{id}`                                               | `admin`, `group-admin`, and the managers of the parent. A top-level Group needs `admin` or `group-admin`. |
+| `PATCH /groups/{id}`, `/groups/{id}/roles`, `/groups/{id}/managers` | `admin`                                                                                                   |
+
 Otherwise the API returns `403`. See
-[docs/certificates/README.md](docs/certificates/README.md#client-certificate-authentication).
+[docs/certificates/README.md](docs/certificates/README.md#user-certificate-authentication).
+A Group gives a Role when the Group or one of its ancestors assigns that Role.
+Only `admin` can change the members of a Group that gives `admin` or `group-admin`, or delete that Group.
+The managers of a Group are in its `status.effectiveManagers`. This list includes the managers of each ancestor.
 
 JWTs are ES256, signed with a cert-manager-generated key that the API reloads
 when cert-manager rotates it. The API reads `CORE_API_*` environment variables:
@@ -144,20 +166,20 @@ when cert-manager rotates it. The API reads `CORE_API_*` environment variables:
 `CORE_API_OCSP_SIGNER_PATH`.
 
 The API and the controller read the `core-config` ConfigMap as environment variables.
-`CORE_DOMAIN` is the `domain` value. `CORE_DEPLOYMENT` is the first DNS label
+`CORE_DOMAIN` is the `domain` value. `CORE_INSTANCE` is the first DNS label
 of `domain`, for example `local-dev`. Both are required.
-`CORE_DEPLOYMENT` must have at most 55 characters.
+`CORE_INSTANCE` must have at most 53 characters.
 The controller also reads `CORE_CONTROLLER_*` environment variables from the `core-controller-config` ConfigMap:
 `CORE_CONTROLLER_USER_CERTIFICATE_DURATION`.
 
 ### Integrations
 
-An `Integration` records an installed product: its version, UI product info, extra
-roles, and the traffic it needs from outside the cluster. The controller creates each extra
-role as a cluster `Role` owned by the Integration, and deletes that Role when
+An `Integration` resource registers one installed Integration. It records the version, `info` for the UI, the Integration roles, and the traffic that the Integration needs from outside the cluster. The controller creates each Integration role as a cluster `Role` owned by the resource, and deletes that Role when
 the Integration drops it.
 
-`spec.network.ingress.httpRoutes` lists HTTP paths on the `App` host (`app.<domain>`) or the `Public` host (`<domain>`).
+`spec.network.ingress.httpRoutes` lists HTTP paths on the app domain (`app.<domain>`) or the public domain (`<domain>`).
+The field `domain` selects the domain: `App` or `Public`.
+Integrations must use the field names `domain` and `addRoles`.
 `spec.network.ingress.ports` lists TCP and UDP ports.
 The controller opens each port with a Service named `<service>-external` in the namespace named after the Integration.
 Each port sets the `publicPort` that clients connect to. Core does not assign ports.
@@ -168,16 +190,16 @@ The controller refuses a public port that another Integration lists, on each pro
 The `PortsReady` condition reports the result.
 This traffic does not come through the mesh, so the Linkerd `Server` for the port must allow unauthenticated clients.
 
-The controller serves the routes with one `IngressRoute` for each host, named `<name>-public` and `<name>-app`, in the namespace named after the Integration.
-A backend on the `App` host gets the verified client certificate in the `X-Forwarded-Tls-Client-Cert` header.
+The controller serves the routes with one `IngressRoute` for each domain, named `<name>-public` and `<name>-app`, in the namespace named after the Integration.
+A backend on the app domain gets the verified client certificate in the `X-Forwarded-Tls-Client-Cert` header.
 A `path` that starts with `^` is a regular expression. Its plain part before the first special character must be an allowed path.
 The platform answers 403 on each path in a route's `blockedPaths`. A blocked path must be below its route.
 An Integration owns the paths below `/integrations/<name>`. It can also ask for a path that starts with `/.well-known/` or `/_`.
-The controller refuses an Integration that asks for a different path, or for a path that overlaps a path of another Integration on the same host.
-The controller also refuses a `productInfo.ui.moduleFederation.remoteEntry` that is not a path below `/integrations/<name>/`.
+The controller refuses an Integration that asks for a different path, or for a path that overlaps a path of another Integration on the same domain.
+The controller also refuses an `info.ui.moduleFederation.remoteEntry` that is not a path below `/integrations/<name>/`.
 
 A `ModuleFederation` UI is an ESM remote with the name `<name>-integration` that exposes `./remote-ui`.
-`ui/src/components/product/remoteContract.ts` defines what the module exports and what the host gives it.
+`ui/src/components/integration/remoteContract.ts` defines what the module exports and what the host gives it.
 The host shows the remote inside an element with the attribute `data-integration="<name>"`.
 The remote must keep its CSS below that attribute, and must not include a CSS reset.
 Content that the remote moves to `document.body` is outside that element.
@@ -189,18 +211,41 @@ Kubernetes ignores a change to `spec` in a status write, so this role cannot cha
 The API shows an Integration as `degraded` while `Healthy`, `PortsReady`, or `Ready` is `False`.
 An Integration with no `Healthy` condition is not degraded.
 
-An integration creates one `UserBinding` per User in its own namespace, naming
-the User in `spec.userRef`, and sets the binding's `Synced` condition to
-`True` once the User is provisioned. The condition must include the current
-binding generation in `observedGeneration`. Core lists the bindings and their sync
-state in the User's `status.bindings` and `BindingsSynced` condition, and
-blocks deleting a User while bindings remain.
+An integration chooses the Users, Groups, and Roles that it handles.
+For each one, it writes a `UserSync`, a `GroupSync`, or a `RoleSync` in its own namespace.
+The namespace is the name of the Integration.
+The Sync names the resource in `spec.userRef`, `spec.groupRef`, or `spec.roleRef`.
+The integration sets the `Synced` condition.
+It sets `status.syncedGeneration` to the `metadata.generation` of the resource that it handled.
+A resource without a Sync is not an error.
+
+Core reads the state of each Sync:
+
+| The Sync has                                  | State     |
+| --------------------------------------------- | --------- |
+| No `Synced` condition                         | `Pending` |
+| `Synced` is `True` and the current generation | `Synced`  |
+| `Synced` is `True` and a different generation | `Pending` |
+| `Synced` is `False`                           | `Failed`  |
+
+Core writes these states in `status.syncs` of the User, Group, or Role.
+It also sets the `IntegrationsSynced` condition.
+The condition is `False` with the reason `Failed` or `Pending` while a Sync is not synced.
+It is `True` when each Sync is synced, and when there is no Sync.
+A Sync never blocks a deletion.
+The integration sees the deletion, does its clean-up, and then removes its Sync.
+
+Accepted limit: a Group change changes the effective Roles of its Users, but not their generation.
+A UserSync does not show that change.
 
 A User's `status.effectiveRoles` and `status.effectiveGroups` are effective: they include each
 ancestor group and the roles that those groups grant. Integrations read them
 when the `ReferencesResolved` condition is `True`.
 
-Integration workloads must not use User or UserBinding identities.
+A Group's `status.effectiveGroups` lists its ancestors.
+Its `status.effectiveRoles` and `status.effectiveManagers` include those of the Group and of each ancestor.
+
+Integration workloads must not use User identities.
 Core does not issue workload credentials.
 
 Integration repositories include `taskfiles/core.yaml` remotely, pinned to a
@@ -224,10 +269,10 @@ includes:
 | -------------- | ---------------------------------------------------------------------------------------- |
 | `core:install` | Deploy `CORE_PACKAGE` (default `oci://ghcr.io/opendefence/packages/core:<CORE_VERSION>`) |
 | `core:remove`  | Remove the core package                                                                  |
-| `core:status`  | Show core's Deployments and the platform objects                                         |
+| `core:status`  | Show core's Deployments and the platform resources                                       |
 | `core:crds`    | Apply only the CRDs from `CORE_REF`, to work with the platform kinds without core        |
 
-`CORE_VALUES_FILE` and `CORE_SET_VALUES` pass deployment values. Like base,
+`CORE_VALUES_FILE` and `CORE_SET_VALUES` pass package values. Like base,
 Zarf deploys to the current kube-context, which must equal `KUBE_CONTEXT`
 (default `kind-<CLUSTER_NAME>`).
 
@@ -240,7 +285,7 @@ Zarf deploys to the current kube-context, which must equal `KUBE_CONTEXT`
 2. `namespaces`: `opendefence-system` (Linkerd-injected) and
    `opendefence-client-certs` (user certificates).
 3. `crds`: the `platform.opendefence.fi/v1alpha1` CRDs (User, Group, Role,
-   Invite, UserBinding, Integration).
+   Invite, Integration, UserSync, GroupSync, RoleSync).
 4. `traefik-middlewares`: shared middlewares in Traefik's `traefik-system`
    namespace, referenced as `traefik-system-<name>@kubernetescrd`.
 5. `controller`: the controller, its RBAC, and its admission webhook. The webhook's
@@ -251,7 +296,7 @@ Zarf deploys to the current kube-context, which must equal `KUBE_CONTEXT`
 8. `ingress`: the `domain` certificate from `public-issuer`, Traefik's default
    `TLSStore`, and the `IngressRoute`s. `<domain>` serves the UI and the
    enrollment routes. `app.<domain>` serves the UI and the whole API behind
-   the `core-mtls` TLSOption, which requires a user client certificate.
+   the `core-mtls` TLSOption, which requires a client certificate.
 
 Resources are raw YAML in `manifests/`; the middlewares, API, and ingress use
 Go templates. `manifests/crds/crds.yaml` and `manifests/controller/controller.yaml`
@@ -264,16 +309,16 @@ generated controller Deployment and webhook configuration:
 task build:manifests
 ```
 
-Deployment configuration is Zarf package values. `values/values.yaml` holds the
+Instance configuration is Zarf package values. `values/values.yaml` holds the
 defaults baked into the package, `values/values.schema.json` validates them,
 and `values/local-dev.yaml` is the development variant used by Tilt and the
 build tasks:
 
-| Value               | Default        | local-dev                  | Effect                                                                       |
-| ------------------- | -------------- | -------------------------- | ---------------------------------------------------------------------------- |
-| `domain`            | from base      | `local-dev.opendefence.fi` | Public hostnames `<domain>` and `app.<domain>`, their certificate and routes |
-| `hsts.maxAge`       | `31536000`     | `0`                        | HSTS max-age; `0` clears it in your browser                                  |
-| `ports.serviceType` | `LoadBalancer` | `NodePort`                 | Service type that opens integration ports; kind has no load balancer         |
+| Value               | Default        | local-dev                  | Effect                                                                                       |
+| ------------------- | -------------- | -------------------------- | -------------------------------------------------------------------------------------------- |
+| `domain`            | from base      | `local-dev.opendefence.fi` | The public domain `<domain>` and the app domain `app.<domain>`, their certificate and routes |
+| `hsts.maxAge`       | `31536000`     | `0`                        | HSTS max-age; `0` clears it in your browser                                                  |
+| `ports.serviceType` | `LoadBalancer` | `NodePort`                 | Service type that opens integration ports; kind has no load balancer                         |
 
 Set `domain` in base, not in core. A core deploy reads it from base's
 `client-root-ca` Certificate and fails when base has no domain. Base's value
@@ -281,9 +326,10 @@ replaces any `domain` in core values or `--set-values`. Tilt and
 `task build:inspect` render without a cluster, so `values/local-dev.yaml` sets
 `domain` for them. `task env` passes the same file to base.
 
-Set `domain` once per deployment and do not change it.
-Its first DNS label becomes `CORE_DEPLOYMENT` and part of every user certificate CN.
-Base's schema limits that label to 55 characters.
+Set `domain` once per instance and do not change it.
+Its first DNS label becomes `CORE_INSTANCE` and part of every user certificate CN.
+Core's schema limits that label to 53 characters.
+The CN `<instance>#<User name>` must fit in 64 characters, and a generated User name has 10 characters.
 
 ```sh
 task build:lint
@@ -292,7 +338,7 @@ task build:deploy                     # zarf dev deploy --connected, no Tilt
 task build:package ARCH=amd64 BUILD_DIR=.build
 ```
 
-The package targets connected deployment and has no offline image inventory
+The package targets a connected deploy and has no offline image inventory
 yet. `build:deploy` deploys the image tag pinned in the manifests, so it needs
 that version to be published; use Tilt for unpublished code.
 
@@ -335,8 +381,9 @@ the Git tag. The application is delivered in the image; CI does not publish
 an application wheel. The OCI tag uses `-` in place of `+`: version `0.2.1+261010`
 uses tag `0.2.1-261010`.
 
-Run `task version:bump` to update both package versions, the exact library
-dependency, the image tags, and `uv.lock`. The application version comes from
+Run `task version:bump -- <part>` to update both package versions, the exact
+library dependency, the image tags, and `uv.lock`. The task commits the change as
+`chore: bump version to <version>`, so start with a clean working tree. The application version comes from
 installed package metadata. The library version is in its `__init__.py` file.
 Set `NEXUSBOT_PAT` in the `opendefence/core` repository before a release.
 

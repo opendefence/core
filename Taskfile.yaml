@@ -1,4 +1,4 @@
-# Local development of core. The kind cluster, registries, and base operators
+# Local development of core. The kind cluster, registries, and base cluster services
 # come from opendefence/base's taskfiles at BASE_REF; core adds its package,
 # image, and Tilt loop on top. Other repositories include taskfiles/core.yaml.
 version: "3"
@@ -184,7 +184,7 @@ tasks:
       - uv run --locked pytest --no-cov tests/e2e {{.CLI_ARGS}}
 
   version:bump:
-    desc: Bump both package versions and refresh the workspace lock
+    desc: Bump both package versions, commit the bump, and check the workspace lock
     cmds:
-      - uv run --no-sync bump-my-version bump {{.CLI_ARGS | default "patch"}}
-      - uv lock
+      - uv run --locked bump-my-version bump {{.CLI_ARGS | default "patch"}}
+      - uv lock --check

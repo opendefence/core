@@ -115,14 +115,13 @@ async def test_by_uid_scans_the_kind(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_jwt_round_trip(jwt_key: ec.EllipticCurvePrivateKey) -> None:
-    """Issued tokens decode with the user's name and uid."""
+    """Issued tokens decode with the user's name, and carry no uid: the name is the identity."""
     _ = jwt_key
     user = make_user()
     token = api_jwt.issue(user)
     claims = api_jwt.decode(token.access_token)
     assert claims["sub"] == "alpha1"
-    assert user.metadata is not None
-    assert claims["uid"] == user.metadata.uid
+    assert "uid" not in claims
     assert claims["iss"] == get_api_config().jwt_issuer
     assert token.expires_at > datetime.now(UTC)
 
@@ -131,20 +130,18 @@ def test_jwt_rejects_other_keys(jwt_key: ec.EllipticCurvePrivateKey) -> None:
     """Tokens signed with another key don't verify."""
     _ = jwt_key
     other = ec.generate_private_key(ec.SECP256R1())
-    forged = pyjwt.encode(
-        {"sub": "alpha1", "uid": "x", "exp": datetime.now(UTC) + timedelta(hours=1)}, other, algorithm="ES256"
-    )
+    forged = pyjwt.encode({"sub": "alpha1", "exp": datetime.now(UTC) + timedelta(hours=1)}, other, algorithm="ES256")
     with pytest.raises(pyjwt.InvalidTokenError):
         api_jwt.decode(forged)
 
 
-def test_jwt_requires_uid(jwt_key: ec.EllipticCurvePrivateKey) -> None:
-    """A user without a uid can't be issued a token."""
+def test_jwt_requires_a_name(jwt_key: ec.EllipticCurvePrivateKey) -> None:
+    """A user without a name can't be issued a token."""
     _ = jwt_key
     user = make_user()
     assert user.metadata is not None
-    user.metadata.uid = None
-    with pytest.raises(ValueError, match="uid"):
+    user.metadata.name = None
+    with pytest.raises(ValueError, match="name"):
         api_jwt.issue(user)
 
 
@@ -217,11 +214,11 @@ def test_new_user_auto_approved() -> None:
 
 @pytest.fixture
 def made_roles(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
-    """Record the roles ensure_role creates; superadmin already exists."""
+    """Record the roles ensure_role creates; admin already exists."""
     created: list[tuple[str, str]] = []
 
     async def create_role(name: str, display_name: str) -> Role:
-        if name == "superadmin":
+        if name == "admin":
             raise ResourceConflict(name)
         created.append((name, display_name))
         return make_role(name)
@@ -232,7 +229,7 @@ def made_roles(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
 
 async def test_ensure_role_keeps_an_existing_role(made_roles: list[tuple[str, str]]) -> None:
     """A role that is already there is left as it is."""
-    await roles.ensure_role("superadmin", "Superadmin")
+    await roles.ensure_role("admin", "Admin")
     assert made_roles == []
 
 
@@ -243,7 +240,7 @@ async def test_ensure_role_creates_a_missing_role(made_roles: list[tuple[str, st
 
 
 async def test_admin_invite_is_single_use_and_approves(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The first administrator's invite grants the role once and needs no approver."""
+    """The first admin's invite grants the role once and needs no approver."""
     specs: list[InviteSpec] = []
 
     async def ensure_role(name: str, display_name: str) -> None:
@@ -256,10 +253,10 @@ async def test_admin_invite_is_single_use_and_approves(monkeypatch: pytest.Monke
     monkeypatch.setattr(invites, "ensure_role", ensure_role)
     monkeypatch.setattr(invites, "create_invite", create_invite)
 
-    code = await invites.create_admin_invite("superadmin", "Superadmin")
+    code = await invites.create_admin_invite("admin", "Admin")
     [spec] = specs
     assert spec.code == code
     assert len(code) == invites.ADMIN_CODE_LENGTH
-    assert [ref.name for ref in spec.assigned_roles] == ["superadmin"]
+    assert [ref.name for ref in spec.assigned_roles] == ["admin"]
     assert spec.use_count == 1
     assert spec.auto_approve is True

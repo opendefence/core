@@ -1,11 +1,11 @@
 import { Plus, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Group } from "@/api/groups";
-import type { Member } from "@/api/roles";
+import type { Holder } from "@/api/roles";
 import { Button } from "@/components/ui/button";
 
 interface RoleDetailProps {
-  holders: Member[];
+  holders: Holder[];
   isLoadingHolders: boolean;
   grantedBy: Group[];
   onAdd: () => void;

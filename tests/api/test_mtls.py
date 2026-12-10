@@ -1,4 +1,4 @@
-"""Client certificate authentication, with the User list replaced by a fake."""
+"""User certificate authentication, with the User list replaced by a fake."""
 
 import base64
 from urllib.parse import quote
@@ -65,6 +65,37 @@ async def test_mtls_user_returns_the_certificate_user(users: list[User]) -> None
     assert await dependencies.mtls_user(_header(certificate, _certificate(other))) is user
 
 
+async def test_mtls_user_finds_the_user_by_name_after_a_restore(users: list[User]) -> None:
+    """The name in the certificate finds the User, also when a restore gave the User a new UID."""
+    user = make_user("user-alpha")
+    certificate = _certificate(user)
+    assert certificate_identity(user)[1] == "urn:opendefence:user:user-alpha"
+    accept_certificate(user, certificate)
+    assert user.metadata is not None
+    user.metadata.uid = uid("restored-user-alpha")
+    users.append(user)
+    assert await dependencies.mtls_user(_header(certificate)) is user
+
+
+async def test_mtls_user_rejects_a_name_that_the_lookup_does_not_return(
+    users: list[User], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A name that resolves to a different User, as a path such as `user-alpha/status` could, is 401."""
+    user = make_user("user-alpha")
+    accept_certificate(user, _certificate(user))
+    users.append(user)
+
+    async def async_get(cls: type[User], name: str, namespace: str | None = None) -> User:
+        _ = cls, name, namespace
+        return user
+
+    monkeypatch.setattr(User, "async_get", classmethod(async_get))
+    common_name, _ = certificate_identity(user)
+    forged = make_client_certificate(common_name, "urn:opendefence:user:user-alpha/status")
+    accept_certificate(user, forged)
+    await _assert_rejected(_header(forged))
+
+
 async def _assert_rejected(header: str | None) -> None:
     with pytest.raises(HTTPException) as raised:
         await dependencies.mtls_user(header)
@@ -80,7 +111,7 @@ async def test_mtls_user_rejects(users: list[User]) -> None:
     await _assert_rejected(None)
     await _assert_rejected("not%2Ca%2Ccertificate")
     await _assert_rejected(_header(make_client_certificate(common_name, "urn:example:other")))
-    await _assert_rejected(_header(make_client_certificate(common_name, "urn:uuid:not-a-uuid")))
+    await _assert_rejected(_header(make_client_certificate(common_name, "urn:opendefence:user:")))
     await _assert_rejected(_header(_certificate(make_user("user-ghost"))))
     await _assert_rejected(_header(_certificate(user, serial=0x9999)))
     # Same serial as the accepted certificate, but another key
@@ -107,21 +138,21 @@ def test_me_with_a_client_certificate(users: list[User], groups: list[Group], ro
 
 @pytest.mark.parametrize(
     ("direct", "effective", "allowed"),
-    [([], ["superadmin"], True), ([], ["operator"], False), (["superadmin"], [], False)],
+    [([], ["admin"], True), ([], ["operator"], False), (["admin"], [], False)],
 )
-async def test_superadmin_user(direct: list[str], effective: list[str], allowed: bool) -> None:
-    """The superadmin role counts once the controller lists it in the status; any other caller is 403."""
+async def test_admin_user(direct: list[str], effective: list[str], allowed: bool) -> None:
+    """The admin role counts once the controller lists it in the status; any other caller is 403."""
     user = make_user("user-alpha", roles=direct, effective_roles=effective)
     if allowed:
-        assert await dependencies.superadmin_user(user) is user
+        assert await dependencies.admin_user(user) is user
         return
     with pytest.raises(HTTPException) as raised:
-        await dependencies.superadmin_user(user)
+        await dependencies.admin_user(user)
     assert raised.value.status_code == 403
 
 
-def test_admin_routes_need_superadmin(groups: list[Group]) -> None:
-    """A certificate without the superadmin role is 403 on admin routes; no certificate is 401."""
+def test_admin_routes_need_admin(groups: list[Group]) -> None:
+    """A certificate without the admin role is 403 on admin routes; no certificate is 401."""
     _ = groups
     client = TestClient(app)
     assert client.get("/api/v3/groups").status_code == 401

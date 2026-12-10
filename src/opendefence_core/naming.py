@@ -9,10 +9,13 @@ SYSTEM_NAMESPACE = "opendefence-system"
 """Namespace of the controller and the REST API."""
 
 CLIENT_CERT_NAMESPACE = "opendefence-client-certs"
-"""Namespace of the users' certificate signing requests."""
+"""Namespace of the user certificates: their CertificateRequests and Secrets."""
+
+USER_LABEL = "platform.opendefence.fi/user"
+"""Label with the User name on each CertificateRequest and Secret of a user certificate."""
 
 CLIENT_ISSUER = "core-client-issuer"
-"""ClusterIssuer for the users' mTLS certificates: base's client CA, with core's OCSP URL."""
+"""ClusterIssuer for user certificates: base's client CA, with core's OCSP URL."""
 
 CONTROLLER_NAME = "core-controller"
 """Controller Application name: its Deployment, ServiceAccount, Service, Lease, and RBAC."""
@@ -20,8 +23,11 @@ CONTROLLER_NAME = "core-controller"
 CONTROLLER_TLS_SECRET = "core-controller-tls"  # nosec B105  # pragma: allowlist secret
 """Serving certificate of the controller's admission webhook."""
 
-SUPERADMIN_ROLE = "superadmin"
+ADMIN_ROLE = "admin"
 """Role that grants full administration of the platform."""
+
+GROUP_ADMIN_ROLE = "group-admin"
+"""Role that makes a User manage each Group."""
 
 TRAEFIK_NAMESPACE = "traefik-system"
 """Namespace of Traefik and of the middlewares that every route uses."""
@@ -42,6 +48,6 @@ MTLS_TLS_OPTION = "core-mtls"
 """TLSOption in TRAEFIK_NAMESPACE that requires a client certificate from the client CA."""
 
 
-def user_certificate_name(user: User) -> str:
-    """Name of the user's one-shot cert-manager CertificateRequest in CLIENT_CERT_NAMESPACE."""
-    return f"user-{user.name}"
+def user_certificate_name(user: User, index: int) -> str:
+    """Name of the CertificateRequest and the Secret of a user certificate in CLIENT_CERT_NAMESPACE."""
+    return f"{user.name}-{index}"

@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { readToken } from "@/api/token";
-import { SUPERADMIN_ROLE } from "@/api/roles";
+import { ADMIN_ROLE } from "@/api/roles";
 import { isAdmin, type User } from "@/api/users";
 import { isAppOrigin } from "@/lib/origins";
 
-function typeOf(user: User): "superadmin" | "user" {
-  return isAdmin(user) ? SUPERADMIN_ROLE : "user";
+function typeOf(user: User): "admin" | "user" {
+  return isAdmin(user) ? ADMIN_ROLE : "user";
 }
 
 export function useUserType() {

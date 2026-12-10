@@ -4,14 +4,14 @@ import {
   getBrowserDownloadLinks,
 } from "@/lib/browserDetection";
 import { getOperatingSystem } from "@/lib/platformUtils";
-import { useDeployment } from "@/api/health";
+import { useInstance } from "@/api/health";
 import { getTheme } from "@/config/themes";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { MobileGuard } from "./browser-guard/MobileGuard";
 import { DesktopGuard } from "./browser-guard/DesktopGuard";
 
 export function BrowserGuard({ children }: { children: React.ReactNode }) {
-  const { deployment } = useDeployment();
+  const { instance } = useInstance();
   const theme = getTheme();
   const isMobile = useIsMobile();
 
@@ -44,14 +44,14 @@ export function BrowserGuard({ children }: { children: React.ReactNode }) {
     const detectedOs = getOperatingSystem();
     setOs(detectedOs);
 
-    // Re-check specifically for this deployment once it's loaded
-    if (deployment) {
-      const sessionKey = `browser-risk-accepted-${deployment}`;
+    // Re-check specifically for this instance once it's loaded
+    if (instance) {
+      const sessionKey = `browser-risk-accepted-${instance}`;
       if (sessionStorage.getItem(sessionKey) === "true") {
         setUserAcceptedRisk(true);
       }
     }
-  }, [deployment]);
+  }, [instance]);
 
   const downloadLinks = useMemo(() => getBrowserDownloadLinks(os), [os]);
 
@@ -64,7 +64,7 @@ export function BrowserGuard({ children }: { children: React.ReactNode }) {
   };
 
   const handleConfirmRisk = () => {
-    const sessionKey = `browser-risk-accepted-${deployment}`;
+    const sessionKey = `browser-risk-accepted-${instance}`;
     sessionStorage.setItem(sessionKey, "true");
     setUserAcceptedRisk(true);
     setShowConfirmationDrawer(false);
@@ -77,7 +77,7 @@ export function BrowserGuard({ children }: { children: React.ReactNode }) {
   if (isMobile) {
     return (
       <MobileGuard
-        deployment={deployment}
+        instance={instance}
         logoUrl={theme.assets?.logoUrl}
         browserInfo={browserInfo}
         os={os}
@@ -93,7 +93,7 @@ export function BrowserGuard({ children }: { children: React.ReactNode }) {
 
   return (
     <DesktopGuard
-      deployment={deployment}
+      instance={instance}
       logoUrl={theme.assets?.logoUrl}
       browserInfo={browserInfo}
       os={os}

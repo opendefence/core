@@ -8,7 +8,7 @@ interface GroupTreeProps {
   onSelect: (id: string) => void;
 }
 
-/** The whole hierarchy, always open. Deployments hold few groups. */
+/** The whole hierarchy, always open. Instances hold few groups. */
 export function GroupTree({ tree, selectedId, onSelect }: GroupTreeProps) {
   const { t } = useTranslation();
 

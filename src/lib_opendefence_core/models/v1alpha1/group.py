@@ -8,6 +8,7 @@ from cloudcoil.resources import Resource
 from pydantic import Field
 
 from lib_opendefence_core.models.v1alpha1.common import API_VERSION, CATEGORIES, ObjectRef, PlatformStatus, ResolvedRef
+from lib_opendefence_core.models.v1alpha1.sync import SyncObservation
 
 
 class GroupSpec(BaseModel):
@@ -36,22 +37,31 @@ class GroupSpec(BaseModel):
 
 
 class GroupStatus(PlatformStatus):
-    """Resolved parent, manager, and role UIDs for a group."""
+    """Resolved parent and effective fields of a group."""
 
     effective_parent: ResolvedRef | None = Field(
         default=None,
         alias="effectiveParent",
-        description="Name of the parent group this group belongs to, if configured.",
+        description="The assigned parent group, if configured.",
+    )
+    effective_groups: Annotated[list[ResolvedRef], ListType("map", keys=("name",))] = Field(
+        default_factory=list,
+        alias="effectiveGroups",
+        description="Names and UIDs of the ancestors of the group: its parent, that group's parent, and so on.",
     )
     effective_managers: Annotated[list[ResolvedRef], ListType("map", keys=("name",))] = Field(
         default_factory=list,
         alias="effectiveManagers",
-        description="Names and UIDs of the users who manage the group.",
+        description="Names and UIDs of the users who manage the group or any ancestor of it.",
     )
     effective_roles: Annotated[list[ResolvedRef], ListType("map", keys=("name",))] = Field(
         default_factory=list,
         alias="effectiveRoles",
-        description="Names and UIDs of the roles assigned to the group.",
+        description="Names and UIDs of the roles assigned to the group or to any ancestor of it.",
+    )
+    syncs: Annotated[list[SyncObservation], ListType("map", keys=("namespace", "name"))] = Field(
+        default_factory=list,
+        description="The GroupSyncs that name this group, with their state.",
     )
 
 

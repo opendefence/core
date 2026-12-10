@@ -44,6 +44,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v3/certificates/ocsp": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Ocsp Post
+     * @description OCSP over HTTP POST: request DER in the body
+     */
+    post: operations["ocsp_post_api_v3_certificates_ocsp_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v3/certificates/ocsp/{request_b64}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Ocsp Get
+     * @description OCSP over HTTP GET: base64-encoded request DER in the path
+     */
+    get: operations["ocsp_get_api_v3_certificates_ocsp__request_b64__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v3/enrollment/check": {
     parameters: {
       query?: never;
@@ -99,13 +139,13 @@ export interface paths {
     };
     /**
      * Read Groups
-     * @description Groups on the platform.
+     * @description Groups the caller manages: every group for admin and group-admin.
      */
     get: operations["read_groups_api_v3_groups_get"];
     put?: never;
     /**
      * Add Group
-     * @description Create a group.
+     * @description Create a group. A manager of the parent may create a child group; a top-level group needs admin or group-admin.
      */
     post: operations["add_group_api_v3_groups_post"];
     delete?: never;
@@ -130,7 +170,9 @@ export interface paths {
     post?: never;
     /**
      * Remove Group
-     * @description Delete a group that has no child groups.
+     * @description Delete a group that has no child groups, members, or invites.
+     *
+     *     A manager of the parent may delete a child group; a top-level group needs admin or group-admin.
      */
     delete: operations["remove_group_api_v3_groups__group_id__delete"];
     options?: never;
@@ -243,7 +285,7 @@ export interface paths {
     };
     /**
      * Health
-     * @description The deployment that answered.
+     * @description The instance that answered.
      */
     get: operations["health_api_v3_health_get"];
     put?: never;
@@ -263,7 +305,7 @@ export interface paths {
     };
     /**
      * Read Integrations
-     * @description Products installed on the platform.
+     * @description Integrations installed on the platform.
      */
     get: operations["read_integrations_api_v3_integrations_get"];
     put?: never;
@@ -283,7 +325,7 @@ export interface paths {
     };
     /**
      * Read Integration
-     * @description Product by id.
+     * @description Integration by id.
      */
     get: operations["read_integration_api_v3_integrations__integration_id__get"];
     put?: never;
@@ -303,7 +345,7 @@ export interface paths {
     };
     /**
      * Read Invites
-     * @description Invites an administrator can manage, auto-approving ones excluded.
+     * @description Invites an admin can manage, auto-approving ones excluded.
      */
     get: operations["read_invites_api_v3_invites_get"];
     put?: never;
@@ -394,7 +436,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/v3/roles/{role_id}/members": {
+  "/api/v3/roles/{role_id}/holders": {
     parameters: {
       query?: never;
       header?: never;
@@ -402,10 +444,10 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * Read Role Members
+     * Read Role Holders
      * @description Users that name the role directly.
      */
-    get: operations["read_role_members_api_v3_roles__role_id__members_get"];
+    get: operations["read_role_holders_api_v3_roles__role_id__holders_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -423,7 +465,7 @@ export interface paths {
     };
     /**
      * Read Me
-     * @description The calling user.
+     * @description The calling user, identified by their user certificate.
      */
     get: operations["read_me_api_v3_users_me_get"];
     put?: never;
@@ -742,19 +784,29 @@ export interface components {
     };
     /**
      * HealthResponse
-     * @description The deployment that answered.
+     * @description The instance that answered.
      */
     HealthResponse: {
       /** Status */
       status: string;
-      /** Deployment */
-      deployment: string;
+      /** Instance */
+      instance: string;
       /** Domain */
       domain: string;
     };
     /**
+     * IntegrationComponent
+     * @description How the Integration is opened in the platform UI.
+     */
+    IntegrationComponent: {
+      /** Type */
+      type: string;
+      /** Ref */
+      ref: string;
+    };
+    /**
      * IntegrationResponse
-     * @description Installed product, as a card in the platform UI. The name is its package slug.
+     * @description Installed Integration, as a card in the platform UI. The name is its package slug.
      */
     IntegrationResponse: {
       /** Id */
@@ -774,11 +826,11 @@ export interface components {
       icon: string | null;
       /** Docs */
       docs: string | null;
-      component: components["schemas"]["ProductComponent"] | null;
+      component: components["schemas"]["IntegrationComponent"] | null;
     };
     /**
      * InviteResponse
-     * @description Invite as an administrator sees it, including the code.
+     * @description Invite as an admin sees it, including the code.
      */
     InviteResponse: {
       /** Id */
@@ -798,16 +850,6 @@ export interface components {
       /** Createdat */
       createdAt: string | null;
       createdBy: components["schemas"]["UserSummary"] | null;
-    };
-    /**
-     * ProductComponent
-     * @description How the product is opened in the platform UI.
-     */
-    ProductComponent: {
-      /** Type */
-      type: string;
-      /** Ref */
-      ref: string;
     };
     /** @enum {string} */
     ReconciliationState: "ready" | "pending" | "degraded";
@@ -898,6 +940,8 @@ export interface components {
       /** Callsign */
       callsign: string;
       state: components["schemas"]["UserState"];
+      /** Approved */
+      approved: boolean;
       /** Roles */
       roles: components["schemas"]["RoleRef"][];
       /** Effectiveroles */
@@ -1045,6 +1089,57 @@ export interface operations {
       };
     };
   };
+  ocsp_post_api_v3_certificates_ocsp_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description DER OCSPResponse. OCSP errors, such as malformedRequest, also use 200. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/ocsp-response": unknown;
+        };
+      };
+    };
+  };
+  ocsp_get_api_v3_certificates_ocsp__request_b64__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        request_b64: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description DER OCSPResponse. OCSP errors, such as malformedRequest, also use 200. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/ocsp-response": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   check_api_v3_enrollment_check_post: {
     parameters: {
       query?: never;
@@ -1147,6 +1242,15 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["GroupResponse"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };
@@ -1598,6 +1702,15 @@ export interface operations {
           "application/json": components["schemas"]["InviteResponse"][];
         };
       };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
     };
   };
   add_invite_api_v3_invites_post: {
@@ -1746,6 +1859,15 @@ export interface operations {
           "application/json": components["schemas"]["RoleResponse"][];
         };
       };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
     };
   };
   add_role_api_v3_roles_post: {
@@ -1841,7 +1963,7 @@ export interface operations {
       };
     };
   };
-  read_role_members_api_v3_roles__role_id__members_get: {
+  read_role_holders_api_v3_roles__role_id__holders_get: {
     parameters: {
       query?: never;
       header?: never;
@@ -1888,6 +2010,15 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["UserResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };
