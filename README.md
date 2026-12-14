@@ -187,7 +187,6 @@ A port with `publicPortEnd` covers the range from `publicPort` to `publicPortEnd
 Each port of the range goes to the Service port that is the same distance above `port`, so the Service must list each of them.
 One Integration can list the same public port on TCP and on UDP.
 The controller refuses a public port that another Integration lists, on each protocol.
-The `PortsReady` condition reports the result.
 This traffic does not come through the mesh, so the Linkerd `Server` for the port must allow unauthenticated clients.
 
 The controller serves the routes with one `IngressRoute` for each domain, named `<name>-public` and `<name>-app`, in the namespace named after the Integration.
