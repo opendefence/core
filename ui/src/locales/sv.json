@@ -87,6 +87,7 @@
     "lastUpdated": "Senast uppdaterad",
     "noServices": "Inga tjänster tillgängliga",
     "operational": "OPERATIV",
+    "degraded": "FÖRSÄMRAD",
     "down": "NERE",
     "unknown": "OKÄND",
     "networkConnected": "Nätverk anslutet",

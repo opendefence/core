@@ -7,6 +7,7 @@ metadata:
 # Enrollment redeems Invites into Users: it looks an invite up by code, counts
 # the use in its status, creates the User, and reads it back for each token.
 # Users store their own CSR on their User
+# The state of an Integration comes from the Syncs in its namespace
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -29,6 +30,9 @@ rules:
     verbs: [list, create, update, delete]
   - apiGroups: [platform.opendefence.fi]
     resources: [integrations]
+    verbs: [list]
+  - apiGroups: [platform.opendefence.fi]
+    resources: [usersyncs, groupsyncs, rolesyncs]
     verbs: [list]
 ---
 apiVersion: rbac.authorization.k8s.io/v1

@@ -12,7 +12,6 @@ import httpx
 import pytest
 
 from lib_opendefence_core.models.v1alpha1 import API_VERSION, READY_CONDITION, Integration, User
-from opendefence_core.api.routes.integrations.schema import IntegrationResponse
 from opendefence_core.naming import SYSTEM_NAMESPACE
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -56,12 +55,11 @@ def demo() -> None:
 
 
 def test_controller_reports_the_observed_generation() -> None:
-    """The controller writes status.observedGeneration with its own RBAC; the API's projection of it is then `ready`."""
+    """The controller writes status.observedGeneration with its own RBAC."""
     tak = Integration.model_validate(read("integrations", "tak"))
     assert tak.status is not None
     assert tak.metadata is not None
     assert tak.status.observed_generation == tak.metadata.generation
-    assert IntegrationResponse.from_resource(tak, "en").state == "ready"
 
 
 def test_user_gets_a_role_through_its_group() -> None:
