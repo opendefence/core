@@ -13,7 +13,6 @@ from cloudcoil.resources import Resource
 from lib_opendefence_core.models.v1alpha1 import (
     API_VERSION,
     INTEGRATIONS_SYNCED_CONDITION,
-    PORTS_READY_CONDITION,
     READY_CONDITION,
     REFERENCES_RESOLVED_CONDITION,
     Group,
@@ -156,7 +155,6 @@ async def test_reconcile_integration_syncs_integration_roles() -> None:
     assert [role.name for role in ctx.ensured] == ["mission-lead"]
     assert cast(Role, ctx.ensured[0]).spec.display_name == "mission-lead"
     assert client.deleted == [(None, "old-role")]
-    assert ctx.conditions[-2][:3] == (REFERENCES_RESOLVED_CONDITION, True, "Resolved")
 
 
 async def test_reconcile_integration_writes_routes() -> None:
@@ -617,7 +615,8 @@ async def test_reconcile_integration_opens_ports(monkeypatch: pytest.MonkeyPatch
         ],
     }
     assert client.deleted == [("radio", "old-external")]
-    assert (PORTS_READY_CONDITION, True, "Opened", "") in ctx.conditions
+    # The Integration owns its status
+    assert (ctx.status, ctx.conditions) == ({}, [])
 
 
 async def test_reconcile_integration_opens_a_port_range() -> None:
@@ -653,10 +652,10 @@ async def test_reconcile_integration_waits_for_each_backend_port_of_a_range() ->
     ]
     backend = make_service("relay", "radio", ports=[(4000, "UDP", 4000)])
     ctx = FakeContext({Service: FakeCache([backend])})
-    with pytest.raises(Wait):
+    with pytest.raises(Wait) as wait:
         await reconcile_integration(integration, cast(Context[Integration], ctx))
-    assert ctx.conditions[-2][:3] == (PORTS_READY_CONDITION, False, "BackendNotFound")
-    assert ctx.ensured == []
+    assert wait.value.reason == "BackendNotFound"
+    assert (ctx.status, ctx.conditions, ctx.ensured) == ({}, [], [])
 
 
 async def test_reconcile_integration_waits_for_a_port_backend() -> None:
@@ -666,10 +665,10 @@ async def test_reconcile_integration_waits_for_a_port_backend() -> None:
         IntegrationPort(name="feed", protocol="UDP", public_port=5000, service="relay", port=4000)
     ]
     ctx = FakeContext()
-    with pytest.raises(Wait):
+    with pytest.raises(Wait) as wait:
         await reconcile_integration(integration, cast(Context[Integration], ctx))
-    assert ctx.conditions[-2][:3] == (PORTS_READY_CONDITION, False, "BackendNotFound")
-    assert ctx.ensured == []
+    assert wait.value.reason == "BackendNotFound"
+    assert (ctx.status, ctx.conditions, ctx.ensured) == ({}, [], [])
 
 
 def test_backend_changed_requeues_the_integration(monkeypatch: pytest.MonkeyPatch) -> None:

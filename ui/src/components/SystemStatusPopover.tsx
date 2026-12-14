@@ -58,7 +58,7 @@ function useNow(intervalMs: number) {
   return now;
 }
 
-type IntegrationState = "up" | "down" | "unknown";
+type IntegrationState = "up" | "degraded" | "down" | "unknown";
 
 const integrationStyles: Record<
   IntegrationState,
@@ -68,6 +68,11 @@ const integrationStyles: Record<
     row: "bg-green-500/10 border border-green-500/20",
     dot: "bg-green-500 animate-pulse",
     badge: "bg-green-500/20 text-green-700 dark:text-green-400",
+  },
+  degraded: {
+    row: "bg-yellow-500/10 border border-yellow-500/20",
+    dot: "bg-yellow-500",
+    badge: "bg-yellow-500/20 text-yellow-700 dark:text-yellow-400",
   },
   down: {
     row: "bg-red-500/10 border border-red-500/20",
@@ -132,29 +137,34 @@ export function SystemStatusPopover() {
     return new Date(dataUpdatedAt).toLocaleString();
   };
 
-  // Pending means the controller has not settled the integration yet, so its real
-  // state is no more known than a stale one's.
+  // Down: the integration reports itself unhealthy. Degraded: a Sync failed.
   const stateOf = (integration: Integration): IntegrationState => {
     if (isStale) return "unknown";
-    if (integration.state === "ready") return "up";
-    return integration.state === "degraded" ? "down" : "unknown";
+    return integration.state === "ready" ? "up" : integration.state;
   };
 
-  const overallStatus =
-    !isStale &&
-    integrations.every((integration) => integration.state === "ready");
+  const anyDown = integrations.some(
+    (integration) => integration.state === "down",
+  );
+  const anyDegraded = integrations.some(
+    (integration) => integration.state === "degraded",
+  );
 
   const triggerButton = (
     <button className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors px-3 py-2 rounded-lg hover:bg-accent/20 border">
-      {overallStatus ? (
-        <>
-          <EthernetPort className="w-3 h-3 text-green-500" />
-          <span>{t("systemStatus.online")}</span>
-        </>
-      ) : (
+      {isStale || anyDown ? (
         <>
           <ServerCrash className="w-3 h-3 text-red-500" />
           <span>{t("systemStatus.offline")}</span>
+        </>
+      ) : (
+        <>
+          {anyDegraded ? (
+            <AlertTriangle className="w-3 h-3 text-yellow-500" />
+          ) : (
+            <EthernetPort className="w-3 h-3 text-green-500" />
+          )}
+          <span>{t("systemStatus.online")}</span>
         </>
       )}
     </button>
@@ -220,11 +230,7 @@ export function SystemStatusPopover() {
                 <span
                   className={`px-2 py-1 rounded text-xs font-mono font-semibold ${styles.badge}`}
                 >
-                  {state === "unknown"
-                    ? t("systemStatus.unknown")
-                    : state === "up"
-                      ? t("systemStatus.operational")
-                      : t("systemStatus.down")}
+                  {t(`systemStatus.${state === "up" ? "operational" : state}`)}
                 </span>
               </div>
             );
