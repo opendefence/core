@@ -5,7 +5,14 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
-from lib_opendefence_core.models.v1alpha1 import HEALTHY_CONDITION, PORTS_READY_CONDITION, READY_CONDITION, Integration
+from lib_opendefence_core.models.v1alpha1 import (
+    HEALTHY_CONDITION,
+    READY_CONDITION,
+    GroupSync,
+    Integration,
+    RoleSync,
+    UserSync,
+)
 from lib_opendefence_core.models.v1alpha1.integration import (
     IntegrationDescription,
     IntegrationInfo,
@@ -16,7 +23,7 @@ from lib_opendefence_core.models.v1alpha1.integration import (
 from opendefence_core.api.app import app
 from opendefence_core.api.dependencies import mtls_user
 from opendefence_core.api.lib.uids import compact
-from tests.factories import condition, make_integration, make_user, uid
+from tests.factories import condition, make_integration, make_sync, make_user, uid
 from tests.fakes import FakeList
 
 client = TestClient(app)
@@ -66,8 +73,23 @@ def _finnish_only() -> Integration:
 
 
 @pytest.fixture
-def integrations(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[Integration]]:
+def syncs(monkeypatch: pytest.MonkeyPatch) -> list[UserSync]:
+    """The UserSyncs of the instance, listed by namespace. There are no GroupSyncs or RoleSyncs."""
+    store: list[UserSync] = []
+
+    async def async_list(cls: type, namespace: str | None = None, **kwargs: object) -> FakeList[UserSync]:
+        _ = kwargs
+        return FakeList([sync for sync in store if cls is UserSync and sync.namespace == namespace])
+
+    for kind in (UserSync, GroupSync, RoleSync):
+        monkeypatch.setattr(kind, "async_list", classmethod(async_list))
+    return store
+
+
+@pytest.fixture
+def integrations(monkeypatch: pytest.MonkeyPatch, syncs: list[UserSync]) -> Iterator[list[Integration]]:
     """One fully described integration, one Finnish only, and one with no `info`."""
+    _ = syncs
     store = [_described(), _finnish_only(), make_integration("example-three")]
 
     async def async_list(cls: type[Integration], **kwargs: object) -> FakeList[Integration]:
@@ -174,33 +196,42 @@ def test_version_comes_from_the_package(integrations: list[Integration]) -> None
     assert body["version"] == "1.0.0"
 
 
-def test_state_reports_what_the_controller_did(integrations: list[Integration]) -> None:
-    """An integration the controller has not reported on is pending, not ready."""
+@pytest.mark.parametrize(
+    ("namespace", "synced", "state"),
+    [("example", False, "degraded"), ("example", None, "ready"), ("example-two", False, "ready")],
+)
+def test_state_is_degraded_while_a_sync_of_the_integration_failed(
+    integrations: list[Integration], syncs: list[UserSync], namespace: str, synced: bool | None, state: str
+) -> None:
+    """Only a Failed Sync in the namespace of the Integration makes it degraded."""
     _ = integrations
+    syncs.append(make_sync(UserSync, "user-2", synced=synced, synced_generation=1, namespace=namespace))
+    body = client.get(f"/api/v3/integrations/{integration_id('example')}").json()
+    assert body["state"] == state
     cards = {card["name"]: card["state"] for card in client.get("/api/v3/integrations").json()}
-    assert cards == {"example": "ready", "example-two": "pending", "example-three": "pending"}
+    assert cards["example"] == state
 
 
-@pytest.mark.parametrize("failed", [HEALTHY_CONDITION, PORTS_READY_CONDITION, READY_CONDITION])
-def test_state_is_degraded_while_health_ports_or_reconcile_fail(integrations: list[Integration], failed: str) -> None:
-    """An integration is degraded while it reports itself unhealthy, its ports are not open, or its last reconcile failed.
-
-    A failed reconcile leaves the conditions of the last good one in place, with the current generation.
-    """
-    ready = next(item for item in integrations if item.name == "example")
-    assert ready.status is not None
-    ready.status.conditions.append(condition(failed, False, "Failed"))
-    body = client.get(f"/api/v3/integrations/{integration_id('example')}").json()
-    assert body["state"] == "degraded"
+def test_state_reads_only_healthy_from_the_integration_status(integrations: list[Integration]) -> None:
+    """Other conditions do not change the state."""
+    owned = next(item for item in integrations if item.name == "example")
+    assert owned.status is not None
+    owned.status.conditions = [condition(READY_CONDITION, False, "ReconcileFailed")]
+    cards = {card["name"]: card["state"] for card in client.get("/api/v3/integrations").json()}
+    assert cards == {"example": "ready", "example-two": "ready", "example-three": "ready"}
 
 
-def test_state_is_degraded_when_the_first_reconcile_fails(integrations: list[Integration]) -> None:
-    """A reconcile that never completed leaves no ReferencesResolved condition. Its failure is still degraded."""
-    new = next(item for item in integrations if item.name == "example")
-    assert new.status is not None
-    new.status.conditions = [condition(READY_CONDITION, False, "ReconcileFailed")]
-    body = client.get(f"/api/v3/integrations/{integration_id('example')}").json()
-    assert body["state"] == "degraded"
+def test_state_is_down_while_the_integration_reports_unhealthy(
+    integrations: list[Integration], syncs: list[UserSync]
+) -> None:
+    """Healthy False is down, also with a Failed Sync."""
+    owned = next(item for item in integrations if item.name == "example")
+    assert owned.status is not None
+    syncs.append(make_sync(UserSync, "user-2", synced=False, synced_generation=1, namespace="example"))
+    owned.status.conditions = [condition(HEALTHY_CONDITION, True, "Running")]
+    assert client.get(f"/api/v3/integrations/{integration_id('example')}").json()["state"] == "degraded"
+    owned.status.conditions = [condition(HEALTHY_CONDITION, False, "DatabaseDown")]
+    assert client.get(f"/api/v3/integrations/{integration_id('example')}").json()["state"] == "down"
 
 
 def test_unknown_integration(integrations: list[Integration]) -> None:
