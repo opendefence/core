@@ -11,20 +11,19 @@ from typing import Any
 import httpx
 import pytest
 
-from lib_opendefence_core.models.v1alpha1 import API_VERSION, READY_CONDITION, Integration, User
+from lib_opendefence_core.models.v1alpha1 import API_VERSION, READY_CONDITION, User
 from opendefence_core.naming import SYSTEM_NAMESPACE
 
 ROOT = Path(__file__).resolve().parents[2]
 # Never the current context: these tests create objects, so they only touch the development cluster
 CONTEXT = os.environ.get("KUBE_CONTEXT", "kind-opendefence-dev")
 GROUP = API_VERSION.partition("/")[0]
-# The objects of examples/demo.yaml that the controller reconciles. Full names, because `roles` alone is RBAC.
+# The objects of examples/demo.yaml that report Ready. Full names, because `roles` alone is RBAC.
 DEMO = [
     *(f"roles.{GROUP}/{name}" for name in ("admin", "group-admin", "role-admin")),
     f"groups.{GROUP}/group-admin",
     *(f"users.{GROUP}/{name}" for name in ("user-1", "user-2")),
     f"invites.{GROUP}/onboarding",
-    f"integrations.{GROUP}/tak",
 ]
 
 
@@ -52,14 +51,16 @@ def demo() -> None:
     kubectl("apply", "-f", "-", stdin=namespace)
     kubectl("apply", "-f", str(ROOT / "examples" / "demo.yaml"))
     kubectl("wait", f"--for=condition={READY_CONDITION}", "--timeout=120s", *DEMO)
+    # The Integration reports no Ready, so wait for its route
+    kubectl("-n", "tak", "wait", "--for=create", "--timeout=120s", "ingressroutes.traefik.io/tak-app")
 
 
 def test_controller_reports_the_observed_generation() -> None:
     """The controller writes status.observedGeneration with its own RBAC."""
-    tak = Integration.model_validate(read("integrations", "tak"))
-    assert tak.status is not None
-    assert tak.metadata is not None
-    assert tak.status.observed_generation == tak.metadata.generation
+    user = User.model_validate(read("users", "user-1"))
+    assert user.status is not None
+    assert user.metadata is not None
+    assert user.status.observed_generation == user.metadata.generation
 
 
 def test_user_gets_a_role_through_its_group() -> None:

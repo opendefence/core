@@ -15,8 +15,6 @@ ROLE_NAME_PATTERN = r"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
 ROUTE_PATH_PATTERN = r"^/[A-Za-z0-9._~/-]*$"
 # A route matches a plain path, or a regular expression that starts with ^/ and holds no backtick
 ROUTE_MATCH_PATTERN = r"^(/[A-Za-z0-9._~/-]*|\^/[^`\s]*)$"
-# Condition an Integration reports once its listed ports are open
-PORTS_READY_CONDITION = "PortsReady"
 # Condition an integration sets on its own Integration to report that it works
 HEALTHY_CONDITION = "Healthy"
 

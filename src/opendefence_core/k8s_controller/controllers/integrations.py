@@ -10,18 +10,12 @@ from cloudcoil.errors import ResourceNotFound
 from cloudcoil.models.kubernetes.core.v1 import Service
 from cloudcoil.resources import Resource
 
-from lib_opendefence_core.models.v1alpha1 import (
-    PORTS_READY_CONDITION,
-    Integration,
-    Role,
-    RoleSpec,
-)
+from lib_opendefence_core.models.v1alpha1 import Integration, Role, RoleSpec
 from lib_opendefence_core.models.v1alpha1.integration import IntegrationHttpRoute
 from opendefence_core.config import get_core_config
 from opendefence_core.k8s_controller.config import get_controller_config
 from opendefence_core.k8s_controller.controllers._events import recorder
 from opendefence_core.k8s_controller.controllers._ports import MAX_PORT_RANGE, port_services, public_numbers
-from opendefence_core.k8s_controller.controllers._refs import mark_resolved, reported
 from opendefence_core.k8s_controller.controllers._routes import (
     IngressRoute,
     Middleware,
@@ -182,7 +176,7 @@ async def _delete_unwanted(
 
 
 async def _open_ports(integration: Integration, ctx: Context[Integration]) -> None:
-    """Write the Services for the Integration's public ports, and report the result in status."""
+    """Write the Services for the Integration's public ports, and wait while a backend is missing."""
     services, missing = port_services(integration, ctx.cached(Service), get_controller_config().port_service_type)
     # A dropped Service goes first, because it can hold a port that another Service now needs
     # shortcut: a Service that stays keeps a node port that the spec moves to another Service, and NodePort mode
@@ -191,14 +185,10 @@ async def _open_ports(integration: Integration, ctx: Context[Integration]) -> No
     for service in services:
         await ctx.ensure(service)
     if missing:
-        message = f"No backend Service port for: {', '.join(missing)}"
-        ctx.condition(PORTS_READY_CONDITION, False, reason="BackendNotFound", message=message)
-        raise Wait("BackendNotFound", message, after=60)
-    ctx.condition(PORTS_READY_CONDITION, True, reason="Opened")
+        raise Wait("BackendNotFound", f"No backend Service port for: {', '.join(missing)}", after=60)
 
 
 @integrations.reconcile()
-@reported
 async def reconcile_integration(integration: Integration, ctx: Context[Integration]) -> None:
     """Write the Integration's Integration roles, routes and ports, and delete the owned ones that the spec no longer lists."""
     await _delete_unwanted(ctx, Role, integration, {role.name for role in integration.spec.add_roles})
@@ -217,7 +207,6 @@ async def reconcile_integration(integration: Integration, ctx: Context[Integrati
     for kind in (IngressRoute, Middleware):
         await _delete_unwanted(ctx, kind, integration, {item.name for item in resources if isinstance(item, kind)})
     await _open_ports(integration, ctx)
-    mark_resolved(ctx)
 
 
 @integrations.watch(Service)
