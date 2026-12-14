@@ -76,6 +76,7 @@
     "lastUpdated": "Päivitetty",
     "noServices": "Ei palveluita saatavilla",
     "operational": "TOIMII",
+    "degraded": "HEIKENTYNYT",
     "down": "ALHAALLA",
     "unknown": "EI TIETOA",
     "networkConnected": "Verkko yhdistetty",
