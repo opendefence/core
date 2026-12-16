@@ -39,7 +39,7 @@ export function getThemeSync(): CompleteTheme {
   const completeTheme: CompleteTheme = {
     id: THEME_CONFIG.id,
     name: THEME_CONFIG.name,
-    subName: THEME_CONFIG.short_name || THEME_CONFIG.description,
+    subName: THEME_CONFIG.short_name,
     primaryColor,
     accentColor,
     backgroundColor,

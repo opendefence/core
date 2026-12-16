@@ -13,9 +13,9 @@
     "admin": "Admin",
     "user": "Användare",
     "deployApp": "Deploy App",
-    "learnAboutMtls": "Lär dig om mTLS",
-    "proudlyServedBy": "Stolt serverad av PV-Arki.",
-    "copyright": "© 2026 PV-Arki. Alla rättigheter förbehållna.",
+    "readDocs": "Läs dokumentationen",
+    "openSourceBy": "Programvara med öppen källkod från OpenDefence.",
+    "copyright": "© 2026 OpenDefence",
     "authenticating": "Autentiserar...",
     "cancel": "Avbryt",
     "confirm": "Bekräfta",
@@ -31,16 +31,6 @@
     "imageNotAvailable": "Bilden är inte tillgänglig",
     "clickToEnlarge": "Klicka för att förstora",
     "footer": "Öppna sidfot"
-  },
-  "modals": {
-    "mtls": {
-      "title": "Vad är mTLS?",
-      "description": "Förklaring av Mutual TLS (mTLS)-autentisering",
-      "paragraph1": "Genom att använda en mTLS-nyckel installerad på din enhet kan vi säkerställa att anslutningen kommer från dig. Ingen annan kan låtsas vara du.",
-      "paragraph2": "På samma sätt kan du vara säker på att det verkligen är vi på andra änden.",
-      "paragraph3": "Alla tjänster från Deploy App krypterar sin trafik med din mTLS-nyckel.",
-      "gotIt": "Förstått"
-    }
   },
   "onboarding": {
     "steps": {
