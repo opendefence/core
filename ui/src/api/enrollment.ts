@@ -48,6 +48,11 @@ function retryUnlessRefused(count: number, error: Error): boolean {
   return !refused && count < 3;
 }
 
+/** The token names no user any more: the user is rejected or the token ran out. */
+export function isEnded(error: unknown): boolean {
+  return error instanceof EnrollError && error.status === 401;
+}
+
 /** The caller's own enrollment. Given an interval, polls until they are approved. */
 export function useEnrollmentStatus(pollMs?: number, enabled = true) {
   return useQuery({
@@ -60,6 +65,8 @@ export function useEnrollmentStatus(pollMs?: number, enabled = true) {
     enabled,
     retry: retryUnlessRefused,
     refetchInterval: ({ state }) =>
-      pollMs !== undefined && !state.data?.approved ? pollMs : false,
+      pollMs !== undefined && !state.data?.approved && !isEnded(state.error)
+        ? pollMs
+        : false,
   });
 }

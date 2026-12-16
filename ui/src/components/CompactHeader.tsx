@@ -3,12 +3,13 @@
 import { getTheme } from "@/config/themes";
 import { LanguageSwitcher } from "@/components/auth/LanguageSwitcher";
 import { Button } from "@/components/ui/button";
-import { HelpCircle } from "lucide-react";
+import { ArrowLeft, HelpCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 interface CompactHeaderProps {
   instance?: string;
   onHelp?: () => void;
+  onBack?: () => void;
 }
 
 /**
@@ -16,7 +17,11 @@ interface CompactHeaderProps {
  * logo, the instance name and the theme name, which costs about a fifth of a
  * phone screen before anything useful appears.
  */
-export function CompactHeader({ instance, onHelp }: CompactHeaderProps) {
+export function CompactHeader({
+  instance,
+  onHelp,
+  onBack,
+}: CompactHeaderProps) {
   const theme = getTheme();
   const { t } = useTranslation();
 
@@ -26,6 +31,17 @@ export function CompactHeader({ instance, onHelp }: CompactHeaderProps) {
       data-testid="compact-header"
       data-instance={instance ?? ""}
     >
+      {onBack && (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          onClick={onBack}
+          aria-label={t("common.back")}
+          data-testid="compact-header-back"
+        >
+          <ArrowLeft className="w-4 h-4" />
+        </Button>
+      )}
       {theme.assets?.logoUrl && (
         <img
           src={theme.assets.logoUrl}

@@ -1085,11 +1085,11 @@
       "lastChecked": "Yhteys kunnossa · tarkistettu {{time}}",
       "failing": "Ei yhteyttä palvelimeen, yritetään uudelleen…",
       "waiting": "Odottaa hyväksyntää",
-      "details": "Lisätiedot",
-      "hideDetails": "Piilota lisätiedot",
+      "details": "Hyväksyntä koodilla",
+      "hideDetails": "Piilota koodi",
       "link": "Hyväksyntälinkki",
       "keepOpen": "Jätä tämä sivu auki.",
-      "detailsHint": "Vain jos ylläpitäjä kysyy.",
+      "detailsHint": "Manuaalinen tapa: ylläpitäjä valitsee kutsutunnuksesi listastaan ja kirjoittaa tämän koodin.",
       "close": "Sulje",
       "copy": "Kopioi"
     },
@@ -1115,7 +1115,13 @@
       "title": "Onko ylläpitäjä vieressäsi?",
       "caption": "Näytä tämä hänelle"
     },
-    "or": "tai"
+    "or": "tai",
+    "startOver": "Aloita alusta",
+    "startOverConfirm": "Poistutaanko odotushuoneesta? Tarvitset kutsukoodin uudelleen ja eri kutsutunnuksen.",
+    "ended": {
+      "title": "Pyyntö ei ole enää voimassa",
+      "description": "Ylläpitäjä hylkäsi pyyntösi tai se vanheni. Aloita alusta kutsukoodilla ja eri kutsutunnuksella."
+    }
   },
   "guides": {
     "disableAutoOpen": "Älä näytä minulle ohjeita automaattisesti"
