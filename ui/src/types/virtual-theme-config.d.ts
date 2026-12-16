@@ -4,7 +4,6 @@ declare module "virtual-theme-config" {
     id: string;
     name: string;
     short_name?: string;
-    description?: string;
     variables: import("./theme").ThemeVariables;
     metadata: import("./theme").ThemeMetadata;
     localization: Record<string, Record<string, unknown>>;

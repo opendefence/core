@@ -13,9 +13,9 @@
     "admin": "Ylläpitäjä",
     "user": "Käyttäjä",
     "deployApp": "Deploy App",
-    "learnAboutMtls": "Lue lisää mTLS:stä",
-    "proudlyServedBy": "Palvelun tarjoaa PV-Arki.",
-    "copyright": "© 2026 PV-Arki. Kaikki oikeudet pidätetään.",
+    "readDocs": "Lue dokumentaatio",
+    "openSourceBy": "OpenDefencen avoimen lähdekoodin ohjelmisto.",
+    "copyright": "© 2026 OpenDefence",
     "authenticating": "Autentikoidaan...",
     "cancel": "Peruuta",
     "confirm": "Vahvista",
@@ -31,16 +31,6 @@
     "imageNotAvailable": "Kuva ei saatavilla",
     "clickToEnlarge": "Klikkaa suurentaaksesi",
     "footer": "Avaa alatunniste"
-  },
-  "modals": {
-    "mtls": {
-      "title": "Mikä on mTLS?",
-      "description": "Mutual TLS (mTLS) -tunnistautumisen selitys",
-      "paragraph1": "Käyttämällä laitteellesi asennettua mTLS-avainta palveluumme yhdistämiseen voimme varmistaa, että yhteys tulee sinulta. Kukaan muu ei voi esiintyä sinuna.",
-      "paragraph2": "Samalla tavalla voit olla varma, että toisessa päässä olemme me.",
-      "paragraph3": "Kaikki Deploy Appin palvelut salavaat liikenteensä mTLS-avaimellasi.",
-      "gotIt": "Ymmärretty"
-    }
   },
   "onboarding": {
     "steps": {

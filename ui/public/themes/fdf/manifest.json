@@ -1,7 +1,6 @@
 {
   "name": "Puolustusvoimat",
   "short_name": "Deploy App",
-  "description": "PV-Teema",
   "background_color": "#1a1a1a",
   "theme_color": "#882255",
   "icon_192": "/themes/fdf/icons/icon-192x192.png",

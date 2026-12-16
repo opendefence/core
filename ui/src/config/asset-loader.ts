@@ -119,8 +119,7 @@ export function loadCompleteTheme(themeName: string): CompleteTheme {
     name:
       (metadata.name as string) ||
       themeName.charAt(0).toUpperCase() + themeName.slice(1),
-    subName:
-      (metadata.short_name as string) || (metadata.description as string),
+    subName: metadata.short_name as string,
     primaryColor,
     accentColor,
     backgroundColor,

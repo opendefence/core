@@ -2,6 +2,7 @@ import { Link, useLocation } from "@tanstack/react-router";
 import { Menu } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { getTheme } from "@/config/themes";
+import { useInstance } from "@/api/health";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { SystemStatusPopover } from "@/components/SystemStatusPopover";
 
@@ -62,6 +63,9 @@ function BreadcrumbNav({ appName }: { appName: string }) {
 
 export function Header({ sidebarOpen, onToggleSidebar }: HeaderProps) {
   const themeConfig = getTheme();
+  const { instance } = useInstance();
+  // The instance name, once the API has reported it
+  const appName = instance || themeConfig.subName || "Deploy App";
 
   return (
     <header
@@ -101,15 +105,13 @@ export function Header({ sidebarOpen, onToggleSidebar }: HeaderProps) {
           )}
           <div className="flex flex-col text-xs leading-tight min-w-0">
             <span className="font-semibold text-foreground truncate">
-              {themeConfig.name || "PV-Arki"}
+              {themeConfig.name || "OpenDefence"}
             </span>
             <div className="hidden md:block">
-              <BreadcrumbNav appName={themeConfig.subName || "Deploy App"} />
+              <BreadcrumbNav appName={appName} />
             </div>
             <div className="md:hidden">
-              <span className="text-muted-foreground truncate">
-                {themeConfig.subName || "Deploy App"}
-              </span>
+              <span className="text-muted-foreground truncate">{appName}</span>
             </div>
           </div>
         </div>

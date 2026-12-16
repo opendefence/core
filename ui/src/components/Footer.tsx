@@ -11,11 +11,7 @@ import {
 import { OnboardingGuide } from "./OnboardingGuide";
 import { useIsCompactViewport } from "@/hooks/use-compact-viewport";
 
-interface FooterProps {
-  onMtlsInfoClick: () => void;
-}
-
-export function Footer({ onMtlsInfoClick }: FooterProps) {
+export function Footer() {
   const { t } = useTranslation();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const isCompact = useIsCompactViewport();
@@ -27,16 +23,15 @@ export function Footer({ onMtlsInfoClick }: FooterProps) {
           {t("common.deployApp")}
         </p>
         <p className="text-muted-foreground/80 text-sm">
-          {t("common.proudlyServedBy")}{" "}
-          <button
-            onClick={() => {
-              setDrawerOpen(false);
-              onMtlsInfoClick();
-            }}
-            className="text-primary hover:underline cursor-pointer bg-transparent border-none p-0"
+          {t("common.openSourceBy")}{" "}
+          <a
+            href="https://docs.opendefence.fi"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-primary hover:underline"
           >
-            {t("common.learnAboutMtls")}
-          </button>
+            {t("common.readDocs")}
+          </a>
         </p>
       </div>
       <div className="pt-2 border-t border-border">

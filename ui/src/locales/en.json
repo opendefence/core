@@ -13,9 +13,9 @@
     "admin": "Admin",
     "user": "User",
     "deployApp": "Deploy App",
-    "learnAboutMtls": "Learn about mTLS",
-    "proudlyServedBy": "Proudly served by PV-Arki.",
-    "copyright": "© 2026 PV-Arki. All rights reserved.",
+    "readDocs": "Read the documentation",
+    "openSourceBy": "Open source software from OpenDefence.",
+    "copyright": "© 2026 OpenDefence",
     "authenticating": "Authenticating...",
     "cancel": "Cancel",
     "confirm": "Confirm",
@@ -31,16 +31,6 @@
     "imageNotAvailable": "Image not available",
     "clickToEnlarge": "Click to enlarge",
     "footer": "Open footer"
-  },
-  "modals": {
-    "mtls": {
-      "title": "What is mTLS?",
-      "description": "Mutual TLS (mTLS) authentication explained",
-      "paragraph1": "By using an mTLS key installed on your device to connect to our service, we can ensure the connection comes from you. No one else can impersonate you.",
-      "paragraph2": "Likewise, you are assured that on the other end, it's us.",
-      "paragraph3": "All services from Deploy App that you take into use encrypt their traffic with your mTLS key.",
-      "gotIt": "Got it"
-    }
   },
   "onboarding": {
     "steps": {
