@@ -40,17 +40,20 @@ const initializeApp = async () => {
     favicon.href = faviconUrl;
   }
 
-  // Manifest is now served statically via Vite plugin
-  const manifestLink = document.createElement("link");
-  manifestLink.rel = "manifest";
-  manifestLink.href = "/manifest.json";
-  document.head.appendChild(manifestLink);
+  // The public build has no manifest and no service worker
+  if (import.meta.env.MODE !== "public") {
+    // Manifest is now served statically via Vite plugin
+    const manifestLink = document.createElement("link");
+    manifestLink.rel = "manifest";
+    manifestLink.href = "/manifest.json";
+    document.head.appendChild(manifestLink);
 
-  if ("serviceWorker" in navigator) {
-    try {
-      await navigator.serviceWorker.register("/sw.js");
-    } catch {
-      console.debug("Service worker registration not available");
+    if ("serviceWorker" in navigator) {
+      try {
+        await navigator.serviceWorker.register("/sw.js");
+      } catch {
+        console.debug("Service worker registration not available");
+      }
     }
   }
 
