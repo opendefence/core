@@ -17,7 +17,6 @@
     "proudlyServedBy": "Stolt serverad av PV-Arki.",
     "copyright": "© 2026 PV-Arki. Alla rättigheter förbehållna.",
     "authenticating": "Autentiserar...",
-    "forbiddenAdminAccess": "403 Förbjuden: Administratörsåtkomst krävs",
     "cancel": "Avbryt",
     "confirm": "Bekräfta",
     "confirming": "Bekräftar...",
@@ -328,7 +327,7 @@
     },
     "default": {
       "title": "Något gick fel!",
-      "description": "Ett oväntat fel inträffade. Försök igen eller kontakta support.",
+      "description": "Ett oväntat fel inträffade. Försök igen.",
       "icon": "⚠️"
     },
     "returnHome": "Tillbaka till hem",
