@@ -46,14 +46,6 @@ const initializeApp = async () => {
   manifestLink.href = "/manifest.json";
   document.head.appendChild(manifestLink);
 
-  if ("serviceWorker" in navigator) {
-    try {
-      await navigator.serviceWorker.register("/sw.js");
-    } catch {
-      console.debug("Service worker registration not available");
-    }
-  }
-
   const queryClient = new QueryClient();
 
   ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
@@ -70,15 +62,23 @@ const initializeApp = async () => {
   );
 };
 
+// A start failure shows its message, not a blank page
+const showStartError = (error: unknown) => {
+  console.error("Failed to initialize app:", error);
+  ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
+    <div role="alert" className="mx-auto max-w-md space-y-2 p-8 text-center">
+      <h1 className="text-2xl font-bold">{i18n.t("error.default.title")}</h1>
+      <p>{i18n.t("error.default.description")}</p>
+      <p className="font-mono text-sm text-muted-foreground">{String(error)}</p>
+    </div>,
+  );
+};
+
 // Ensure DOM is ready before initializing
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", () => {
-    initializeApp().catch((error) => {
-      console.error("Failed to initialize app:", error);
-    });
+    initializeApp().catch(showStartError);
   });
 } else {
-  initializeApp().catch((error) => {
-    console.error("Failed to initialize app:", error);
-  });
+  initializeApp().catch(showStartError);
 }

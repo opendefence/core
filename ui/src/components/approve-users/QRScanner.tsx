@@ -37,6 +37,7 @@ export function QRScanner({
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const scanIntervalRef = useRef<number | null>(null);
+  const lastBadCodeRef = useRef("");
 
   const scanQRCode = useCallback(() => {
     if (!videoRef.current || !canvasRef.current) return;
@@ -68,7 +69,8 @@ export function QRScanner({
           );
           setIsScannerOpen(false);
           toast.success(t("approveUsers.qrScannedSuccessfully"));
-        } else {
+        } else if (lastBadCodeRef.current !== code.data) {
+          lastBadCodeRef.current = code.data;
           toast.error(t("approveUsers.invalidQRFormat"));
         }
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -108,6 +110,7 @@ export function QRScanner({
         videoRef.current.play();
         setIsScanning(true);
         setScanError("");
+        lastBadCodeRef.current = "";
 
         scanIntervalRef.current = window.setInterval(scanQRCode, 100);
       }

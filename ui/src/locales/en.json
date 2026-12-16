@@ -13,11 +13,10 @@
     "admin": "Admin",
     "user": "User",
     "deployApp": "Deploy App",
-    "learnAboutMtls": "Learn about mTLS",
-    "proudlyServedBy": "Proudly served by PV-Arki.",
-    "copyright": "© 2026 PV-Arki. All rights reserved.",
+    "readDocs": "Read the documentation",
+    "openSourceBy": "Open source software from OpenDefence.",
+    "copyright": "© 2026 OpenDefence",
     "authenticating": "Authenticating...",
-    "forbiddenAdminAccess": "403 Forbidden: Admin access required",
     "cancel": "Cancel",
     "confirm": "Confirm",
     "confirming": "Confirming...",
@@ -32,16 +31,6 @@
     "imageNotAvailable": "Image not available",
     "clickToEnlarge": "Click to enlarge",
     "footer": "Open footer"
-  },
-  "modals": {
-    "mtls": {
-      "title": "What is mTLS?",
-      "description": "Mutual TLS (mTLS) authentication explained",
-      "paragraph1": "By using an mTLS key installed on your device to connect to our service, we can ensure the connection comes from you. No one else can impersonate you.",
-      "paragraph2": "Likewise, you are assured that on the other end, it's us.",
-      "paragraph3": "All services from Deploy App that you take into use encrypt their traffic with your mTLS key.",
-      "gotIt": "Got it"
-    }
   },
   "onboarding": {
     "steps": {
@@ -214,6 +203,7 @@
     "enable": "Enable",
     "disable": "Disable",
     "delete": "Delete",
+    "bulkDeleteConfirm": "You are about to delete {{count}} invite code(s). This cannot be undone. Continue?",
     "filterPlaceholder": "Filter Invite Codes",
     "active": "active",
     "inactive": "inactive",
@@ -327,7 +317,7 @@
     },
     "default": {
       "title": "Something went wrong!",
-      "description": "An unexpected error occurred. Please try again or contact support if the problem persists.",
+      "description": "An unexpected error occurred. Please try again.",
       "icon": "⚠️"
     },
     "returnHome": "Return Home",
@@ -1085,11 +1075,11 @@
       "lastChecked": "Connected · last checked {{time}}",
       "failing": "No connection to the server, retrying…",
       "waiting": "Waiting for approval",
-      "details": "Details",
-      "hideDetails": "Hide details",
+      "details": "Approve with a code",
+      "hideDetails": "Hide the code",
       "link": "Approval link",
       "keepOpen": "Leave this page open.",
-      "detailsHint": "Only if your admin asks.",
+      "detailsHint": "The manual way: your admin picks your callsign in their list and types this code.",
       "close": "Close",
       "copy": "Copy"
     },
@@ -1115,7 +1105,13 @@
       "title": "Is your admin next to you?",
       "caption": "Show this to them"
     },
-    "or": "or"
+    "or": "or",
+    "startOver": "Start over",
+    "startOverConfirm": "Leave the waiting room? You will need your invite code again, and a different callsign.",
+    "ended": {
+      "title": "Request no longer valid",
+      "description": "Your admin rejected this request, or it expired. Start over with your invite code and a different callsign."
+    }
   },
   "guides": {
     "disableAutoOpen": "Do not show me guides automatically"

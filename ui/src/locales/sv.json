@@ -13,11 +13,10 @@
     "admin": "Admin",
     "user": "Användare",
     "deployApp": "Deploy App",
-    "learnAboutMtls": "Lär dig om mTLS",
-    "proudlyServedBy": "Stolt serverad av PV-Arki.",
-    "copyright": "© 2026 PV-Arki. Alla rättigheter förbehållna.",
+    "readDocs": "Läs dokumentationen",
+    "openSourceBy": "Programvara med öppen källkod från OpenDefence.",
+    "copyright": "© 2026 OpenDefence",
     "authenticating": "Autentiserar...",
-    "forbiddenAdminAccess": "403 Förbjuden: Administratörsåtkomst krävs",
     "cancel": "Avbryt",
     "confirm": "Bekräfta",
     "confirming": "Bekräftar...",
@@ -32,16 +31,6 @@
     "imageNotAvailable": "Bilden är inte tillgänglig",
     "clickToEnlarge": "Klicka för att förstora",
     "footer": "Öppna sidfot"
-  },
-  "modals": {
-    "mtls": {
-      "title": "Vad är mTLS?",
-      "description": "Förklaring av Mutual TLS (mTLS)-autentisering",
-      "paragraph1": "Genom att använda en mTLS-nyckel installerad på din enhet kan vi säkerställa att anslutningen kommer från dig. Ingen annan kan låtsas vara du.",
-      "paragraph2": "På samma sätt kan du vara säker på att det verkligen är vi på andra änden.",
-      "paragraph3": "Alla tjänster från Deploy App krypterar sin trafik med din mTLS-nyckel.",
-      "gotIt": "Förstått"
-    }
   },
   "onboarding": {
     "steps": {
@@ -214,6 +203,7 @@
     "enable": "Aktivera",
     "disable": "Inaktivera",
     "delete": "Ta bort",
+    "bulkDeleteConfirm": "Du är på väg att ta bort {{count}} inbjudningskoder. Detta kan inte ångras. Fortsätta?",
     "filterPlaceholder": "Filtrera inbjudningskoder",
     "active": "aktiv",
     "inactive": "inaktiv",
@@ -327,7 +317,7 @@
     },
     "default": {
       "title": "Något gick fel!",
-      "description": "Ett oväntat fel inträffade. Försök igen eller kontakta support.",
+      "description": "Ett oväntat fel inträffade. Försök igen.",
       "icon": "⚠️"
     },
     "returnHome": "Tillbaka till hem",
@@ -1085,11 +1075,11 @@
       "lastChecked": "Ansluten · senast kontrollerad {{time}}",
       "failing": "Ingen anslutning till servern, försöker igen…",
       "waiting": "Väntar på godkännande",
-      "details": "Detaljer",
-      "hideDetails": "Dölj detaljer",
+      "details": "Godkänn med kod",
+      "hideDetails": "Dölj koden",
       "link": "Godkännandelänk",
       "keepOpen": "Låt sidan vara öppen.",
-      "detailsHint": "Bara om administratören frågar.",
+      "detailsHint": "Det manuella sättet: din administratör väljer din anropssignal i sin lista och skriver in den här koden.",
       "close": "Stäng",
       "copy": "Kopiera"
     },
@@ -1115,7 +1105,13 @@
       "title": "Är administratören bredvid dig?",
       "caption": "Visa detta för hen"
     },
-    "or": "eller"
+    "or": "eller",
+    "startOver": "Börja om",
+    "startOverConfirm": "Lämna väntrummet? Du behöver din inbjudningskod igen och en annan anropssignal.",
+    "ended": {
+      "title": "Begäran är inte längre giltig",
+      "description": "Din administratör avvisade begäran, eller så har den gått ut. Börja om med din inbjudningskod och en annan anropssignal."
+    }
   },
   "guides": {
     "disableAutoOpen": "Visa inte guider automatiskt för mig"

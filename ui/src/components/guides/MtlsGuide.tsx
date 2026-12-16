@@ -168,7 +168,7 @@ export function MtlsGuide({ open, onOpenChange }: MtlsGuideProps) {
                     loading="lazy"
                     className={cn(
                       "w-full h-full object-contain",
-                      imageLoading && "hidden",
+                      imageLoading && "absolute inset-0 opacity-0",
                     )}
                     onLoad={() => setImageLoading(false)}
                     onError={() => {

@@ -5,7 +5,6 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useUserType } from "@/hooks/auth/useUserType";
 import { useIntegrations, type Integration } from "@/api/integrations";
-import { MtlsInfoModal } from "@/components/MtlsInfoModal";
 import { useTranslation } from "react-i18next";
 import { useLanguage } from "@/hooks/useLanguage";
 import {
@@ -23,7 +22,6 @@ function HomePage() {
   const navigate = useNavigate();
   const [exitDialogOpen, setExitDialogOpen] = useState(false);
   const [exitUrl, setExitUrl] = useState("");
-  const [mtlsInfoOpen, setMtlsInfoOpen] = useState(false);
   const { t } = useTranslation();
   const { currentLanguage } = useLanguage();
   const {
@@ -78,7 +76,7 @@ function HomePage() {
   };
 
   const handleConfirmExit = () => {
-    window.open(exitUrl, "_blank");
+    window.open(exitUrl, "_blank", "noopener,noreferrer");
     setExitDialogOpen(false);
     setExitUrl("");
   };
@@ -116,8 +114,6 @@ function HomePage() {
         exitUrl={exitUrl}
         onConfirm={handleConfirmExit}
       />
-
-      <MtlsInfoModal open={mtlsInfoOpen} onOpenChange={setMtlsInfoOpen} />
     </>
   );
 }

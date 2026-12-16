@@ -13,11 +13,10 @@
     "admin": "Ylläpitäjä",
     "user": "Käyttäjä",
     "deployApp": "Deploy App",
-    "learnAboutMtls": "Lue lisää mTLS:stä",
-    "proudlyServedBy": "Palvelun tarjoaa PV-Arki.",
-    "copyright": "© 2026 PV-Arki. Kaikki oikeudet pidätetään.",
+    "readDocs": "Lue dokumentaatio",
+    "openSourceBy": "OpenDefencen avoimen lähdekoodin ohjelmisto.",
+    "copyright": "© 2026 OpenDefence",
     "authenticating": "Autentikoidaan...",
-    "forbiddenAdminAccess": "403 Kielletty: Ylläpitäjäoikeudet vaaditaan",
     "cancel": "Peruuta",
     "confirm": "Vahvista",
     "confirming": "Vahvistetaan...",
@@ -32,16 +31,6 @@
     "imageNotAvailable": "Kuva ei saatavilla",
     "clickToEnlarge": "Klikkaa suurentaaksesi",
     "footer": "Avaa alatunniste"
-  },
-  "modals": {
-    "mtls": {
-      "title": "Mikä on mTLS?",
-      "description": "Mutual TLS (mTLS) -tunnistautumisen selitys",
-      "paragraph1": "Käyttämällä laitteellesi asennettua mTLS-avainta palveluumme yhdistämiseen voimme varmistaa, että yhteys tulee sinulta. Kukaan muu ei voi esiintyä sinuna.",
-      "paragraph2": "Samalla tavalla voit olla varma, että toisessa päässä olemme me.",
-      "paragraph3": "Kaikki Deploy Appin palvelut salavaat liikenteensä mTLS-avaimellasi.",
-      "gotIt": "Ymmärretty"
-    }
   },
   "onboarding": {
     "steps": {
@@ -214,6 +203,7 @@
     "enable": "Ota käyttöön",
     "disable": "Poista käytöstä",
     "delete": "Poista",
+    "bulkDeleteConfirm": "Olet poistamassa {{count}} kutsukoodia. Tätä ei voi perua. Jatketaanko?",
     "filterPlaceholder": "Suodata kutsukoodeja",
     "active": "aktiivinen",
     "inactive": "ei aktiivinen",
@@ -327,7 +317,7 @@
     },
     "default": {
       "title": "Jotain meni pieleen!",
-      "description": "Tapahtui odottamaton virhe. Yritä uudelleen tai ota yhteyttä tukeen.",
+      "description": "Tapahtui odottamaton virhe. Yritä uudelleen.",
       "icon": "⚠️"
     },
     "returnHome": "Palaa etusivulle",
@@ -1085,11 +1075,11 @@
       "lastChecked": "Yhteys kunnossa · tarkistettu {{time}}",
       "failing": "Ei yhteyttä palvelimeen, yritetään uudelleen…",
       "waiting": "Odottaa hyväksyntää",
-      "details": "Lisätiedot",
-      "hideDetails": "Piilota lisätiedot",
+      "details": "Hyväksyntä koodilla",
+      "hideDetails": "Piilota koodi",
       "link": "Hyväksyntälinkki",
       "keepOpen": "Jätä tämä sivu auki.",
-      "detailsHint": "Vain jos ylläpitäjä kysyy.",
+      "detailsHint": "Manuaalinen tapa: ylläpitäjä valitsee kutsutunnuksesi listastaan ja kirjoittaa tämän koodin.",
       "close": "Sulje",
       "copy": "Kopioi"
     },
@@ -1115,7 +1105,13 @@
       "title": "Onko ylläpitäjä vieressäsi?",
       "caption": "Näytä tämä hänelle"
     },
-    "or": "tai"
+    "or": "tai",
+    "startOver": "Aloita alusta",
+    "startOverConfirm": "Poistutaanko odotushuoneesta? Tarvitset kutsukoodin uudelleen ja eri kutsutunnuksen.",
+    "ended": {
+      "title": "Pyyntö ei ole enää voimassa",
+      "description": "Ylläpitäjä hylkäsi pyyntösi tai se vanheni. Aloita alusta kutsukoodilla ja eri kutsutunnuksella."
+    }
   },
   "guides": {
     "disableAutoOpen": "Älä näytä minulle ohjeita automaattisesti"

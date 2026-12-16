@@ -41,6 +41,9 @@ export function ApprovalStatus({
 
   const details = (
     <>
+      <p className="text-center text-sm text-muted-foreground text-balance">
+        {t("waitingRoom.status.detailsHint")}
+      </p>
       <ApprovalCodeDisplay callsign={callsign} approveCode={approveCode} />
       <label className="block rounded-xl border border-border bg-card px-4 py-3">
         <span className="text-xs uppercase tracking-[0.1em] text-muted-foreground">
