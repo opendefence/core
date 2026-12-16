@@ -8,7 +8,6 @@ import {
   useNavigate,
 } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
-import { toast } from "sonner";
 import { useUserType } from "@/hooks/auth/useUserType";
 import { MtlsInfoModal } from "@/components/MtlsInfoModal";
 import { useTranslation } from "react-i18next";
@@ -53,7 +52,7 @@ function RootLayout() {
   const isMobile = useIsMobile();
   const isTablet = useIsTablet();
 
-  const { userType, isLoading: userTypeLoading, isValidUser } = useUserType();
+  const { isLoading: userTypeLoading, isValidUser } = useUserType();
 
   const toggleSidebar = (open: boolean) => {
     setSidebarOpen(open);
@@ -74,26 +73,6 @@ function RootLayout() {
     location.pathname === "/approve-user";
 
   const isIntegrationPage = location.pathname.startsWith("/integration/");
-
-  useEffect(() => {
-    if (!userTypeLoading && isValidUser) {
-      const adminPaths = [
-        "/approve-users",
-        "/manage-users",
-        "/manage-roles",
-        "/manage-groups",
-        "/add-users",
-      ];
-      const isAdminPath = adminPaths.some((path) =>
-        location.pathname.startsWith(path),
-      );
-
-      if (isAdminPath && isAppOrigin() && userType !== "admin") {
-        toast.error(t("common.forbiddenAdminAccess"));
-        navigate({ to: "/" });
-      }
-    }
-  }, [userType, userTypeLoading, isValidUser, location.pathname, navigate, t]);
 
   // Only reachable on app.*
   useEffect(() => {

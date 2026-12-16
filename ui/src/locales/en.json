@@ -17,7 +17,6 @@
     "proudlyServedBy": "Proudly served by PV-Arki.",
     "copyright": "© 2026 PV-Arki. All rights reserved.",
     "authenticating": "Authenticating...",
-    "forbiddenAdminAccess": "403 Forbidden: Admin access required",
     "cancel": "Cancel",
     "confirm": "Confirm",
     "confirming": "Confirming...",
@@ -328,7 +327,7 @@
     },
     "default": {
       "title": "Something went wrong!",
-      "description": "An unexpected error occurred. Please try again or contact support if the problem persists.",
+      "description": "An unexpected error occurred. Please try again.",
       "icon": "⚠️"
     },
     "returnHome": "Return Home",

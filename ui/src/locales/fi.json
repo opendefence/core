@@ -17,7 +17,6 @@
     "proudlyServedBy": "Palvelun tarjoaa PV-Arki.",
     "copyright": "© 2026 PV-Arki. Kaikki oikeudet pidätetään.",
     "authenticating": "Autentikoidaan...",
-    "forbiddenAdminAccess": "403 Kielletty: Ylläpitäjäoikeudet vaaditaan",
     "cancel": "Peruuta",
     "confirm": "Vahvista",
     "confirming": "Vahvistetaan...",
@@ -328,7 +327,7 @@
     },
     "default": {
       "title": "Jotain meni pieleen!",
-      "description": "Tapahtui odottamaton virhe. Yritä uudelleen tai ota yhteyttä tukeen.",
+      "description": "Tapahtui odottamaton virhe. Yritä uudelleen.",
       "icon": "⚠️"
     },
     "returnHome": "Palaa etusivulle",
