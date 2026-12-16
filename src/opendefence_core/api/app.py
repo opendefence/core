@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from typing import Any
 
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.openapi.docs import get_swagger_ui_html
@@ -69,9 +70,20 @@ JWT_ROUTES = {
 }
 
 
+def _refs(node: Any) -> set[str]:
+    """Names of the schemas that the node refers to."""
+    if isinstance(node, dict):
+        ref = node.get("$ref")
+        found = {ref.rsplit("/", 1)[-1]} if isinstance(ref, str) else set()
+        return found.union(*map(_refs, node.values()))
+    if isinstance(node, list):
+        return set().union(*map(_refs, node))
+    return set()
+
+
 @app.get("/api/openapi.json", include_in_schema=False)
 async def openapi(request: Request) -> JSONResponse:
-    """The OpenAPI document; on <domain>, only the routes served there."""
+    """The OpenAPI document; on <domain>, only the routes served there and the schemas they use."""
     schema = app.openapi()
     if request.url.hostname != get_core_config().domain:
         return JSONResponse(schema)
@@ -81,7 +93,16 @@ async def openapi(request: Request) -> JSONResponse:
         for path, operations in schema["paths"].items()
         if (kept := {method: op for method, op in operations.items() if (method.upper(), path) in served})
     }
-    return JSONResponse({**schema, "paths": paths})
+    schemas = schema["components"]["schemas"]
+    used: set[str] = set()
+    todo = _refs(paths)
+    while todo:
+        name = todo.pop()
+        if name not in used:
+            used.add(name)
+            todo |= _refs(schemas[name])
+    components = {**schema["components"], "schemas": {name: schemas[name] for name in sorted(used)}}
+    return JSONResponse({**schema, "paths": paths, "components": components})
 
 
 @app.get("/api/docs", include_in_schema=False)
