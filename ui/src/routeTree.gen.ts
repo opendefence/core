@@ -13,14 +13,9 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AddUsersRouteImport } from './routes/add-users'
 import { Route as ApproveUserRouteImport } from './routes/approve-user'
 import { Route as ApproveUsersRouteImport } from './routes/approve-users'
-import { Route as CallsignSetupRouteImport } from './routes/callsign-setup'
-import { Route as ErrorRouteImport } from './routes/error'
-import { Route as LoginRouteImport } from './routes/login'
 import { Route as ManageGroupsRouteImport } from './routes/manage-groups'
 import { Route as ManageRolesRouteImport } from './routes/manage-roles'
 import { Route as ManageUsersRouteImport } from './routes/manage-users'
-import { Route as MtlsInstallRouteImport } from './routes/mtls-install'
-import { Route as WaitingRoomRouteImport } from './routes/waiting-room'
 import { Route as InviteCodeCodeRouteImport } from './routes/invite-code.$code'
 import { Route as IntegrationShortnameSplatRouteImport } from './routes/integration.$shortname.$'
 
@@ -44,21 +39,6 @@ const ApproveUsersRoute = ApproveUsersRouteImport.update({
   path: '/approve-users',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CallsignSetupRoute = CallsignSetupRouteImport.update({
-  id: '/callsign-setup',
-  path: '/callsign-setup',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ErrorRoute = ErrorRouteImport.update({
-  id: '/error',
-  path: '/error',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LoginRoute = LoginRouteImport.update({
-  id: '/login',
-  path: '/login',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ManageGroupsRoute = ManageGroupsRouteImport.update({
   id: '/manage-groups',
   path: '/manage-groups',
@@ -72,16 +52,6 @@ const ManageRolesRoute = ManageRolesRouteImport.update({
 const ManageUsersRoute = ManageUsersRouteImport.update({
   id: '/manage-users',
   path: '/manage-users',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MtlsInstallRoute = MtlsInstallRouteImport.update({
-  id: '/mtls-install',
-  path: '/mtls-install',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const WaitingRoomRoute = WaitingRoomRouteImport.update({
-  id: '/waiting-room',
-  path: '/waiting-room',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InviteCodeCodeRoute = InviteCodeCodeRouteImport.update({
@@ -101,14 +71,9 @@ export interface FileRoutesByFullPath {
   '/add-users': typeof AddUsersRoute
   '/approve-user': typeof ApproveUserRoute
   '/approve-users': typeof ApproveUsersRoute
-  '/callsign-setup': typeof CallsignSetupRoute
-  '/error': typeof ErrorRoute
-  '/login': typeof LoginRoute
   '/manage-groups': typeof ManageGroupsRoute
   '/manage-roles': typeof ManageRolesRoute
   '/manage-users': typeof ManageUsersRoute
-  '/mtls-install': typeof MtlsInstallRoute
-  '/waiting-room': typeof WaitingRoomRoute
   '/invite-code/$code': typeof InviteCodeCodeRoute
   '/integration/$shortname/$': typeof IntegrationShortnameSplatRoute
 }
@@ -117,14 +82,9 @@ export interface FileRoutesByTo {
   '/add-users': typeof AddUsersRoute
   '/approve-user': typeof ApproveUserRoute
   '/approve-users': typeof ApproveUsersRoute
-  '/callsign-setup': typeof CallsignSetupRoute
-  '/error': typeof ErrorRoute
-  '/login': typeof LoginRoute
   '/manage-groups': typeof ManageGroupsRoute
   '/manage-roles': typeof ManageRolesRoute
   '/manage-users': typeof ManageUsersRoute
-  '/mtls-install': typeof MtlsInstallRoute
-  '/waiting-room': typeof WaitingRoomRoute
   '/invite-code/$code': typeof InviteCodeCodeRoute
   '/integration/$shortname/$': typeof IntegrationShortnameSplatRoute
 }
@@ -134,14 +94,9 @@ export interface FileRoutesById {
   '/add-users': typeof AddUsersRoute
   '/approve-user': typeof ApproveUserRoute
   '/approve-users': typeof ApproveUsersRoute
-  '/callsign-setup': typeof CallsignSetupRoute
-  '/error': typeof ErrorRoute
-  '/login': typeof LoginRoute
   '/manage-groups': typeof ManageGroupsRoute
   '/manage-roles': typeof ManageRolesRoute
   '/manage-users': typeof ManageUsersRoute
-  '/mtls-install': typeof MtlsInstallRoute
-  '/waiting-room': typeof WaitingRoomRoute
   '/invite-code/$code': typeof InviteCodeCodeRoute
   '/integration/$shortname/$': typeof IntegrationShortnameSplatRoute
 }
@@ -152,14 +107,9 @@ export interface FileRouteTypes {
     | '/add-users'
     | '/approve-user'
     | '/approve-users'
-    | '/callsign-setup'
-    | '/error'
-    | '/login'
     | '/manage-groups'
     | '/manage-roles'
     | '/manage-users'
-    | '/mtls-install'
-    | '/waiting-room'
     | '/invite-code/$code'
     | '/integration/$shortname/$'
   fileRoutesByTo: FileRoutesByTo
@@ -168,14 +118,9 @@ export interface FileRouteTypes {
     | '/add-users'
     | '/approve-user'
     | '/approve-users'
-    | '/callsign-setup'
-    | '/error'
-    | '/login'
     | '/manage-groups'
     | '/manage-roles'
     | '/manage-users'
-    | '/mtls-install'
-    | '/waiting-room'
     | '/invite-code/$code'
     | '/integration/$shortname/$'
   id:
@@ -184,14 +129,9 @@ export interface FileRouteTypes {
     | '/add-users'
     | '/approve-user'
     | '/approve-users'
-    | '/callsign-setup'
-    | '/error'
-    | '/login'
     | '/manage-groups'
     | '/manage-roles'
     | '/manage-users'
-    | '/mtls-install'
-    | '/waiting-room'
     | '/invite-code/$code'
     | '/integration/$shortname/$'
   fileRoutesById: FileRoutesById
@@ -201,14 +141,9 @@ export interface RootRouteChildren {
   AddUsersRoute: typeof AddUsersRoute
   ApproveUserRoute: typeof ApproveUserRoute
   ApproveUsersRoute: typeof ApproveUsersRoute
-  CallsignSetupRoute: typeof CallsignSetupRoute
-  ErrorRoute: typeof ErrorRoute
-  LoginRoute: typeof LoginRoute
   ManageGroupsRoute: typeof ManageGroupsRoute
   ManageRolesRoute: typeof ManageRolesRoute
   ManageUsersRoute: typeof ManageUsersRoute
-  MtlsInstallRoute: typeof MtlsInstallRoute
-  WaitingRoomRoute: typeof WaitingRoomRoute
   InviteCodeCodeRoute: typeof InviteCodeCodeRoute
   IntegrationShortnameSplatRoute: typeof IntegrationShortnameSplatRoute
 }
@@ -243,27 +178,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApproveUsersRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/callsign-setup': {
-      id: '/callsign-setup'
-      path: '/callsign-setup'
-      fullPath: '/callsign-setup'
-      preLoaderRoute: typeof CallsignSetupRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/error': {
-      id: '/error'
-      path: '/error'
-      fullPath: '/error'
-      preLoaderRoute: typeof ErrorRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/login': {
-      id: '/login'
-      path: '/login'
-      fullPath: '/login'
-      preLoaderRoute: typeof LoginRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/manage-groups': {
       id: '/manage-groups'
       path: '/manage-groups'
@@ -283,20 +197,6 @@ declare module '@tanstack/react-router' {
       path: '/manage-users'
       fullPath: '/manage-users'
       preLoaderRoute: typeof ManageUsersRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/mtls-install': {
-      id: '/mtls-install'
-      path: '/mtls-install'
-      fullPath: '/mtls-install'
-      preLoaderRoute: typeof MtlsInstallRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/waiting-room': {
-      id: '/waiting-room'
-      path: '/waiting-room'
-      fullPath: '/waiting-room'
-      preLoaderRoute: typeof WaitingRoomRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/invite-code/$code': {
@@ -321,14 +221,9 @@ const rootRouteChildren: RootRouteChildren = {
   AddUsersRoute: AddUsersRoute,
   ApproveUserRoute: ApproveUserRoute,
   ApproveUsersRoute: ApproveUsersRoute,
-  CallsignSetupRoute: CallsignSetupRoute,
-  ErrorRoute: ErrorRoute,
-  LoginRoute: LoginRoute,
   ManageGroupsRoute: ManageGroupsRoute,
   ManageRolesRoute: ManageRolesRoute,
   ManageUsersRoute: ManageUsersRoute,
-  MtlsInstallRoute: MtlsInstallRoute,
-  WaitingRoomRoute: WaitingRoomRoute,
   InviteCodeCodeRoute: InviteCodeCodeRoute,
   IntegrationShortnameSplatRoute: IntegrationShortnameSplatRoute,
 }
