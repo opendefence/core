@@ -1085,11 +1085,11 @@
       "lastChecked": "Connected · last checked {{time}}",
       "failing": "No connection to the server, retrying…",
       "waiting": "Waiting for approval",
-      "details": "Details",
-      "hideDetails": "Hide details",
+      "details": "Approve with a code",
+      "hideDetails": "Hide the code",
       "link": "Approval link",
       "keepOpen": "Leave this page open.",
-      "detailsHint": "Only if your admin asks.",
+      "detailsHint": "The manual way: your admin picks your callsign in their list and types this code.",
       "close": "Close",
       "copy": "Copy"
     },
@@ -1115,7 +1115,13 @@
       "title": "Is your admin next to you?",
       "caption": "Show this to them"
     },
-    "or": "or"
+    "or": "or",
+    "startOver": "Start over",
+    "startOverConfirm": "Leave the waiting room? You will need your invite code again, and a different callsign.",
+    "ended": {
+      "title": "Request no longer valid",
+      "description": "Your admin rejected this request, or it expired. Start over with your invite code and a different callsign."
+    }
   },
   "guides": {
     "disableAutoOpen": "Do not show me guides automatically"

@@ -1085,11 +1085,11 @@
       "lastChecked": "Ansluten · senast kontrollerad {{time}}",
       "failing": "Ingen anslutning till servern, försöker igen…",
       "waiting": "Väntar på godkännande",
-      "details": "Detaljer",
-      "hideDetails": "Dölj detaljer",
+      "details": "Godkänn med kod",
+      "hideDetails": "Dölj koden",
       "link": "Godkännandelänk",
       "keepOpen": "Låt sidan vara öppen.",
-      "detailsHint": "Bara om administratören frågar.",
+      "detailsHint": "Det manuella sättet: din administratör väljer din anropssignal i sin lista och skriver in den här koden.",
       "close": "Stäng",
       "copy": "Kopiera"
     },
@@ -1115,7 +1115,13 @@
       "title": "Är administratören bredvid dig?",
       "caption": "Visa detta för hen"
     },
-    "or": "eller"
+    "or": "eller",
+    "startOver": "Börja om",
+    "startOverConfirm": "Lämna väntrummet? Du behöver din inbjudningskod igen och en annan anropssignal.",
+    "ended": {
+      "title": "Begäran är inte längre giltig",
+      "description": "Din administratör avvisade begäran, eller så har den gått ut. Börja om med din inbjudningskod och en annan anropssignal."
+    }
   },
   "guides": {
     "disableAutoOpen": "Visa inte guider automatiskt för mig"
