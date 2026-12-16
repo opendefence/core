@@ -22,8 +22,8 @@ export default defineConfig([
   },
   {
     // Registry output exports variants and hooks beside the components,
-    // and a file-based route exports its Route beside its component
-    files: ["src/components/ui/**", "src/routes/**"],
+    // and a route file exports its Route beside its component
+    files: ["src/components/ui/**", "src/routes/**", "src/public-routes/**"],
     rules: { "react-refresh/only-export-components": "off" },
   },
   {

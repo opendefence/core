@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useUserType } from "@/hooks/auth/useUserType";
 import { useInstance } from "@/api/health";
-import { appUrl, isAppOrigin } from "@/lib/origins";
+import { appUrl, certificateFailedUrl, isAppOrigin } from "@/lib/origins";
 
 interface Messages {
   /** Translation keys for the two ways in. */
@@ -32,7 +32,7 @@ export function useRequireAdmin(messages: Messages) {
     if (isLoading) return;
     if (!callsign) {
       toast.error(t(noCallsign));
-      navigate({ to: "/login" });
+      if (domain) window.location.href = certificateFailedUrl(domain);
     } else if (userType !== "admin") {
       toast.error(t(forbidden));
       navigate({ to: "/" });

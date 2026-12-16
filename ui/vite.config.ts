@@ -227,6 +227,12 @@ export default defineConfig(({ mode }) => {
         target: "react",
         autoCodeSplitting: true,
       }),
+      tanstackRouter({
+        target: "react",
+        autoCodeSplitting: true,
+        routesDirectory: "./src/public-routes",
+        generatedRouteTree: "./src/publicRouteTree.gen.ts",
+      }),
       federation({
         name: "core",
         shared,
