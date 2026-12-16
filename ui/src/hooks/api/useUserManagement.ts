@@ -34,6 +34,7 @@ export function useUserManagement({
   const [demoteConfirmOpen, setDemoteConfirmOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
+  const [bulkLoading, setBulkLoading] = useState(false);
 
   const { data: users, isLoading, refetch } = useUsers("active", 10000);
 
@@ -89,6 +90,11 @@ export function useUserManagement({
       );
     },
   });
+
+  // For bulk: the mutations above toast for each user
+  const bulkPromote = useGiveUserRole();
+  const bulkDemote = useTakeUserRole();
+  const bulkRemove = useRevokeUser();
 
   const admins = users?.filter(isAdmin) || [];
   const fighters = users?.filter((user) => !isAdmin(user)) || [];
@@ -175,22 +181,34 @@ export function useUserManagement({
   };
 
   const confirmBulkAction = async () => {
-    for (const userId of selectedUsers) {
-      if (bulkAction === "promote") {
-        await promoteUserMutation.mutateAsync({ userId, roleId: adminRole });
-      } else if (bulkAction === "demote") {
-        await demoteUserMutation.mutateAsync({ userId, roleId: adminRole });
-      } else if (bulkAction === "remove") {
-        await deleteUserMutation.mutateAsync(userId);
+    if (!bulkAction || bulkLoading) return;
+    setBulkLoading(true);
+    try {
+      for (const userId of selectedUsers) {
+        if (bulkAction === "promote") {
+          await bulkPromote.mutateAsync({ userId, roleId: adminRole });
+        } else if (bulkAction === "demote") {
+          await bulkDemote.mutateAsync({ userId, roleId: adminRole });
+        } else {
+          await bulkRemove.mutateAsync(userId);
+        }
       }
+      toast.success(
+        t("manageUsers.messages.bulkSuccess", { count: selectedUsers.length }),
+      );
+      setBulkMode(false);
+    } catch (error) {
+      toast.error(
+        t(`manageUsers.messages.${bulkAction}Failed`, {
+          error: (error as Error).message,
+        }),
+      );
+    } finally {
+      setSelectedUsers([]);
+      setBulkLoading(false);
+      setBulkConfirmOpen(false);
+      refetch();
     }
-    toast.success(
-      t("manageUsers.messages.bulkSuccess", { count: selectedUsers.length }),
-    );
-    setSelectedUsers([]);
-    setBulkMode(false);
-    setBulkConfirmOpen(false);
-    refetch();
   };
 
   const openUser = (user: User) => {
@@ -230,6 +248,7 @@ export function useUserManagement({
     setDeleteConfirmOpen,
     bulkConfirmOpen,
     setBulkConfirmOpen,
+    bulkLoading,
 
     // Mutations
     promoteUserMutation,

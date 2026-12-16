@@ -39,6 +39,8 @@ export function useInviteCodeManagement() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkMode, setBulkMode] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
 
   const { data: invites, isLoading, refetch } = useInvites(POLL_MS);
   const byId = (id: string | null) => invites?.find((i) => i.id === id);
@@ -79,12 +81,21 @@ export function useInviteCodeManagement() {
     act: (invite: Invite) => Promise<unknown>,
     message: string,
   ) => {
+    if (bulkBusy) return;
     const chosen = invites?.filter((i) => selectedIds.includes(i.id)) ?? [];
-    for (const invite of chosen) await act(invite);
-    toast.success(t(message, { count: chosen.length }));
-    setSelectedIds([]);
-    setBulkMode(false);
-    refetch();
+    setBulkBusy(true);
+    try {
+      for (const invite of chosen) await act(invite);
+      toast.success(t(message, { count: chosen.length }));
+      setBulkMode(false);
+    } catch {
+      // The mutation showed the error
+    } finally {
+      setSelectedIds([]);
+      setBulkBusy(false);
+      setBulkDeleteOpen(false);
+      refetch();
+    }
   };
 
   return {
@@ -97,6 +108,9 @@ export function useInviteCodeManagement() {
     selectedInvite: byId(selectedId),
     selectedIds,
     bulkMode,
+    bulkBusy,
+    bulkDeleteOpen,
+    setBulkDeleteOpen,
     walkthroughOpen,
     setWalkthroughOpen,
 

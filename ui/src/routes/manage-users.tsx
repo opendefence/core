@@ -59,6 +59,7 @@ function ManageUsersPage() {
     setDeleteConfirmOpen,
     bulkConfirmOpen,
     setBulkConfirmOpen,
+    bulkLoading,
     promoteUserMutation,
     demoteUserMutation,
     deleteUserMutation,
@@ -253,7 +254,7 @@ function ManageUsersPage() {
             : ""
         }
         onConfirm={confirmBulkAction}
-        isLoading={false}
+        isLoading={bulkLoading}
       />
     </div>
   );
