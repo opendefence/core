@@ -78,7 +78,7 @@ function HomePage() {
   };
 
   const handleConfirmExit = () => {
-    window.open(exitUrl, "_blank");
+    window.open(exitUrl, "_blank", "noopener,noreferrer");
     setExitDialogOpen(false);
     setExitUrl("");
   };

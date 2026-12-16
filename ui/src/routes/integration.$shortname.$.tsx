@@ -13,6 +13,7 @@ import {
 import { ArrowLeft } from "lucide-react";
 import { MarkdownRenderer } from "@/components/integration/MarkdownRenderer";
 import { useInstance } from "@/api/health";
+import { isInternal } from "@/lib/origins";
 import { loadRemoteComponent } from "@/components/integration/remoteComponentLoader";
 import type { Host } from "@/components/integration/remoteContract";
 import { RemoteBoundary } from "@/components/integration/RemoteBoundary";
@@ -80,7 +81,11 @@ function IntegrationPage() {
       return;
     }
 
-    if (integration?.component?.type === "markdown") {
+    // An external document is not loaded, so the page shows the description
+    if (
+      integration?.component?.type === "markdown" &&
+      isInternal(integration.component.ref)
+    ) {
       setMarkdownLoading(true);
       fetch(integration.component.ref)
         .then((res) => res.text())

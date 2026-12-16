@@ -55,7 +55,12 @@ const markdownComponents = {
     </blockquote>
   ),
   a: ({ children, href }: { children?: React.ReactNode; href?: string }) => (
-    <a href={href} className="text-primary hover:underline">
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="text-primary hover:underline"
+    >
       {children}
     </a>
   ),
