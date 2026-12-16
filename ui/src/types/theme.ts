@@ -16,7 +16,6 @@ export interface SidebarLogo {
 export interface ThemeMetadata {
   name: string;
   short_name: string;
-  description: string;
   background_color: string;
   theme_color: string;
   icon_192: string;

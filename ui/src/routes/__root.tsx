@@ -9,7 +9,6 @@ import {
 } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import { useUserType } from "@/hooks/auth/useUserType";
-import { MtlsInfoModal } from "@/components/MtlsInfoModal";
 import { useTranslation } from "react-i18next";
 import { Sidebar } from "@/components/Sidebar";
 import { Footer } from "@/components/Footer";
@@ -47,7 +46,6 @@ function RootLayout() {
     if (saved !== null) return saved === "true";
     return window.innerWidth >= 768;
   });
-  const [mtlsModalOpen, setMtlsModalOpen] = useState(false);
   const { t } = useTranslation();
   const isMobile = useIsMobile();
   const isTablet = useIsTablet();
@@ -128,14 +126,10 @@ function RootLayout() {
             >
               <Outlet />
             </div>
-            {!isIntegrationPage && (
-              <Footer onMtlsInfoClick={() => setMtlsModalOpen(true)} />
-            )}
+            {!isIntegrationPage && <Footer />}
           </main>
         </div>
       </div>
-
-      <MtlsInfoModal open={mtlsModalOpen} onOpenChange={setMtlsModalOpen} />
     </div>
   );
 }

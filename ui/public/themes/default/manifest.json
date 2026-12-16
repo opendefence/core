@@ -1,7 +1,6 @@
 {
-  "name": "PVARKI",
+  "name": "OpenDefence",
   "short_name": "Deploy App",
-  "description": "Rasse-teema",
   "background_color": "#1a1a1a",
   "theme_color": "#ff6b1a",
   "icon_192": "/themes/default/icons/icon-192x192.png",
