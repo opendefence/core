@@ -3,7 +3,6 @@
 import {
   createRootRoute,
   Outlet,
-  redirect,
   useLocation,
   useNavigate,
 } from "@tanstack/react-router";
@@ -16,24 +15,12 @@ import { Sidebar } from "@/components/Sidebar";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { isAppOrigin } from "@/lib/origins";
+import { useInstance } from "@/api/health";
+import { certificateFailedUrl, isAppOrigin } from "@/lib/origins";
 import { useIsTablet } from "@/hooks/use-tablet";
-
-const ENROLLMENT_PATHS = [
-  "/login",
-  "/callsign-setup",
-  "/waiting-room",
-  "/mtls-install",
-  "/error",
-];
 
 export const Route = createRootRoute({
   component: RootLayoutWrapper,
-  // Stored state cannot prove a session, so /login resumes once the API has.
-  beforeLoad: ({ location }) => {
-    if (isAppOrigin() || ENROLLMENT_PATHS.includes(location.pathname)) return;
-    throw redirect({ to: "/login" });
-  },
 });
 
 function RootLayoutWrapper() {
@@ -54,6 +41,7 @@ function RootLayout() {
   const isTablet = useIsTablet();
 
   const { userType, isLoading: userTypeLoading, isValidUser } = useUserType();
+  const { domain } = useInstance();
 
   const toggleSidebar = (open: boolean) => {
     setSidebarOpen(open);
@@ -68,10 +56,8 @@ function RootLayout() {
     }
   }, [location.pathname, isMobile, isTablet]);
 
-  // The enrollment pages, plus the approval deep link, render without chrome.
-  const isAuthPage =
-    ENROLLMENT_PATHS.includes(location.pathname) ||
-    location.pathname === "/approve-user";
+  // The approval deep link renders without chrome.
+  const isAuthPage = location.pathname === "/approve-user";
 
   const isIntegrationPage = location.pathname.startsWith("/integration/");
 
@@ -95,12 +81,12 @@ function RootLayout() {
     }
   }, [userType, userTypeLoading, isValidUser, location.pathname, navigate, t]);
 
-  // Only reachable on app.*
+  // The certificate got through TLS but names no user
   useEffect(() => {
-    if (!userTypeLoading && !isValidUser && !isAuthPage) {
-      navigate({ to: "/login" });
+    if (!userTypeLoading && !isValidUser && !isAuthPage && domain) {
+      window.location.href = certificateFailedUrl(domain);
     }
-  }, [userTypeLoading, isValidUser, isAuthPage, navigate]);
+  }, [userTypeLoading, isValidUser, isAuthPage, domain]);
 
   if (isAuthPage) {
     return <Outlet />;

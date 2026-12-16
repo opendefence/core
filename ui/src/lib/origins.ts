@@ -13,6 +13,11 @@ export function baseUrl(domain: string): string {
   return originUrl(domain);
 }
 
+/** Where the app origin sends a visitor whose certificate names no user. */
+export function certificateFailedUrl(domain: string): string {
+  return `${baseUrl(domain)}error?code=mtls_fail`;
+}
+
 function originUrl(host: string): string {
   const { protocol, port } = window.location;
   return `${protocol}//${host}${port ? `:${port}` : ""}/`;

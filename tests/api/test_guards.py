@@ -1,5 +1,6 @@
 """Every route under /api/v3 has exactly the guard it is meant to have."""
 
+import json
 import re
 from collections.abc import Callable
 from pathlib import Path
@@ -67,13 +68,15 @@ def test_main_domain_serves_only_public_and_jwt_routes() -> None:
 
 
 def test_docs_on_the_main_domain_list_only_its_routes() -> None:
-    """<domain> documents only the routes Traefik serves there; other hosts document every route."""
+    """<domain> documents only the routes Traefik serves there and their schemas; other hosts document all."""
     client = TestClient(app)
-    main = client.get("/api/openapi.json", headers={"host": "local-dev.opendefence.fi"}).json()["paths"]
-    documented = {(method.upper(), path) for path, operations in main.items() for method in operations}
+    main = client.get("/api/openapi.json", headers={"host": "local-dev.opendefence.fi"}).json()
+    documented = {(method.upper(), path) for path, operations in main["paths"].items() for method in operations}
     assert documented == PUBLIC_ROUTES | JWT_ROUTES
-    assert (
-        "/api/v3/groups"
-        in client.get("/api/openapi.json", headers={"host": "app.local-dev.opendefence.fi"}).json()["paths"]
-    )
+    everything = client.get("/api/openapi.json", headers={"host": "app.local-dev.opendefence.fi"}).json()
+    assert "/api/v3/groups" in everything["paths"]
+    # Every schema that is left is referred to, and every reference still resolves
+    schemas = main["components"]["schemas"]
+    assert {ref.rsplit("/", 1)[-1] for ref in re.findall(r'"\$ref": "([^"]+)"', json.dumps(main))} == set(schemas)
+    assert len(schemas) < len(everything["components"]["schemas"])
     assert client.get("/api/docs").status_code == 200
