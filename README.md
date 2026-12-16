@@ -370,7 +370,9 @@ is `tini -- opendefence_core`, and the Deployments pass `api run` or
 `controller run` as arguments.
 
 `ui/Dockerfile` builds the UI image (`task build:ui-image`). `production`
-serves the built files with nginx; `dev` runs Vite for Tilt.
+serves the built files with nginx; `dev` runs Vite for Tilt. The image holds
+two builds. A host that starts with `app.` gets the app. Every other host gets
+only the public pages.
 
 ## Publishing and versioning
 

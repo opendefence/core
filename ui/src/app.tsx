@@ -1,12 +1,12 @@
-import { routeTree } from "./routeTree.gen";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
-import { routeTree as publicRouteTree } from "./publicRouteTree.gen";
 import { isAppOrigin } from "@/lib/origins";
 
-// The public domain serves enrollment, and nothing of the app
-const router = isAppOrigin()
-  ? createRouter({ routeTree })
-  : createRouter({ routeTree: publicRouteTree });
+// The public domain gets the public pages. Its build holds no others.
+const { routeTree } = await (import.meta.env.MODE !== "public" && isAppOrigin()
+  ? import("./routeTree.gen")
+  : import("./publicRouteTree.gen"));
+
+const router = createRouter({ routeTree });
 
 export default function App() {
   return <RouterProvider router={router} />;

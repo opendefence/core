@@ -1,8 +1,5 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
-import en from "@/locales/en.json";
-import fi from "@/locales/fi.json";
-import sv from "@/locales/sv.json";
 import { getLocalizedValue } from "./localization";
 
 const supportedLanguages = ["en", "fi", "sv"];
@@ -21,12 +18,13 @@ const getUserLanguage = (): string => {
 
 const savedLanguage = getUserLanguage();
 
+// The public build holds only the texts of the public pages
+const { resources } = await (import.meta.env.MODE === "public"
+  ? import("@/locales/public")
+  : import("@/locales"));
+
 i18n.use(initReactI18next).init({
-  resources: {
-    en: { translation: en },
-    fi: { translation: fi },
-    sv: { translation: sv },
-  },
+  resources,
   lng: savedLanguage,
   fallbackLng: "fi",
   interpolation: {
