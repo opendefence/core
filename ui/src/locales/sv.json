@@ -214,6 +214,7 @@
     "enable": "Aktivera",
     "disable": "Inaktivera",
     "delete": "Ta bort",
+    "bulkDeleteConfirm": "Du är på väg att ta bort {{count}} inbjudningskoder. Detta kan inte ångras. Fortsätta?",
     "filterPlaceholder": "Filtrera inbjudningskoder",
     "active": "aktiv",
     "inactive": "inaktiv",
