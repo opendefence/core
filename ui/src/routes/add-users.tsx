@@ -12,6 +12,7 @@ import {
   ManageCodeDialog,
   WalkthroughDialog,
 } from "@/components/add-users/InviteCodeDialogs";
+import { TypeConfirmationModal } from "@/components/ConfirmationModals";
 
 export const Route = createFileRoute("/add-users")({
   component: AddUsersPage,
@@ -29,6 +30,9 @@ function AddUsersPage() {
     selectedInvite,
     selectedIds,
     bulkMode,
+    bulkBusy,
+    bulkDeleteOpen,
+    setBulkDeleteOpen,
     walkthroughOpen,
     setWalkthroughOpen,
     filteredInvites,
@@ -82,9 +86,22 @@ function AddUsersPage() {
           selectedCount={selectedIds.length}
           onEnable={handleBulkEnable}
           onDisable={handleBulkDisable}
-          onDelete={handleBulkDelete}
+          onDelete={() => setBulkDeleteOpen(true)}
+          disabled={bulkBusy}
         />
       )}
+
+      <TypeConfirmationModal
+        open={bulkDeleteOpen}
+        onOpenChange={setBulkDeleteOpen}
+        title={t("addUsers.delete")}
+        description={t("addUsers.bulkDeleteConfirm", {
+          count: selectedIds.length,
+        })}
+        onConfirm={handleBulkDelete}
+        isLoading={bulkBusy}
+        isDangerous
+      />
 
       <div className="space-y-3">
         {filteredInvites.map((invite) => (
