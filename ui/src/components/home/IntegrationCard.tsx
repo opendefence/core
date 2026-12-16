@@ -8,6 +8,7 @@ import {
   getCleanIntegrationTitle,
 } from "./integrationUtils";
 import type { Integration } from "@/api/integrations";
+import { isInternal } from "@/lib/origins";
 
 interface IntegrationCardProps {
   integration: Integration;
@@ -51,7 +52,7 @@ export function IntegrationCard({
             {integration.description}
           </p>
 
-          {integration.icon && (
+          {integration.icon && isInternal(integration.icon) && (
             <img
               src={integration.icon}
               alt={integration.name}
