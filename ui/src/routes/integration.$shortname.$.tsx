@@ -14,6 +14,7 @@ import { ArrowLeft } from "lucide-react";
 import { MarkdownRenderer } from "@/components/integration/MarkdownRenderer";
 import { useInstance } from "@/api/health";
 import { isInternal } from "@/lib/origins";
+import { useUserType } from "@/hooks/auth/useUserType";
 import { loadRemoteComponent } from "@/components/integration/remoteComponentLoader";
 import type { Host } from "@/components/integration/remoteContract";
 import { RemoteBoundary } from "@/components/integration/RemoteBoundary";
@@ -35,14 +36,16 @@ function IntegrationPage() {
   const { currentLanguage } = useLanguage();
   const [openGuide, setOpenGuide] = useState<string | null>(null);
   const { domain } = useInstance();
+  const { callsign, roles } = useUserType();
   const host = useMemo<Host>(
     () => ({
       locale: currentLanguage,
       domain,
       basePath: `/integration/${shortname}`,
+      user: { callsign: callsign ?? "", roles },
       guides: { open: setOpenGuide },
     }),
-    [currentLanguage, domain, shortname],
+    [currentLanguage, domain, shortname, callsign, roles],
   );
 
   const {
@@ -64,8 +67,8 @@ function IntegrationPage() {
     queryKey: ["remote", shortname, entry, attempt, host.locale],
     queryFn: () =>
       loadRemoteComponent(shortname, entry ?? "", host, attempt > 0),
-    // The host is constant for the remote, so the domain must be known first
-    enabled: entry !== null && domain !== "",
+    // The host is constant for the remote, so the domain and the user must be known first
+    enabled: entry !== null && domain !== "" && callsign !== null,
     retry: false,
     staleTime: Infinity,
     gcTime: Infinity,
