@@ -45,7 +45,7 @@ from opendefence_core.k8s_controller.controllers.integrations import backend_cha
 from opendefence_core.k8s_controller.controllers.invites import group_changed as invite_group_changed
 from opendefence_core.k8s_controller.controllers.invites import reconcile_invite
 from opendefence_core.k8s_controller.controllers.invites import role_changed as invite_role_changed
-from opendefence_core.k8s_controller.controllers.roles import reconcile_role, role_sync_changed
+from opendefence_core.k8s_controller.controllers.roles import create_core_roles, reconcile_role, role_sync_changed
 from opendefence_core.k8s_controller.controllers.users import group_changed as user_group_changed
 from opendefence_core.k8s_controller.controllers.users import reconcile_user, user_sync_changed
 from opendefence_core.k8s_controller.controllers.users import role_changed as user_role_changed
@@ -323,6 +323,21 @@ async def test_integration_does_not_delete_replaced_role() -> None:
     with pytest.raises(ResourceConflict):
         await reconcile_integration(make_integration("tak"), cast(Context[Integration], ctx))
     assert client.deleted == []
+
+
+async def test_create_core_roles_keeps_an_existing_role(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The controller creates each missing core Role and leaves an existing one as it is."""
+    created: list[tuple[str | None, str]] = []
+
+    async def create(role: Role) -> Role:
+        if role.name == "admin":
+            raise ResourceConflict(role.name)
+        created.append((role.name, role.spec.display_name))
+        return role
+
+    monkeypatch.setattr(Role, "async_create", create)
+    await create_core_roles()
+    assert created == [("group-admin", "Group admin")]
 
 
 async def test_reconcile_role_marks_resolved() -> None:
