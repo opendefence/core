@@ -7,6 +7,8 @@ export interface Host {
   domain: string;
   /** The path of the remote's page, as in `/integration/<name>`. A router in the remote uses it as its base. */
   basePath: string;
+  /** The caller, for display only. The backend of the remote decides what a role allows. */
+  user: { callsign: string; roles: string[] };
   guides: { open: (id: string) => void };
 }
 
