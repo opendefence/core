@@ -95,11 +95,10 @@ def _role_name(ctx: click.Context, param: click.Parameter, value: str) -> str:
     callback=_role_name,
     help="Name of the role the invite grants.",
 )
-@click.option("--display-name", default=None, help="Human-readable name, if the role has to be created.")
-def api_invite(role: str, display_name: str | None) -> None:
+def api_invite(role: str) -> None:
     """Create a single-use invite for the first admin and print its code."""
     try:
-        code = asyncio.run(create_admin_invite(role, display_name or role))
+        code = asyncio.run(create_admin_invite(role))
     except APIError as exc:
         raise click.ClickException(f"Creating the invite failed: {exc}") from exc
     click.echo(code)
