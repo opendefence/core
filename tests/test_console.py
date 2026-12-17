@@ -62,33 +62,31 @@ def test_api_schema_prints_the_openapi_document() -> None:
 
 def test_api_invite_prints_the_code_it_created(monkeypatch: pytest.MonkeyPatch) -> None:
     """api invite creates the invite and prints nothing but its code."""
-    created: list[tuple[str, str]] = []
+    created: list[str] = []
 
-    async def create_admin_invite(role: str, display_name: str) -> str:
-        created.append((role, display_name))
+    async def create_admin_invite(role: str) -> str:
+        created.append(role)
         return "CODE"
 
     monkeypatch.setattr(console, "create_admin_invite", create_admin_invite)
     result = runner.invoke(opendefence_core_cli, ["api", "invite"])
     assert result.exit_code == 0, result.output
     assert result.output == "CODE\n"
-    assert created == [(naming.ADMIN_ROLE, naming.ADMIN_ROLE)]
+    assert created == [naming.ADMIN_ROLE]
 
 
 def test_api_invite_names_the_role_as_typed(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Neither name is derived from the other, so two spellings stay two roles."""
-    created: list[tuple[str, str]] = []
+    """The invite names the role of --role."""
+    created: list[str] = []
 
-    async def create_admin_invite(role: str, display_name: str) -> str:
-        created.append((role, display_name))
+    async def create_admin_invite(role: str) -> str:
+        created.append(role)
         return "CODE"
 
     monkeypatch.setattr(console, "create_admin_invite", create_admin_invite)
-    result = runner.invoke(
-        opendefence_core_cli, ["api", "invite", "--role", "group-admin", "--display-name", "Group admin"]
-    )
+    result = runner.invoke(opendefence_core_cli, ["api", "invite", "--role", "group-admin"])
     assert result.exit_code == 0, result.output
-    assert created == [("group-admin", "Group admin")]
+    assert created == ["group-admin"]
 
 
 @pytest.mark.parametrize("name", ["Admin", "super admin", "-admin", "a" * 64])
@@ -102,8 +100,8 @@ def test_api_invite_rejects_an_impossible_role_name(name: str) -> None:
 def test_api_invite_reports_a_rejected_invite(monkeypatch: pytest.MonkeyPatch) -> None:
     """A Kubernetes error becomes a message rather than a traceback."""
 
-    async def create_admin_invite(role: str, display_name: str) -> str:
-        _ = role, display_name
+    async def create_admin_invite(role: str) -> str:
+        _ = role
         raise APIError("denied")
 
     monkeypatch.setattr(console, "create_admin_invite", create_admin_invite)
