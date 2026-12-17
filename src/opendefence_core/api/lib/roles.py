@@ -1,9 +1,6 @@
 """Reading and managing platform roles."""
 
-from contextlib import suppress
-
 from cloudcoil.apimachinery import ObjectMeta
-from cloudcoil.errors import ResourceConflict
 
 from lib_opendefence_core.logging import get_logger
 from lib_opendefence_core.models.v1alpha1 import API_VERSION, Role, RoleSpec, User
@@ -34,12 +31,6 @@ async def create_role(name: str, display_name: str) -> Role:
     created = await role.async_create()
     logger.audit("Role %s created", created.name)
     return created
-
-
-async def ensure_role(name: str, display_name: str) -> None:
-    """Create the role unless it exists. A reference to a missing role never resolves."""
-    with suppress(ResourceConflict):
-        await create_role(name, display_name)
 
 
 async def delete_role(role: Role) -> None:
