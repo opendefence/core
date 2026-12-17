@@ -29,6 +29,9 @@ ADMIN_ROLE = "admin"
 GROUP_ADMIN_ROLE = "group-admin"
 """Role that makes a User manage each Group."""
 
+CORE_ROLES = {ADMIN_ROLE: "Admin", GROUP_ADMIN_ROLE: "Group admin"}
+"""Display name of each Role that the controller creates and keeps."""
+
 TRAEFIK_NAMESPACE = "traefik-system"
 """Namespace of Traefik and of the middlewares that every route uses."""
 
