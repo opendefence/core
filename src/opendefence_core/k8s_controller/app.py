@@ -1,6 +1,7 @@
 """Cloudcoil application for OpenDefence platform entities."""
 
 import os
+from collections.abc import AsyncIterator
 
 from cloudcoil.application import Application, RBACRule, WebhookServer
 from cloudcoil.controller import HealthServer
@@ -10,6 +11,7 @@ from cloudcoil.models.kubernetes.core.v1 import Secret, Service
 from lib_opendefence_core.models.v1alpha1 import GroupSync, Role, RoleSync, UserSync
 from opendefence_core.k8s_controller.controllers import ALL_CONTROLLERS
 from opendefence_core.k8s_controller.controllers._routes import IngressRoute, Middleware
+from opendefence_core.k8s_controller.controllers.roles import create_core_roles
 from opendefence_core.naming import CLIENT_CERT_NAMESPACE, CONTROLLER_NAME, CONTROLLER_TLS_SECRET, SYSTEM_NAMESPACE
 
 HEALTH_PORT = 8080
@@ -39,3 +41,10 @@ app = Application(
 )
 for controller in ALL_CONTROLLERS:
     app.include(controller)
+
+
+@app.lifespan(scope="leader")
+async def leader_lifespan() -> AsyncIterator[None]:
+    """Creates the core roles."""
+    await create_core_roles()
+    yield

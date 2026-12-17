@@ -159,6 +159,7 @@ Otherwise the API returns `403`. See
 A Group gives a Role when the Group or one of its ancestors assigns that Role.
 Only `admin` can change the members of a Group that gives `admin` or `group-admin`, or delete that Group.
 The managers of a Group are in its `status.effectiveManagers`. This list includes the managers of each ancestor.
+The controller creates the core Roles when it starts. A core Role cannot be deleted.
 
 JWTs are ES256, signed with a cert-manager-generated key that the API reloads
 when cert-manager rotates it. The API reads `CORE_API_*` environment variables:

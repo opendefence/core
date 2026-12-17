@@ -18,7 +18,6 @@ from lib_opendefence_core.models.v1alpha1 import (
     UserSpec,
 )
 from opendefence_core.api.lib.codes import generate_code
-from opendefence_core.api.lib.roles import ensure_role
 from opendefence_core.api.lib.users import check_callsign
 
 APPROVAL_CODE_LENGTH = 8
@@ -67,9 +66,8 @@ async def create_invite(spec: InviteSpec) -> Invite:
     return created
 
 
-async def create_admin_invite(role: str, display_name: str) -> str:
+async def create_admin_invite(role: str) -> str:
     """Create a single-use auto-approving invite for the role and return its code."""
-    await ensure_role(role, display_name)
     code = generate_code(ADMIN_CODE_LENGTH)
     await create_invite(InviteSpec(code=code, assigned_roles=[ObjectRef(name=role)], use_count=1, auto_approve=True))
     return code

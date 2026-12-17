@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { readToken } from "@/api/token";
@@ -25,7 +26,17 @@ export function useUserType() {
     staleTime: Infinity,
   });
 
+  // A stable list, so a memo that depends on it does not change each render
+  const roles = useMemo(
+    () =>
+      data && "effectiveRoles" in data
+        ? data.effectiveRoles.map((role) => role.name)
+        : [],
+    [data],
+  );
+
   return {
+    roles,
     userType: data && "effectiveRoles" in data ? typeOf(data) : null,
     isLoading,
     callsign: data?.callsign ?? null,
