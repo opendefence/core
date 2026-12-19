@@ -1,5 +1,9 @@
 # core
 
+> [!CAUTION]
+> Core is still a work in progress. You can follow development in this repository.
+> Expect rough corners and frequent breaking changes.
+
 OpenDefence core: the controller, REST API, CRDs, and Traefik middlewares of the
 operational platform. It runs on top of the cluster services from
 [opendefence/base](https://github.com/opendefence/base) and produces:
