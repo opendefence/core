@@ -504,3 +504,28 @@ webhooks:
     - CREATE
     - UPDATE
     scope: Cluster
+- name: validate-8.core-controller.opendefence-system.cloudcoil.io
+  admissionReviewVersions:
+  - v1
+  sideEffects: None
+  failurePolicy: Fail
+  matchPolicy: Exact
+  timeoutSeconds: 5
+  clientConfig:
+    service:
+      name: core-controller
+      namespace: opendefence-system
+      path: /validate/validate-integration-oidc-61d1f6af4fcb
+      port: 443
+    caBundle: LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tClBMQUNFSE9MREVSCi0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K
+  rules:
+  - apiGroups:
+    - platform.opendefence.fi
+    apiVersions:
+    - v1alpha1
+    resources:
+    - integrations
+    operations:
+    - CREATE
+    - UPDATE
+    scope: Cluster

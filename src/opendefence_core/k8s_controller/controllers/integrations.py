@@ -146,6 +146,41 @@ async def validate_integration_entry(request: AdmissionRequest[Integration]) -> 
         )
 
 
+@integrations.validate(operations=("CREATE", "UPDATE"))
+async def validate_integration_oidc(request: AdmissionRequest[Integration]) -> None:
+    """Reject a provider with client fields, a client without them, a redirect path the Integration does not own,
+    and a second provider.
+
+    A redirect path must be below a path of the Integration's own routes on the same domain, so that a client cannot
+    get the codes of another Integration.
+    """
+    obj = request.resource
+    if obj is None or obj.spec.oidc is None:
+        return
+    oidc = obj.spec.oidc
+    routes = obj.spec.network.ingress.http_routes
+    old = request.old_resource
+    if old is not None and old.spec.oidc == oidc and old.spec.network.ingress.http_routes == routes:
+        return  # Other writes leave the OIDC settings alone
+    if oidc.provider:
+        if oidc.redirect_uris or oidc.scopes or oidc.config_map_name:
+            raise AdmissionDenied("The OpenID Provider has no client fields", reason="InvalidOidc")
+        # shortcut: two providers created at the same moment both pass; clients then find no provider
+        client = await request.client(Integration)
+        async for other in await client.list():
+            if other.name != obj.name and other.spec.oidc is not None and other.spec.oidc.provider:
+                raise AdmissionDenied(f"Integration {other.name} is the OpenID Provider", reason="ProviderTaken")
+        return
+    if not oidc.redirect_uris or not oidc.config_map_name:
+        raise AdmissionDenied("An OpenID client needs redirectUris and configMapName", reason="InvalidOidc")
+    for uri in oidc.redirect_uris:
+        if not any(route.domain == uri.domain and covers(owned_path(route.path), uri.path) for route in routes):
+            raise AdmissionDenied(
+                f"Redirect path {uri.path} is not below a route of the integration on the {uri.domain} domain",
+                reason="RedirectOutsideIntegration",
+            )
+
+
 def _owned_by(resource: Resource, integration: Integration) -> bool:
     """Whether this Integration is the controlling owner of the resource."""
     metadata = resource.metadata

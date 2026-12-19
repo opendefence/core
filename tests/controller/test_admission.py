@@ -1,4 +1,4 @@
-"""Admission webhooks: Group parent chains and deletes, Role deletes, User names, callsigns and deletes, Integration paths, ports and entries."""
+"""Admission webhooks: Group parent chains and deletes, Role deletes, User names, callsigns and deletes, Integration paths, ports, entries and OIDC."""
 
 from datetime import UTC, datetime, timedelta
 from typing import cast
@@ -19,12 +19,14 @@ from lib_opendefence_core.models.v1alpha1.integration import (
     IntegrationHttpRoute,
     IntegrationInfo,
     IntegrationModuleFederation,
+    IntegrationOidc,
     IntegrationPort,
     IntegrationUi,
 )
 from opendefence_core.k8s_controller.controllers.groups import validate_group
 from opendefence_core.k8s_controller.controllers.integrations import (
     validate_integration_entry,
+    validate_integration_oidc,
     validate_integration_paths,
     validate_integration_ports,
 )
@@ -736,3 +738,121 @@ async def test_integration_update_that_keeps_its_entry_is_not_checked() -> None:
     await _validate_integration_entry(
         FakeAdmissionRequest(operation="UPDATE", resource=current, old_resource=current.model_copy(deep=True))
     )
+
+
+def _with_oidc(name: str, oidc: dict[str, object], *routes: tuple[str, str]) -> Integration:
+    """Integration with the given spec.oidc and routes."""
+    integration = _with_routes(name, *routes)
+    integration.spec.oidc = IntegrationOidc.model_validate(oidc)
+    return integration
+
+
+def _client(*redirects: tuple[str, str]) -> dict[str, object]:
+    return {
+        "redirectUris": [{"domain": domain, "path": path} for domain, path in redirects],
+        "configMapName": "example-oidc",
+    }
+
+
+async def _validate_integration_oidc(request: FakeAdmissionRequest[Integration]) -> None:
+    await validate_integration_oidc(cast(AdmissionRequest[Integration], request))
+
+
+async def test_integration_without_oidc_is_not_checked() -> None:
+    """An Integration without spec.oidc passes without a lookup."""
+    request = FakeAdmissionRequest(resource=make_integration("example"))
+    await _validate_integration_oidc(request)
+    assert request.client_calls == 0
+
+
+@pytest.mark.parametrize(
+    "redirect",
+    [
+        ("App", "/integrations/example/callback"),
+        ("Public", "/_example/auth/callback"),
+        ("Public", "/_regex/callback"),
+    ],
+)
+async def test_client_may_redirect_below_its_own_routes(redirect: tuple[str, str]) -> None:
+    """A redirect path at or below an owned path of a route on the same domain is granted, without a lookup."""
+    wanted = _with_oidc(
+        "example",
+        _client(redirect),
+        ("App", "/integrations/example"),
+        ("Public", "/_example/auth"),
+        ("Public", "^/_regex/(a|b)$"),
+    )
+    request = FakeAdmissionRequest(resource=wanted)
+    await _validate_integration_oidc(request)
+    assert request.client_calls == 0
+
+
+@pytest.mark.parametrize(
+    "redirect",
+    [
+        ("Public", "/integrations/example/callback"),
+        ("App", "/integrations/other/callback"),
+        ("App", "/integrations/examples/callback"),
+        ("App", "/callback"),
+    ],
+)
+async def test_client_cannot_redirect_outside_its_routes(redirect: tuple[str, str]) -> None:
+    """Another domain, another Integration's prefix, and a path that only shares the prefix text are refused."""
+    with pytest.raises(AdmissionDenied) as raised:
+        await _validate_integration_oidc(
+            FakeAdmissionRequest(resource=_with_oidc("example", _client(redirect), ("App", "/integrations/example")))
+        )
+    assert raised.value.reason == "RedirectOutsideIntegration"
+
+
+@pytest.mark.parametrize(
+    "oidc",
+    [
+        {"provider": True, "scopes": ["groups"]},
+        {"provider": True, "configMapName": "example-oidc"},
+        {"redirectUris": [{"domain": "App", "path": "/integrations/example/callback"}]},
+        {"configMapName": "example-oidc"},
+    ],
+)
+async def test_oidc_must_be_a_provider_or_a_whole_client(oidc: dict[str, object]) -> None:
+    """A provider with client fields, and a client without redirectUris or configMapName, are refused."""
+    with pytest.raises(AdmissionDenied) as raised:
+        await _validate_integration_oidc(
+            FakeAdmissionRequest(resource=_with_oidc("example", oidc, ("App", "/integrations/example")))
+        )
+    assert raised.value.reason == "InvalidOidc"
+
+
+async def test_there_is_only_one_provider() -> None:
+    """A second provider is refused. The provider itself, and a client next to it, pass."""
+    provider = _with_oidc("integration-oidc", {"provider": True})
+    client = _with_oidc("example", _client(("App", "/integrations/example/cb")), ("App", "/integrations/example"))
+    objects = [provider, client]
+    await _validate_integration_oidc(FakeAdmissionRequest(resource=provider, objects=objects))
+    with pytest.raises(AdmissionDenied) as raised:
+        await _validate_integration_oidc(
+            FakeAdmissionRequest(resource=_with_oidc("kanidm", {"provider": True}), objects=objects)
+        )
+    assert raised.value.reason == "ProviderTaken"
+
+
+async def test_integration_update_that_keeps_its_oidc_and_routes_is_not_checked() -> None:
+    """A write that leaves spec.oidc and the routes alone passes, even when another provider exists."""
+    current = _with_oidc("kanidm", {"provider": True})
+    request = FakeAdmissionRequest(
+        operation="UPDATE",
+        resource=current,
+        old_resource=current.model_copy(deep=True),
+        objects=[_with_oidc("integration-oidc", {"provider": True})],
+    )
+    await _validate_integration_oidc(request)
+    assert request.client_calls == 0
+
+
+async def test_route_change_checks_the_redirect_paths_again() -> None:
+    """Removing the route that a redirect path is below is refused."""
+    old = _with_oidc("example", _client(("App", "/integrations/example/cb")), ("App", "/integrations/example"))
+    new = _with_oidc("example", _client(("App", "/integrations/example/cb")))
+    with pytest.raises(AdmissionDenied) as raised:
+        await _validate_integration_oidc(FakeAdmissionRequest(operation="UPDATE", resource=new, old_resource=old))
+    assert raised.value.reason == "RedirectOutsideIntegration"
