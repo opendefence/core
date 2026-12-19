@@ -216,6 +216,36 @@ class IntegrationNetwork(BaseModel):
     )
 
 
+class IntegrationRedirectUri(BaseModel):
+    """One redirect URI of an OIDC client, on a domain of the platform."""
+
+    domain: Literal["App", "Public"] = Field(
+        description="App is app.<domain>. Public is <domain>.",
+    )
+    path: str = Field(
+        max_length=256,
+        pattern=ROUTE_PATH_PATTERN,
+        description="Path at or below one of the httpRoutes of the integration on the same domain.",
+    )
+
+
+class IntegrationOidc(BaseModel):
+    """Makes the integration an OIDC client of the OpenID Provider. Its client id is the integration name."""
+
+    # A DNS-1123 label, the same rule as for a Role name
+    secret_name: str = Field(
+        alias="secretName",
+        max_length=63,
+        pattern=ROLE_NAME_PATTERN,
+        description="Secret in the integration namespace that core writes issuer, clientId and clientSecret into.",
+    )
+    redirect_uris: Annotated[list[IntegrationRedirectUri], ListType("map", keys=("domain", "path"))] = Field(
+        alias="redirectUris",
+        min_length=1,
+        description="Redirect URIs of the client. The OpenID Provider accepts no other redirect URI.",
+    )
+
+
 class IntegrationSpec(BaseModel):
     """Desired identity, `info`, roles, and network access of an integration."""
 
@@ -245,6 +275,10 @@ class IntegrationSpec(BaseModel):
     network: IntegrationNetwork = Field(
         default_factory=IntegrationNetwork,
         description="Network access the integration needs.",
+    )
+    oidc: IntegrationOidc | None = Field(
+        default=None,
+        description="Sign-in with the OpenID Provider of core. Unset means the integration is not an OIDC client.",
     )
 
 

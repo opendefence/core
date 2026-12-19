@@ -803,6 +803,57 @@ spec:
                     type: object
                 title: IntegrationNetwork
                 type: object
+              oidc:
+                description: Sign-in with the OpenID Provider of core. Unset means
+                  the integration is not an OIDC client.
+                properties:
+                  secretName: # pragma: allowlist secret
+                    description: Secret in the integration namespace that core writes
+                      issuer, clientId and clientSecret into.
+                    maxLength: 63
+                    pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                    title: Secretname
+                    type: string
+                  redirectUris:
+                    description: Redirect URIs of the client. The OpenID Provider
+                      accepts no other redirect URI.
+                    items:
+                      description: One redirect URI of an OIDC client, on a domain
+                        of the platform.
+                      properties:
+                        domain:
+                          description: App is app.<domain>. Public is <domain>.
+                          enum:
+                          - App
+                          - Public
+                          title: Domain
+                          type: string
+                        path:
+                          description: Path at or below one of the httpRoutes of the
+                            integration on the same domain.
+                          maxLength: 256
+                          pattern: ^/[A-Za-z0-9._~/-]*$
+                          title: Path
+                          type: string
+                      required:
+                      - domain
+                      - path
+                      title: IntegrationRedirectUri
+                      type: object
+                    minItems: 1
+                    title: Redirecturis
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - domain
+                    - path
+                    x-kubernetes-list-type: map
+                required:
+                - secretName
+                - redirectUris
+                title: IntegrationOidc
+                type: object
+                default: null
+                nullable: true
             required:
             - displayName
             - version
