@@ -35,6 +35,10 @@ _Avoid_: Public host
 The domain of an instance that accepts only a caller with a valid user certificate. It is the public domain with the `app.` prefix.
 _Avoid_: App host
 
+**Sign-in domain**:
+The domain of an instance that asks for a user certificate and does not require one. It serves only the start of a sign-in. It is the public domain with the `auth.` prefix.
+_Avoid_: Auth host, login domain
+
 **Platform resource (CRD)**:
 A User, Group, Role, Invite, Integration, UserSync, GroupSync, or RoleSync. "CRD" in this project means a platform resource.
 _Avoid_: Object, resource (alone)
@@ -126,3 +130,26 @@ _Avoid_: Binding, UserBinding
 **Synced**:
 The state of a Sync when the Integration completed its work for the current version of the resource.
 _Avoid_: Provisioned
+
+### Sign-in
+
+**OpenID Provider**:
+The part of core that tells an Integration who a User is. It uses the OpenID Connect (OIDC) protocol.
+_Avoid_: Identity provider, IdP, SSO server
+
+**OIDC client**:
+An Integration that uses the OpenID Provider. It sets `spec.oidc` in its Integration resource.
+_Avoid_: Relying party, app
+
+**Client secret**:
+The secret that an OIDC client shows to the OpenID Provider. Core writes it into a Secret in the namespace of the Integration.
+
+**Sign-in**:
+The process that tells an OIDC client who a User is. The User shows their user certificate to the OpenID Provider.
+_Avoid_: Login, authentication (for this process)
+
+**OpenDefence app**:
+The application on the device of a User that holds their user certificate.
+
+**Handoff**:
+The move of a sign-in from a browser that has no user certificate to the OpenDefence app.
