@@ -32,7 +32,7 @@ rules:
     resources: [integrations]
     verbs: [list]
   - apiGroups: [platform.opendefence.fi]
-    resources: [usersyncs, groupsyncs, rolesyncs]
+    resources: [usersyncs, groupsyncs, rolesyncs, integrationsyncs]
     verbs: [list]
 ---
 apiVersion: rbac.authorization.k8s.io/v1

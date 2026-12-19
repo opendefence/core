@@ -10,6 +10,7 @@ from lib_opendefence_core.models.v1alpha1 import (
     READY_CONDITION,
     GroupSync,
     Integration,
+    IntegrationSync,
     RoleSync,
     UserSync,
 )
@@ -73,21 +74,25 @@ def _finnish_only() -> Integration:
 
 
 @pytest.fixture
-def syncs(monkeypatch: pytest.MonkeyPatch) -> list[UserSync]:
-    """The UserSyncs of the instance, listed by namespace. There are no GroupSyncs or RoleSyncs."""
-    store: list[UserSync] = []
+def syncs(monkeypatch: pytest.MonkeyPatch) -> list[UserSync | IntegrationSync]:
+    """The Syncs of the instance, listed by kind and namespace."""
+    store: list[UserSync | IntegrationSync] = []
 
-    async def async_list(cls: type, namespace: str | None = None, **kwargs: object) -> FakeList[UserSync]:
+    async def async_list(
+        cls: type, namespace: str | None = None, **kwargs: object
+    ) -> FakeList[UserSync | IntegrationSync]:
         _ = kwargs
-        return FakeList([sync for sync in store if cls is UserSync and sync.namespace == namespace])
+        return FakeList([sync for sync in store if type(sync) is cls and sync.namespace == namespace])
 
-    for kind in (UserSync, GroupSync, RoleSync):
+    for kind in (UserSync, GroupSync, RoleSync, IntegrationSync):
         monkeypatch.setattr(kind, "async_list", classmethod(async_list))
     return store
 
 
 @pytest.fixture
-def integrations(monkeypatch: pytest.MonkeyPatch, syncs: list[UserSync]) -> Iterator[list[Integration]]:
+def integrations(
+    monkeypatch: pytest.MonkeyPatch, syncs: list[UserSync | IntegrationSync]
+) -> Iterator[list[Integration]]:
     """One fully described integration, one Finnish only, and one with no `info`."""
     _ = syncs
     store = [_described(), _finnish_only(), make_integration("example-three")]
@@ -197,15 +202,24 @@ def test_version_comes_from_the_package(integrations: list[Integration]) -> None
 
 
 @pytest.mark.parametrize(
-    ("namespace", "synced", "state"),
-    [("example", False, "degraded"), ("example", None, "ready"), ("example-two", False, "ready")],
+    ("kind", "namespace", "synced", "state"),
+    [
+        (UserSync, "example", False, "degraded"),
+        (UserSync, "example", None, "ready"),
+        (UserSync, "example-two", False, "ready"),
+        (IntegrationSync, "example", False, "degraded"),
+    ],
 )
+@pytest.mark.usefixtures("integrations")
 def test_state_is_degraded_while_a_sync_of_the_integration_failed(
-    integrations: list[Integration], syncs: list[UserSync], namespace: str, synced: bool | None, state: str
+    syncs: list[UserSync | IntegrationSync],
+    kind: type[UserSync | IntegrationSync],
+    namespace: str,
+    synced: bool | None,
+    state: str,
 ) -> None:
     """Only a Failed Sync in the namespace of the Integration makes it degraded."""
-    _ = integrations
-    syncs.append(make_sync(UserSync, "user-2", synced=synced, synced_generation=1, namespace=namespace))
+    syncs.append(make_sync(kind, "user-2", synced=synced, synced_generation=1, namespace=namespace))
     body = client.get(f"/api/v3/integrations/{integration_id('example')}").json()
     assert body["state"] == state
     cards = {card["name"]: card["state"] for card in client.get("/api/v3/integrations").json()}
@@ -222,7 +236,7 @@ def test_state_reads_only_healthy_from_the_integration_status(integrations: list
 
 
 def test_state_is_down_while_the_integration_reports_unhealthy(
-    integrations: list[Integration], syncs: list[UserSync]
+    integrations: list[Integration], syncs: list[UserSync | IntegrationSync]
 ) -> None:
     """Healthy False is down, also with a Failed Sync."""
     owned = next(item for item in integrations if item.name == "example")
