@@ -204,6 +204,19 @@ The remote must keep its CSS below that attribute, and must not include a CSS re
 Content that the remote moves to `document.body` is outside that element.
 Each Linkerd `Server` that a route reaches needs an `AuthorizationPolicy` for the ServiceAccount `traefik` in `traefik-system`.
 
+`spec.oidc` is for single sign-on with OpenID Connect (ADR 0012).
+One Integration is the OpenID Provider. It sets `spec.oidc.provider: true` and no other field in `spec.oidc`.
+The controller refuses a second provider.
+An Integration that uses the provider is a client. Its `client_id` is the name of the Integration. It sets these fields:
+
+| Field           | Value                                                                                                            |
+| --------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `redirectUris`  | A `domain` and a `path` for each redirect URI. The path must be below a route of the Integration on that domain. |
+| `scopes`        | `groups`, `roles`, or both. The client can always get `openid` and `profile`.                                    |
+| `configMapName` | The ConfigMap in its namespace that the provider writes `issuer` and `clientId` into.                            |
+
+The client creates that ConfigMap, and gives the ServiceAccounts of the provider `get` and `patch` on it.
+
 An integration owns the status of its own Integration. The API reads only the `Healthy` condition from it.
 An integration can report with `Healthy` that it works.
 For that, the integration gives its ServiceAccount a ClusterRole with the `patch` verb on `integrations/status`, with its own name in `resourceNames`.
