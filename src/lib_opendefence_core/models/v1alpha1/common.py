@@ -45,24 +45,24 @@ class PlatformCondition(Condition):
 
 
 class ObjectRef(BaseModel):
-    """Name of a cluster-scoped platform object."""
+    """Name of a cluster-scoped platform resource."""
 
     name: str = Field(
         min_length=1,
-        description="Kubernetes resource name of the referenced platform object.",
+        description="Kubernetes resource name of the referenced platform resource.",
     )
 
 
 class ResolvedRef(BaseModel):
-    """Name plus the Kubernetes UID of a resolved platform object."""
+    """Name plus the Kubernetes UID of a resolved platform resource."""
 
     name: str = Field(
         min_length=1,
-        description="Kubernetes resource name of the platform object.",
+        description="Kubernetes resource name of the platform resource.",
     )
     uid: str = Field(
         min_length=1,
-        description="Kubernetes UID of the platform object.",
+        description="Kubernetes UID of the platform resource.",
     )
 
 

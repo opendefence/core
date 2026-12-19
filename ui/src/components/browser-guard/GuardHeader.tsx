@@ -1,16 +1,12 @@
 import { LanguageSwitcher } from "@/components/auth/LanguageSwitcher";
 
 interface GuardHeaderProps {
-  deployment: string;
+  instance: string;
   logoUrl?: string;
   isMobile?: boolean;
 }
 
-export function GuardHeader({
-  deployment,
-  logoUrl,
-  isMobile,
-}: GuardHeaderProps) {
+export function GuardHeader({ instance, logoUrl, isMobile }: GuardHeaderProps) {
   if (isMobile) {
     return (
       <div className="flex items-center justify-between p-4 border-b border-border">
@@ -20,9 +16,7 @@ export function GuardHeader({
               {logoUrl && (
                 <img src={logoUrl} alt="Logo" className="h-8 w-auto" />
               )}
-              <span className="text-xs md:text-2xl font-bold">
-                {deployment}
-              </span>
+              <span className="text-xs md:text-2xl font-bold">{instance}</span>
             </div>
           </div>
         </div>
@@ -39,7 +33,7 @@ export function GuardHeader({
         <div className="text-center space-y-4 mt-2">
           <div className="flex items-center justify-center gap-2 mb-2">
             {logoUrl && <img src={logoUrl} alt="Logo" className="h-8 w-auto" />}
-            <span className="text-xs font-bold">{deployment}</span>
+            <span className="text-xs font-bold">{instance}</span>
           </div>
         </div>
       </div>

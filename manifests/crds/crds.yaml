@@ -44,7 +44,7 @@ spec:
                 properties:
                   name:
                     description: Kubernetes resource name of the referenced platform
-                      object.
+                      resource.
                     minLength: 1
                     title: Name
                     type: string
@@ -57,11 +57,11 @@ spec:
               assignedManagers:
                 description: References to users who manage the group.
                 items:
-                  description: Name of a cluster-scoped platform object.
+                  description: Name of a cluster-scoped platform resource.
                   properties:
                     name:
                       description: Kubernetes resource name of the referenced platform
-                        object.
+                        resource.
                       minLength: 1
                       title: Name
                       type: string
@@ -77,11 +77,11 @@ spec:
               assignedRoles:
                 description: References to roles assigned to the group.
                 items:
-                  description: Name of a cluster-scoped platform object.
+                  description: Name of a cluster-scoped platform resource.
                   properties:
                     name:
                       description: Kubernetes resource name of the referenced platform
-                        object.
+                        resource.
                       minLength: 1
                       title: Name
                       type: string
@@ -162,15 +162,15 @@ spec:
                 title: Observedgeneration
                 nullable: true
               effectiveParent:
-                description: Name of the parent group this group belongs to, if configured.
+                description: The assigned parent group, if configured.
                 properties:
                   name:
-                    description: Kubernetes resource name of the platform object.
+                    description: Kubernetes resource name of the platform resource.
                     minLength: 1
                     title: Name
                     type: string
                   uid:
-                    description: Kubernetes UID of the platform object.
+                    description: Kubernetes UID of the platform resource.
                     minLength: 1
                     title: Uid
                     type: string
@@ -181,19 +181,47 @@ spec:
                 type: object
                 default: null
                 nullable: true
-              effectiveManagers:
-                description: Names and UIDs of the users who manage the group.
+              effectiveGroups:
+                description: 'Names and UIDs of the ancestors of the group: its parent,
+                  that group''s parent, and so on.'
                 items:
                   description: Name plus the Kubernetes UID of a resolved platform
-                    object.
+                    resource.
                   properties:
                     name:
-                      description: Kubernetes resource name of the platform object.
+                      description: Kubernetes resource name of the platform resource.
                       minLength: 1
                       title: Name
                       type: string
                     uid:
-                      description: Kubernetes UID of the platform object.
+                      description: Kubernetes UID of the platform resource.
+                      minLength: 1
+                      title: Uid
+                      type: string
+                  required:
+                  - name
+                  - uid
+                  title: ResolvedRef
+                  type: object
+                title: Effectivegroups
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              effectiveManagers:
+                description: Names and UIDs of the users who manage the group or any
+                  ancestor of it.
+                items:
+                  description: Name plus the Kubernetes UID of a resolved platform
+                    resource.
+                  properties:
+                    name:
+                      description: Kubernetes resource name of the platform resource.
+                      minLength: 1
+                      title: Name
+                      type: string
+                    uid:
+                      description: Kubernetes UID of the platform resource.
                       minLength: 1
                       title: Uid
                       type: string
@@ -208,18 +236,19 @@ spec:
                 - name
                 x-kubernetes-list-type: map
               effectiveRoles:
-                description: Names and UIDs of the roles assigned to the group.
+                description: Names and UIDs of the roles assigned to the group or
+                  to any ancestor of it.
                 items:
                   description: Name plus the Kubernetes UID of a resolved platform
-                    object.
+                    resource.
                   properties:
                     name:
-                      description: Kubernetes resource name of the platform object.
+                      description: Kubernetes resource name of the platform resource.
                       minLength: 1
                       title: Name
                       type: string
                     uid:
-                      description: Kubernetes UID of the platform object.
+                      description: Kubernetes UID of the platform resource.
                       minLength: 1
                       title: Uid
                       type: string
@@ -231,6 +260,46 @@ spec:
                 title: Effectiveroles
                 type: array
                 x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              syncs:
+                description: The GroupSyncs that name this group, with their state.
+                items:
+                  description: The state of one Sync, as core reads it.
+                  properties:
+                    name:
+                      description: Kubernetes resource name of the Sync.
+                      minLength: 1
+                      title: Name
+                      type: string
+                    namespace:
+                      description: Namespace of the Sync. It is the name of the Integration.
+                      minLength: 1
+                      title: Namespace
+                      type: string
+                    state:
+                      enum:
+                      - Synced
+                      - Pending
+                      - Failed
+                      type: string
+                      description: Synced, Pending, or Failed.
+                    message:
+                      description: Why the Sync is Pending or Failed; empty when there
+                        is no detail.
+                      title: Message
+                      type: string
+                  required:
+                  - name
+                  - namespace
+                  - state
+                  - message
+                  title: SyncObservation
+                  type: object
+                title: Syncs
+                type: array
+                x-kubernetes-list-map-keys:
+                - namespace
                 - name
                 x-kubernetes-list-type: map
             title: GroupStatus
@@ -252,6 +321,151 @@ spec:
       type: string
       priority: 0
       jsonPath: .status.conditions[?(@.type=="Ready")].status
+    - name: Age
+      type: date
+      priority: 0
+      jsonPath: .metadata.creationTimestamp
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: groupsyncs.platform.opendefence.fi
+spec:
+  group: platform.opendefence.fi
+  scope: Namespaced
+  names:
+    plural: groupsyncs
+    singular: groupsync
+    kind: GroupSync
+    listKind: GroupSyncList
+    shortNames:
+    - odgs
+    categories:
+    - opendefence
+  versions:
+  - name: v1alpha1
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        description: An Integration's report on one Group that it chose to handle.
+          It grants nothing.
+        properties:
+          apiVersion:
+            type: string
+          kind:
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: The Group that the Integration handles.
+            properties:
+              groupRef:
+                description: Reference to the Group that the Integration handles.
+                properties:
+                  name:
+                    description: Kubernetes resource name of the referenced platform
+                      resource.
+                    minLength: 1
+                    title: Name
+                    type: string
+                required:
+                - name
+                title: ObjectRef
+                type: object
+            required:
+            - groupRef
+            title: GroupSyncSpec
+            type: object
+          status:
+            description: The state that the Integration reports.
+            properties:
+              conditions:
+                description: Conditions describing the resource's current reconciliation
+                  state.
+                items:
+                  description: Kubernetes condition with descriptions for generated
+                    CRD schemas.
+                  properties:
+                    lastTransitionTime:
+                      format: date-time
+                      title: Time
+                      type: string
+                      description: RFC 3339 timestamp when the condition last changed
+                        status.
+                    message:
+                      description: Human-readable details about the condition's current
+                        state.
+                      title: Message
+                      type: string
+                    observedGeneration:
+                      type: integer
+                      default: null
+                      description: Resource generation used to determine the condition.
+                      title: Observedgeneration
+                      nullable: true
+                    reason:
+                      description: Machine-readable reason for the condition's current
+                        state.
+                      title: Reason
+                      type: string
+                    status:
+                      description: Whether the condition is True, False, or Unknown.
+                      enum:
+                      - 'True'
+                      - 'False'
+                      - Unknown
+                      title: Status
+                      type: string
+                    type:
+                      description: Machine-readable type identifying the condition.
+                      title: Type
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  title: PlatformCondition
+                  type: object
+                title: Conditions
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              observedGeneration:
+                type: integer
+                default: null
+                description: Most recent metadata.generation observed by the controller.
+                title: Observedgeneration
+                nullable: true
+              syncedGeneration:
+                type: integer
+                default: null
+                description: The metadata.generation of the User, Group, or Role that
+                  the Integration handled.
+                title: Syncedgeneration
+                nullable: true
+            title: SyncStatus
+            type: object
+            default: null
+            nullable: true
+        required:
+        - spec
+        title: GroupSync
+        type: object
+    subresources:
+      status: {}
+    additionalPrinterColumns:
+    - name: Group
+      priority: 0
+      type: string
+      jsonPath: .spec.groupRef.name
+    - name: Synced
+      priority: 0
+      type: string
+      jsonPath: .status.conditions[?(@.type=="Synced")].status
     - name: Age
       type: date
       priority: 0
@@ -300,17 +514,17 @@ spec:
                 minLength: 1
                 title: Version
                 type: string
-              productInfo:
+              info:
                 description: How the integration is presented in the platform UI.
                 properties:
                   icon:
                     type: string
                     default: null
-                    description: URL of the product icon.
+                    description: URL of the Integration icon.
                     title: Icon
                     nullable: true
                   ui:
-                    description: How the product is opened in the platform UI.
+                    description: How the Integration is opened in the platform UI.
                     properties:
                       type:
                         description: 'Which member describes the UI: moduleFederation,
@@ -331,7 +545,7 @@ spec:
                             type: string
                         required:
                         - remoteEntry
-                        title: ProductModuleFederation
+                        title: IntegrationModuleFederation
                         type: object
                         default: null
                         nullable: true
@@ -345,7 +559,7 @@ spec:
                             type: string
                         required:
                         - url
-                        title: ProductUrl
+                        title: IntegrationUrl
                         type: object
                         default: null
                         nullable: true
@@ -359,13 +573,13 @@ spec:
                             type: string
                         required:
                         - url
-                        title: ProductUrl
+                        title: IntegrationUrl
                         type: object
                         default: null
                         nullable: true
                     required:
                     - type
-                    title: ProductUi
+                    title: IntegrationUi
                     type: object
                     default: null
                     nullable: true
@@ -374,7 +588,7 @@ spec:
                       links, one entry per language.
                     items:
                       description: Localized title, description and documentation
-                        link of the product.
+                        link of the Integration.
                       properties:
                         language:
                           description: Language of this title and description, such
@@ -383,33 +597,35 @@ spec:
                           title: Language
                           type: string
                         title:
-                          description: Human-readable product title in this language.
+                          description: Human-readable Integration title in this language.
                           minLength: 1
                           title: Title
                           type: string
                         description:
-                          description: Short description of the product in this language.
+                          description: Short description of the Integration in this
+                            language.
                           minLength: 1
                           title: Description
                           type: string
                         docs:
                           type: string
                           default: null
-                          description: URL of the product documentation in this language.
+                          description: URL of the Integration documentation in this
+                            language.
                           title: Docs
                           nullable: true
                       required:
                       - language
                       - title
                       - description
-                      title: ProductDescription
+                      title: IntegrationDescription
                       type: object
                     title: Descriptions
                     type: array
                     x-kubernetes-list-map-keys:
                     - language
                     x-kubernetes-list-type: map
-                title: ProductInfo
+                title: IntegrationInfo
                 type: object
                 default: null
                 nullable: true
@@ -419,9 +635,9 @@ spec:
                 description: Extra information about the integration, stored as text.
                 title: Additionalmetadata
                 nullable: true
-              extraRoles:
-                description: Roles this integration adds. The controller creates each
-                  as a cluster Role.
+              addRoles:
+                description: Integration roles that this Integration adds. The controller
+                  creates each as a cluster Role.
                 items:
                   description: A platform role created for an integration.
                   properties:
@@ -443,7 +659,7 @@ spec:
                   - displayName
                   title: IntegrationRole
                   type: object
-                title: Extraroles
+                title: Addroles
                 type: array
                 x-kubernetes-list-map-keys:
                 - name
@@ -460,13 +676,13 @@ spec:
                           description: One HTTP path from outside the cluster to a
                             Service in the integration namespace.
                           properties:
-                            host:
+                            domain:
                               description: App is app.<domain> and needs a client
                                 certificate. Public is <domain> and needs none.
                               enum:
                               - App
                               - Public
-                              title: Host
+                              title: Domain
                               type: string
                             path:
                               description: Path prefix to serve, or a regular expression
@@ -507,7 +723,7 @@ spec:
                               title: Port
                               type: integer
                           required:
-                          - host
+                          - domain
                           - path
                           - service
                           - port
@@ -516,7 +732,7 @@ spec:
                         title: Httproutes
                         type: array
                         x-kubernetes-list-map-keys:
-                        - host
+                        - domain
                         - path
                         x-kubernetes-list-type: map
                       ports:
@@ -727,7 +943,7 @@ spec:
                 properties:
                   name:
                     description: Kubernetes resource name of the referenced platform
-                      object.
+                      resource.
                     minLength: 1
                     title: Name
                     type: string
@@ -740,11 +956,11 @@ spec:
               assignedGroups:
                 description: References to groups the invited user will join.
                 items:
-                  description: Name of a cluster-scoped platform object.
+                  description: Name of a cluster-scoped platform resource.
                   properties:
                     name:
                       description: Kubernetes resource name of the referenced platform
-                        object.
+                        resource.
                       minLength: 1
                       title: Name
                       type: string
@@ -760,11 +976,11 @@ spec:
               assignedRoles:
                 description: References to roles assigned when the invite is redeemed.
                 items:
-                  description: Name of a cluster-scoped platform object.
+                  description: Name of a cluster-scoped platform resource.
                   properties:
                     name:
                       description: Kubernetes resource name of the referenced platform
-                        object.
+                        resource.
                       minLength: 1
                       title: Name
                       type: string
@@ -1007,6 +1223,46 @@ spec:
                 description: Most recent metadata.generation observed by the controller.
                 title: Observedgeneration
                 nullable: true
+              syncs:
+                description: The RoleSyncs that name this role, with their state.
+                items:
+                  description: The state of one Sync, as core reads it.
+                  properties:
+                    name:
+                      description: Kubernetes resource name of the Sync.
+                      minLength: 1
+                      title: Name
+                      type: string
+                    namespace:
+                      description: Namespace of the Sync. It is the name of the Integration.
+                      minLength: 1
+                      title: Namespace
+                      type: string
+                    state:
+                      enum:
+                      - Synced
+                      - Pending
+                      - Failed
+                      type: string
+                      description: Synced, Pending, or Failed.
+                    message:
+                      description: Why the Sync is Pending or Failed; empty when there
+                        is no detail.
+                      title: Message
+                      type: string
+                  required:
+                  - name
+                  - namespace
+                  - state
+                  - message
+                  title: SyncObservation
+                  type: object
+                title: Syncs
+                type: array
+                x-kubernetes-list-map-keys:
+                - namespace
+                - name
+                x-kubernetes-list-type: map
             title: RoleStatus
             type: object
             default: null
@@ -1034,17 +1290,17 @@ spec:
 apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
-  name: userbindings.platform.opendefence.fi
+  name: rolesyncs.platform.opendefence.fi
 spec:
   group: platform.opendefence.fi
   scope: Namespaced
   names:
-    plural: userbindings
-    singular: userbinding
-    kind: UserBinding
-    listKind: UserBindingList
+    plural: rolesyncs
+    singular: rolesync
+    kind: RoleSync
+    listKind: RoleSyncList
     shortNames:
-    - odub
+    - odrs
     categories:
     - opendefence
   versions:
@@ -1053,16 +1309,8 @@ spec:
     storage: true
     schema:
       openAPIV3Schema:
-        description: 'Namespaced record that an integration has taken a User into
-          account.
-
-
-          Integrations create one UserBinding per User in their own namespace and
-          set
-
-          the Synced status condition when provisioning for that User is complete.
-
-          This controller watches UserBindings; it does not admit or reconcile them.'
+        description: An Integration's report on one Role that it chose to handle.
+          It grants nothing.
         properties:
           apiVersion:
             type: string
@@ -1071,15 +1319,14 @@ spec:
           metadata:
             type: object
           spec:
-            description: Desired configuration of the user binding.
+            description: The Role that the Integration handles.
             properties:
-              userRef:
-                description: Reference to the cluster-scoped User this integration
-                  is provisioning.
+              roleRef:
+                description: Reference to the Role that the Integration handles.
                 properties:
                   name:
                     description: Kubernetes resource name of the referenced platform
-                      object.
+                      resource.
                     minLength: 1
                     title: Name
                     type: string
@@ -1088,11 +1335,11 @@ spec:
                 title: ObjectRef
                 type: object
             required:
-            - userRef
-            title: UserBindingSpec
+            - roleRef
+            title: RoleSyncSpec
             type: object
           status:
-            description: Current observed state of the user binding.
+            description: The state that the Integration reports.
             properties:
               conditions:
                 description: Conditions describing the resource's current reconciliation
@@ -1154,21 +1401,28 @@ spec:
                 description: Most recent metadata.generation observed by the controller.
                 title: Observedgeneration
                 nullable: true
-            title: UserBindingStatus
+              syncedGeneration:
+                type: integer
+                default: null
+                description: The metadata.generation of the User, Group, or Role that
+                  the Integration handled.
+                title: Syncedgeneration
+                nullable: true
+            title: SyncStatus
             type: object
             default: null
             nullable: true
         required:
         - spec
-        title: UserBinding
+        title: RoleSync
         type: object
     subresources:
       status: {}
     additionalPrinterColumns:
-    - name: User
+    - name: Role
       priority: 0
       type: string
-      jsonPath: .spec.userRef.name
+      jsonPath: .spec.roleRef.name
     - name: Synced
       priority: 0
       type: string
@@ -1200,7 +1454,8 @@ spec:
     storage: true
     schema:
       openAPIV3Schema:
-        description: 'Cluster-scoped platform user with an immutable Kubernetes UID.
+        description: 'Cluster-scoped platform user. The resource name identifies the
+          user (ADR 0002).
 
 
           The name is generated and never changes; the callsign is a mutable label,
@@ -1221,8 +1476,8 @@ spec:
               callsign:
                 description: Mutable callsign displayed for the user, stored as typed
                   and unique without regard to case. It starts with a letter or a
-                  digit. It continues with letters, digits or underscores. The Kubernetes
-                  UID identifies the user.
+                  digit. It continues with letters, digits or underscores. The resource
+                  name identifies the user.
                 pattern: ^[A-Za-z0-9][A-Za-z0-9_]{2,29}$
                 title: Callsign
                 type: string
@@ -1237,11 +1492,11 @@ spec:
               assignedRoles:
                 description: References to roles assigned directly to the user.
                 items:
-                  description: Name of a cluster-scoped platform object.
+                  description: Name of a cluster-scoped platform resource.
                   properties:
                     name:
                       description: Kubernetes resource name of the referenced platform
-                        object.
+                        resource.
                       minLength: 1
                       title: Name
                       type: string
@@ -1257,11 +1512,11 @@ spec:
               assignedGroups:
                 description: References to groups the user belongs to.
                 items:
-                  description: Name of a cluster-scoped platform object.
+                  description: Name of a cluster-scoped platform resource.
                   properties:
                     name:
                       description: Kubernetes resource name of the referenced platform
-                        object.
+                        resource.
                       minLength: 1
                       title: Name
                       type: string
@@ -1277,8 +1532,8 @@ spec:
               approvalCode:
                 type: string
                 default: null
-                description: Code shown to the enrolling user; an administrator checks
-                  it before approving the user.
+                description: Code shown to the enrolling user; an admin checks it
+                  before approving the user.
                 title: Approvalcode
                 nullable: true
               approvedAt:
@@ -1293,8 +1548,8 @@ spec:
                 format: date-time
                 type: string
                 default: null
-                description: RFC 3339 timestamp authorizing certificate replacement.
-                  Must be later than the consumed approval.
+                description: RFC 3339 timestamp that authorizes a renewal. Must be
+                  later than the consumed approval.
                 title: Certificateapprovedat
                 nullable: true
               certificateSigningRequest:
@@ -1375,8 +1630,8 @@ spec:
               publicKey:
                 type: string
                 default: null
-                description: Public key signature of the user's mTLS certificate,
-                  observed from the cluster.
+                description: Public key signature of the user certificate, observed
+                  from the cluster.
                 title: Publickey
                 nullable: true
               effectiveRoles:
@@ -1384,15 +1639,15 @@ spec:
                   or through a group.
                 items:
                   description: Name plus the Kubernetes UID of a resolved platform
-                    object.
+                    resource.
                   properties:
                     name:
-                      description: Kubernetes resource name of the platform object.
+                      description: Kubernetes resource name of the platform resource.
                       minLength: 1
                       title: Name
                       type: string
                     uid:
-                      description: Kubernetes UID of the platform object.
+                      description: Kubernetes UID of the platform resource.
                       minLength: 1
                       title: Uid
                       type: string
@@ -1411,15 +1666,15 @@ spec:
                   ancestor of them.
                 items:
                   description: Name plus the Kubernetes UID of a resolved platform
-                    object.
+                    resource.
                   properties:
                     name:
-                      description: Kubernetes resource name of the platform object.
+                      description: Kubernetes resource name of the platform resource.
                       minLength: 1
                       title: Name
                       type: string
                     uid:
-                      description: Kubernetes UID of the platform object.
+                      description: Kubernetes UID of the platform resource.
                       minLength: 1
                       title: Uid
                       type: string
@@ -1433,40 +1688,83 @@ spec:
                 x-kubernetes-list-map-keys:
                 - name
                 x-kubernetes-list-type: map
-              bindings:
-                description: UserBindings created by integrations for this user, with
-                  their sync state.
+              certificates:
+                description: All the certificates that core issued to the user, also
+                  the withdrawn ones. The controller builds the list from the certificate
+                  Secrets, so a restore keeps the list.
                 items:
-                  description: A UserBinding observed for this user in an integration
-                    namespace.
+                  description: One user certificate that core issued to the user.
                   properties:
                     name:
-                      description: Kubernetes resource name of the UserBinding.
+                      description: 'Name of the Secret and the CertificateRequest
+                        of the certificate in opendefence-client-certs: the user name
+                        and an index.'
+                      minLength: 1
+                      title: Name
+                      type: string
+                    serial:
+                      description: Serial number of the certificate, in lowercase
+                        hexadecimal.
+                      minLength: 1
+                      title: Serial
+                      type: string
+                    notBefore:
+                      description: RFC 3339 timestamp when the certificate starts.
+                      format: date-time
+                      title: Notbefore
+                      type: string
+                    notAfter:
+                      description: RFC 3339 timestamp when the certificate ends.
+                      format: date-time
+                      title: Notafter
+                      type: string
+                  required:
+                  - name
+                  - serial
+                  - notBefore
+                  - notAfter
+                  title: UserCertificate
+                  type: object
+                title: Certificates
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              syncs:
+                description: The UserSyncs that name this user, with their state.
+                items:
+                  description: The state of one Sync, as core reads it.
+                  properties:
+                    name:
+                      description: Kubernetes resource name of the Sync.
                       minLength: 1
                       title: Name
                       type: string
                     namespace:
-                      description: Namespace of the UserBinding, identifying the integration.
+                      description: Namespace of the Sync. It is the name of the Integration.
                       minLength: 1
                       title: Namespace
                       type: string
-                    uid:
-                      description: Kubernetes UID of the UserBinding.
-                      minLength: 1
-                      title: Uid
+                    state:
+                      enum:
+                      - Synced
+                      - Pending
+                      - Failed
                       type: string
-                    synced:
-                      description: Whether the UserBinding Synced condition is True.
-                      title: Synced
-                      type: boolean
+                      description: Synced, Pending, or Failed.
+                    message:
+                      description: Why the Sync is Pending or Failed; empty when there
+                        is no detail.
+                      title: Message
+                      type: string
                   required:
                   - name
                   - namespace
-                  - uid
-                  - synced
-                  title: BindingObservation
+                  - state
+                  - message
+                  title: SyncObservation
                   type: object
-                title: Bindings
+                title: Syncs
                 type: array
                 x-kubernetes-list-map-keys:
                 - namespace
@@ -1499,6 +1797,157 @@ spec:
       type: string
       priority: 0
       jsonPath: .status.conditions[?(@.type=="Ready")].status
+    - name: Age
+      type: date
+      priority: 0
+      jsonPath: .metadata.creationTimestamp
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: usersyncs.platform.opendefence.fi
+spec:
+  group: platform.opendefence.fi
+  scope: Namespaced
+  names:
+    plural: usersyncs
+    singular: usersync
+    kind: UserSync
+    listKind: UserSyncList
+    shortNames:
+    - odus
+    categories:
+    - opendefence
+  versions:
+  - name: v1alpha1
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        description: 'An Integration''s report on one User that it chose to handle.
+          It grants nothing.
+
+
+          Accepted limit: a Group change changes the effective Roles of its Users,
+          but not their generation.
+
+          A UserSync does not show that change.'
+        properties:
+          apiVersion:
+            type: string
+          kind:
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: The User that the Integration handles.
+            properties:
+              userRef:
+                description: Reference to the User that the Integration handles.
+                properties:
+                  name:
+                    description: Kubernetes resource name of the referenced platform
+                      resource.
+                    minLength: 1
+                    title: Name
+                    type: string
+                required:
+                - name
+                title: ObjectRef
+                type: object
+            required:
+            - userRef
+            title: UserSyncSpec
+            type: object
+          status:
+            description: The state that the Integration reports.
+            properties:
+              conditions:
+                description: Conditions describing the resource's current reconciliation
+                  state.
+                items:
+                  description: Kubernetes condition with descriptions for generated
+                    CRD schemas.
+                  properties:
+                    lastTransitionTime:
+                      format: date-time
+                      title: Time
+                      type: string
+                      description: RFC 3339 timestamp when the condition last changed
+                        status.
+                    message:
+                      description: Human-readable details about the condition's current
+                        state.
+                      title: Message
+                      type: string
+                    observedGeneration:
+                      type: integer
+                      default: null
+                      description: Resource generation used to determine the condition.
+                      title: Observedgeneration
+                      nullable: true
+                    reason:
+                      description: Machine-readable reason for the condition's current
+                        state.
+                      title: Reason
+                      type: string
+                    status:
+                      description: Whether the condition is True, False, or Unknown.
+                      enum:
+                      - 'True'
+                      - 'False'
+                      - Unknown
+                      title: Status
+                      type: string
+                    type:
+                      description: Machine-readable type identifying the condition.
+                      title: Type
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  title: PlatformCondition
+                  type: object
+                title: Conditions
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              observedGeneration:
+                type: integer
+                default: null
+                description: Most recent metadata.generation observed by the controller.
+                title: Observedgeneration
+                nullable: true
+              syncedGeneration:
+                type: integer
+                default: null
+                description: The metadata.generation of the User, Group, or Role that
+                  the Integration handled.
+                title: Syncedgeneration
+                nullable: true
+            title: SyncStatus
+            type: object
+            default: null
+            nullable: true
+        required:
+        - spec
+        title: UserSync
+        type: object
+    subresources:
+      status: {}
+    additionalPrinterColumns:
+    - name: User
+      priority: 0
+      type: string
+      jsonPath: .spec.userRef.name
+    - name: Synced
+      priority: 0
+      type: string
+      jsonPath: .status.conditions[?(@.type=="Synced")].status
     - name: Age
       type: date
       priority: 0

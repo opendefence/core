@@ -65,14 +65,14 @@ def test_global_labels_reject_record_attributes(key: str) -> None:
 
 
 def test_global_labels_preserve_record_after_input_changes() -> None:
-    extras = {"deployment": "core"}
+    extras = {"instance": "core"}
     label_filter = AddExtrasFilter(extras)
     extras["msg"] = "overwritten"
     record = logging.LogRecord("test", logging.WARNING, __file__, 1, "User %s", ("alice",), None)
 
     assert label_filter.filter(record)
     assert record.getMessage() == "User alice"
-    assert record.__dict__["deployment"] == "core"
+    assert record.__dict__["instance"] == "core"
 
 
 @pytest.mark.parametrize("level", ["trace", "audit"])

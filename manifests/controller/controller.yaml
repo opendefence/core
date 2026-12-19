@@ -51,6 +51,14 @@ rules:
 - apiGroups:
   - platform.opendefence.fi
   resources:
+  - groupsyncs
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - platform.opendefence.fi
+  resources:
   - integrations
   verbs:
   - get
@@ -98,7 +106,7 @@ rules:
 - apiGroups:
   - platform.opendefence.fi
   resources:
-  - userbindings
+  - rolesyncs
   verbs:
   - get
   - list
@@ -118,6 +126,14 @@ rules:
   - users/status
   verbs:
   - patch
+- apiGroups:
+  - platform.opendefence.fi
+  resources:
+  - usersyncs
+  verbs:
+  - get
+  - list
+  - watch
 - apiGroups:
   - traefik.io
   resources:
@@ -148,6 +164,34 @@ metadata:
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
+  name: core-controller.opendefence-system
+subjects:
+- kind: ServiceAccount
+  name: core-controller
+  namespace: opendefence-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: core-controller.opendefence-system
+  namespace: opendefence-client-certs
+rules:
+- apiGroups:
+  - ''
+  resources:
+  - secrets
+  verbs:
+  - create
+  - list
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: core-controller.opendefence-system
+  namespace: opendefence-client-certs
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
   name: core-controller.opendefence-system
 subjects:
 - kind: ServiceAccount
@@ -227,7 +271,7 @@ spec:
       serviceAccountName: core-controller
       containers:
       - name: operator
-        image: ghcr.io/opendefence/core:0.15.0-261206
+        image: ghcr.io/opendefence/core:0.16.0-261206
         args:
         - run
         env:
@@ -273,7 +317,7 @@ webhooks:
     service:
       name: core-controller
       namespace: opendefence-system
-      path: /validate/validate-user-callsign-497388bc5780
+      path: /validate/validate-user-e339c1043a1b
       port: 443
     caBundle: LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tClBMQUNFSE9MREVSCi0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K
   rules:
@@ -298,6 +342,30 @@ webhooks:
     service:
       name: core-controller
       namespace: opendefence-system
+      path: /validate/validate-user-permanent-ed8759855945
+      port: 443
+    caBundle: LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tClBMQUNFSE9MREVSCi0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K
+  rules:
+  - apiGroups:
+    - platform.opendefence.fi
+    apiVersions:
+    - v1alpha1
+    resources:
+    - users
+    operations:
+    - UPDATE
+    scope: Cluster
+- name: validate-2.core-controller.opendefence-system.cloudcoil.io
+  admissionReviewVersions:
+  - v1
+  sideEffects: None
+  failurePolicy: Fail
+  matchPolicy: Exact
+  timeoutSeconds: 5
+  clientConfig:
+    service:
+      name: core-controller
+      namespace: opendefence-system
       path: /validate/validate-user-delete-47eaf04c2171
       port: 443
     caBundle: LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tClBMQUNFSE9MREVSCi0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K
@@ -311,7 +379,7 @@ webhooks:
     operations:
     - DELETE
     scope: Cluster
-- name: validate-2.core-controller.opendefence-system.cloudcoil.io
+- name: validate-3.core-controller.opendefence-system.cloudcoil.io
   admissionReviewVersions:
   - v1
   sideEffects: None
@@ -337,7 +405,7 @@ webhooks:
     - UPDATE
     - DELETE
     scope: Cluster
-- name: validate-3.core-controller.opendefence-system.cloudcoil.io
+- name: validate-4.core-controller.opendefence-system.cloudcoil.io
   admissionReviewVersions:
   - v1
   sideEffects: None
@@ -361,7 +429,7 @@ webhooks:
     operations:
     - DELETE
     scope: Cluster
-- name: validate-4.core-controller.opendefence-system.cloudcoil.io
+- name: validate-5.core-controller.opendefence-system.cloudcoil.io
   admissionReviewVersions:
   - v1
   sideEffects: None
@@ -386,7 +454,7 @@ webhooks:
     - CREATE
     - UPDATE
     scope: Cluster
-- name: validate-5.core-controller.opendefence-system.cloudcoil.io
+- name: validate-6.core-controller.opendefence-system.cloudcoil.io
   admissionReviewVersions:
   - v1
   sideEffects: None
@@ -411,7 +479,7 @@ webhooks:
     - CREATE
     - UPDATE
     scope: Cluster
-- name: validate-6.core-controller.opendefence-system.cloudcoil.io
+- name: validate-7.core-controller.opendefence-system.cloudcoil.io
   admissionReviewVersions:
   - v1
   sideEffects: None

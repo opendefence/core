@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from lib_opendefence_core.models.v1alpha1 import Group, Role, User
 from opendefence_core.api.app import app
-from opendefence_core.api.dependencies import superadmin_user
+from opendefence_core.api.dependencies import admin_user
 from opendefence_core.api.lib.uids import compact
 from tests.factories import make_role, make_user, uid
 from tests.fakes import FakeList
@@ -47,7 +47,7 @@ def roles(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[Role]]:
     monkeypatch.setattr(Role, "async_list", classmethod(async_list))
     monkeypatch.setattr(Role, "async_create", async_create)
     monkeypatch.setattr(Role, "async_remove", async_remove)
-    app.dependency_overrides[superadmin_user] = lambda: make_user("alpha1")
+    app.dependency_overrides[admin_user] = lambda: make_user("alpha1")
     yield store
     app.dependency_overrides.clear()
 
@@ -113,7 +113,7 @@ def test_unknown_role(roles: list[Role]) -> None:
     _ = roles
     assert client.get(f"/api/v3/roles/{role_id('nobody')}").status_code == 404
     assert client.delete(f"/api/v3/roles/{role_id('nobody')}").status_code == 404
-    assert client.get(f"/api/v3/roles/{role_id('nobody')}/members").status_code == 404
+    assert client.get(f"/api/v3/roles/{role_id('nobody')}/holders").status_code == 404
     assert client.get("/api/v3/roles/operator").status_code == 422
 
 
@@ -143,8 +143,8 @@ def test_delete_refuses_a_named_role(roles: list[Role], monkeypatch: pytest.Monk
     assert [role.name for role in roles] == ["operator", "tak-admin"]
 
 
-def test_role_members(roles: list[Role], monkeypatch: pytest.MonkeyPatch) -> None:
-    """Members are the users naming the role directly."""
+def test_role_holders(roles: list[Role], monkeypatch: pytest.MonkeyPatch) -> None:
+    """Holders are the Users who name the Role directly."""
     _ = roles
     _seed(
         monkeypatch,
@@ -152,7 +152,7 @@ def test_role_members(roles: list[Role], monkeypatch: pytest.MonkeyPatch) -> Non
         groups=[],
     )
 
-    response = client.get(f"/api/v3/roles/{role_id('operator')}/members")
+    response = client.get(f"/api/v3/roles/{role_id('operator')}/holders")
 
     assert response.status_code == 200
     assert [(user["id"], user["callsign"]) for user in response.json()] == [(compact(uid("user-1")), "alpha1")]

@@ -2,12 +2,13 @@
 
 from typing import Annotated
 
-from cloudcoil.crd import PrinterColumn, custom_resource
+from cloudcoil.crd import ListType, PrinterColumn, custom_resource
 from cloudcoil.pydantic import BaseModel
 from cloudcoil.resources import Resource
 from pydantic import Field
 
 from lib_opendefence_core.models.v1alpha1.common import API_VERSION, CATEGORIES, PlatformStatus
+from lib_opendefence_core.models.v1alpha1.sync import SyncObservation
 
 
 class RoleSpec(BaseModel):
@@ -21,7 +22,12 @@ class RoleSpec(BaseModel):
 
 
 class RoleStatus(PlatformStatus):
-    """Ready conditions for a role. Roles have no outgoing references."""
+    """Ready conditions and RoleSyncs for a role. Roles have no outgoing references."""
+
+    syncs: Annotated[list[SyncObservation], ListType("map", keys=("namespace", "name"))] = Field(
+        default_factory=list,
+        description="The RoleSyncs that name this role, with their state.",
+    )
 
 
 @custom_resource(

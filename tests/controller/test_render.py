@@ -41,14 +41,16 @@ def test_committed_manifests_are_current() -> None:
 
 
 def test_crds() -> None:
-    """All six kinds, with a mutable callsign on users."""
+    """All eight kinds, with a mutable callsign on users."""
     crds = {document["metadata"]["name"]: document for document in _documents(CRDS_PATH)}
     assert set(crds) == {
         "users.platform.opendefence.fi",
         "groups.platform.opendefence.fi",
         "roles.platform.opendefence.fi",
         "invites.platform.opendefence.fi",
-        "userbindings.platform.opendefence.fi",
+        "usersyncs.platform.opendefence.fi",
+        "groupsyncs.platform.opendefence.fi",
+        "rolesyncs.platform.opendefence.fi",
         "integrations.platform.opendefence.fi",
     }
     schema = crds["users.platform.opendefence.fi"]["spec"]["versions"][0]["schema"]["openAPIV3Schema"]
@@ -110,20 +112,20 @@ def test_certificate_settings_are_overridable(tmp_path: Path) -> None:
 
 
 def test_controller_rbac() -> None:
-    """Leases for leader election, read-only UserBindings, and no access to private keys."""
+    """Leases for leader election, read-only Syncs, and no access to private keys."""
     documents = _documents(CONTROLLER_PATH)
     cluster_role = _one(documents, "ClusterRole")
     assert cluster_role["metadata"]["name"] == f"{CONTROLLER_NAME}.{SYSTEM_NAMESPACE}"
     rules = {tuple(rule["resources"]): rule["verbs"] for rule in cluster_role["rules"]}
-    assert rules[("userbindings",)] == ["get", "list", "watch"]
-    assert ("userbindings/status",) not in rules
+    for plural in ("usersyncs", "groupsyncs", "rolesyncs"):
+        assert rules[(plural,)] == ["get", "list", "watch"]
+        assert (f"{plural}/status",) not in rules
     assert ("certificates",) not in rules
     assert ("secrets",) not in rules
     assert "delete" in rules[("certificaterequests",)]
-    assert not any(
-        document["kind"] == "Role" and document["metadata"].get("namespace") == CLIENT_CERT_NAMESPACE
-        for document in documents
-    )
+    # The certificate Secrets hold only public certificates; the controller can only create and list them
+    client_certs = _one(documents, "Role", CLIENT_CERT_NAMESPACE)
+    assert [(rule["resources"], rule["verbs"]) for rule in client_certs["rules"]] == [(["secrets"], ["create", "list"])]
     leases = _one(documents, "Role", SYSTEM_NAMESPACE)
     assert any(rule["resources"] == ["leases"] for rule in leases["rules"])
 
@@ -140,6 +142,7 @@ def test_webhooks_have_ca_injected() -> None:
     assert policies == {
         ("groups", frozenset({"CREATE", "UPDATE", "DELETE"})),
         ("users", frozenset({"CREATE", "UPDATE"})),
+        ("users", frozenset({"UPDATE"})),
         ("users", frozenset({"DELETE"})),
         ("roles", frozenset({"DELETE"})),
         ("integrations", frozenset({"CREATE", "UPDATE"})),
@@ -153,10 +156,10 @@ def test_api_runs_the_controller_image() -> None:
 
 
 def test_domain_value_fits_the_certificate_common_name() -> None:
-    """Zarf rejects a domain whose first label is too long for CORE_DEPLOYMENT, before any pod starts."""
+    """Zarf rejects a domain whose first label is too long for CORE_INSTANCE, before any pod starts."""
     schema = json.loads((ROOT / "values" / "values.schema.json").read_text())
     pattern = re.compile(schema["properties"]["domain"]["pattern"])
-    for domain in ("opendefence.invalid", "local-dev.opendefence.fi", f"{'x' * 55}.example.org"):
+    for domain in ("opendefence.invalid", "local-dev.opendefence.fi", f"{'x' * 53}.example.org"):
         assert pattern.fullmatch(domain), domain
-    for domain in (f"{'x' * 56}.example.org", "localhost", "-bad.example.org"):
+    for domain in (f"{'x' * 54}.example.org", "localhost", "-bad.example.org"):
         assert not pattern.fullmatch(domain), domain

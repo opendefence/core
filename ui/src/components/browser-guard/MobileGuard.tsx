@@ -8,7 +8,7 @@ import { RiskConfirmationDrawer } from "./RiskConfirmationDrawer";
 import type { BrowserInfo } from "@/lib/browserDetection";
 
 interface MobileGuardProps {
-  deployment: string;
+  instance: string;
   logoUrl?: string;
   browserInfo: BrowserInfo;
   os: string;
@@ -21,7 +21,7 @@ interface MobileGuardProps {
 }
 
 export function MobileGuard({
-  deployment,
+  instance,
   logoUrl,
   browserInfo,
   os,
@@ -43,7 +43,7 @@ export function MobileGuard({
         data-browser-os={os}
         className="min-h-screen flex flex-col bg-background"
       >
-        <GuardHeader deployment={deployment} logoUrl={logoUrl} isMobile />
+        <GuardHeader instance={instance} logoUrl={logoUrl} isMobile />
 
         <div className="flex-1 flex items-center justify-center p-4 overflow-y-auto">
           <div className="w-full max-w-lg space-y-6 py-4">

@@ -4,12 +4,12 @@ import type React from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useUserType } from "@/hooks/auth/useUserType";
-import { useProducts, type Product } from "@/api/integrations";
+import { useIntegrations, type Integration } from "@/api/integrations";
 import { MtlsInfoModal } from "@/components/MtlsInfoModal";
 import { useTranslation } from "react-i18next";
 import { useLanguage } from "@/hooks/useLanguage";
 import {
-  ProductCard,
+  IntegrationCard,
   ExitConfirmDialog,
   HomeGreeting,
   AdminToolsSection,
@@ -33,10 +33,10 @@ function HomePage() {
     isLoading: userTypeLoading,
   } = useUserType();
 
-  const { data: products = [], isLoading: productsLoading } =
-    useProducts(currentLanguage);
+  const { data: integrations = [], isLoading: integrationsLoading } =
+    useIntegrations(currentLanguage);
 
-  if (userTypeLoading || productsLoading) {
+  if (userTypeLoading || integrationsLoading) {
     return (
       <div
         data-testid="home-loading"
@@ -55,16 +55,16 @@ function HomePage() {
     return null;
   }
 
-  const handleProductClick = (product: Product) => {
+  const handleIntegrationClick = (integration: Integration) => {
     if (!isValidUser) return;
 
-    if (product.component?.type === "link") {
-      setExitUrl(product.component.ref);
+    if (integration.component?.type === "link") {
+      setExitUrl(integration.component.ref);
       setExitDialogOpen(true);
     } else {
       navigate({
-        to: "/product/$shortname",
-        params: { shortname: product.name },
+        to: "/integration/$shortname",
+        params: { shortname: integration.name },
       });
     }
   };
@@ -88,7 +88,7 @@ function HomePage() {
       <div data-testid="home-page" className="mb-12 space-y-6">
         <HomeGreeting callsign={callsign} isValidUser={isValidUser} />
 
-        {userType === "superadmin" && (
+        {userType === "admin" && (
           <AdminToolsSection
             onNavigate={() => navigate({ to: "/manage-users" })}
           />
@@ -96,15 +96,15 @@ function HomePage() {
       </div>
 
       <div
-        data-testid="product-grid"
+        data-testid="integration-grid"
         className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
       >
-        {products.map((product: Product) => (
-          <ProductCard
-            key={product.name}
-            product={product}
+        {integrations.map((integration: Integration) => (
+          <IntegrationCard
+            key={integration.name}
+            integration={integration}
             isValidUser={isValidUser}
-            onProductClick={handleProductClick}
+            onIntegrationClick={handleIntegrationClick}
             onDocsClick={handleDocsClick}
           />
         ))}

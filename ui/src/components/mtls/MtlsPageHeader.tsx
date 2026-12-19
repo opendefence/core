@@ -2,15 +2,15 @@ import { useTranslation } from "react-i18next";
 import { LoginHeader } from "@/components/auth/LoginHeader";
 
 interface MtlsPageHeaderProps {
-  deployment: string | undefined;
+  instance: string | undefined;
 }
 
-export function MtlsPageHeader({ deployment }: MtlsPageHeaderProps) {
+export function MtlsPageHeader({ instance }: MtlsPageHeaderProps) {
   const { t } = useTranslation();
 
   return (
     <div className="text-center space-y-3 md:mt-10">
-      <LoginHeader deployment={deployment} />
+      <LoginHeader instance={instance} />
       <h2 className="text-2xl md:text-3xl font-semibold text-balance mt-12">
         {t("mtlsInstall.title")}
       </h2>

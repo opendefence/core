@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import { LanguageSwitcher } from "@/components/auth/LanguageSwitcher";
 import { LoginHeader } from "@/components/auth/LoginHeader";
-import { useDeployment } from "@/api/health";
+import { useInstance } from "@/api/health";
 
 export function EnrollmentLayout({ children }: { children: ReactNode }) {
-  const { deployment } = useDeployment();
+  const { instance } = useInstance();
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-background p-4">
@@ -13,7 +13,7 @@ export function EnrollmentLayout({ children }: { children: ReactNode }) {
       </div>
 
       <div className="w-full max-w-md space-y-8">
-        <LoginHeader deployment={deployment} />
+        <LoginHeader instance={instance} />
         {children}
       </div>
     </div>

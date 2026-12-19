@@ -5,7 +5,7 @@ metadata:
 spec:
   code: "123456ABCDEF" # pragma: allowlist secret
   assignedRoles:
-    - name: superadmin
+    - name: admin
   useCount: 1
   validUntil: "2137-01-01T00:00:00Z"
   autoApprove: true

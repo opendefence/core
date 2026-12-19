@@ -37,7 +37,7 @@ function browserName() {
 interface MacInstallFlowProps {
   certName: string;
   password: string;
-  deployment: string;
+  instance: string;
   fileName: string;
   mtlsUrl: string;
   onDownload: () => void;
@@ -49,7 +49,7 @@ interface MacInstallFlowProps {
 export function MacInstallFlow({
   certName,
   password,
-  deployment,
+  instance,
   fileName,
   mtlsUrl,
   onDownload,
@@ -77,7 +77,7 @@ export function MacInstallFlow({
   };
 
   const current = MAC_STEPS[step];
-  const issuer = `${deployment} Intermediate CA`;
+  const issuer = `${instance} Intermediate CA`;
   const mtlsHost = new URL(mtlsUrl, window.location.href).hostname;
   const nav = (
     <WizardNav

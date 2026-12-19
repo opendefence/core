@@ -2,8 +2,8 @@ import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./client";
 
-/** Deployment name and base domain, as the API reports them. */
-export function useDeployment() {
+/** Instance name and base domain, as the API reports them. */
+export function useInstance() {
   const { data } = useQuery({
     queryKey: ["health"],
     queryFn: async () => {
@@ -14,10 +14,10 @@ export function useDeployment() {
     staleTime: Infinity,
   });
 
-  const deployment = data?.deployment ?? "";
+  const instance = data?.instance ?? "";
   useEffect(() => {
-    if (deployment) document.title = deployment;
-  }, [deployment]);
+    if (instance) document.title = instance;
+  }, [instance]);
 
-  return { deployment, domain: data?.domain ?? "" };
+  return { instance, domain: data?.domain ?? "" };
 }

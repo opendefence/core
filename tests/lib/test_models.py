@@ -14,14 +14,18 @@ from pydantic import ValidationError
 from lib_opendefence_core.models.v1alpha1 import (
     API_VERSION,
     Group,
+    GroupSync,
     Integration,
     Invite,
     PlatformStatus,
     Role,
+    RoleSync,
     User,
-    UserBinding,
+    UserSync,
 )
 from lib_opendefence_core.models.v1alpha1.integration import IntegrationHttpRoute, IntegrationPort
+from lib_opendefence_core.models.v1alpha1.sync import sync_state
+from tests.factories import make_sync
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 MODELS: dict[str, type[Resource]] = {
@@ -29,7 +33,9 @@ MODELS: dict[str, type[Resource]] = {
     "Group": Group,
     "Role": Role,
     "Invite": Invite,
-    "UserBinding": UserBinding,
+    "UserSync": UserSync,
+    "GroupSync": GroupSync,
+    "RoleSync": RoleSync,
     "Integration": Integration,
 }
 
@@ -85,7 +91,7 @@ def test_user_crd_is_cluster_scoped_with_status_and_aliases() -> None:
     assert spec["certificateApprovedAt"]["format"] == "date-time"
     assert "certificateApprovedAt" not in _schema(User)["properties"]["spec"]["required"]
     assert {"Callsign", "Revoked", "Approved", "Age"} <= _column_names(manifest)
-    assert "bindings" in status
+    assert "syncs" in status
 
 
 def test_user_callsign_can_change() -> None:
@@ -93,19 +99,34 @@ def test_user_callsign_can_change() -> None:
     assert "x-kubernetes-validations" not in _schema(User)
 
 
-def test_userbinding_crd_is_namespaced_with_sync_columns() -> None:
-    """UserBinding is namespaced, has a status subresource, and prints User/Synced."""
-    manifest = CRD(UserBinding).manifest()
-    assert manifest["metadata"]["name"] == "userbindings.platform.opendefence.fi"
-    assert manifest["spec"]["group"] == "platform.opendefence.fi"
+@pytest.mark.parametrize(
+    ("model", "plural", "short", "ref", "column"),
+    [
+        (UserSync, "usersyncs", "odus", "userRef", "User"),
+        (GroupSync, "groupsyncs", "odgs", "groupRef", "Group"),
+        (RoleSync, "rolesyncs", "odrs", "roleRef", "Role"),
+    ],
+)
+def test_sync_crds_are_namespaced_with_sync_columns(
+    model: type[Resource], plural: str, short: str, ref: str, column: str
+) -> None:
+    """Each Sync kind is namespaced, has a status subresource, and prints the resource it names and Synced."""
+    manifest = CRD(model).manifest()
+    assert manifest["metadata"]["name"] == f"{plural}.platform.opendefence.fi"
     assert manifest["spec"]["scope"] == "Namespaced"
-    assert manifest["spec"]["names"]["shortNames"] == ["odub"]
+    assert manifest["spec"]["names"]["shortNames"] == [short]
     assert _version(manifest)["subresources"] == {"status": {}}
-    assert "userRef" in _schema(UserBinding)["properties"]["spec"]["properties"]
-    status = _schema(UserBinding)["properties"]["status"]["properties"]
-    assert "conditions" in status
-    assert "user" not in status
-    assert {"User", "Synced", "Age"} <= _column_names(manifest)
+    assert ref in _schema(model)["properties"]["spec"]["properties"]
+    assert {"conditions", "syncedGeneration"} <= set(_schema(model)["properties"]["status"]["properties"])
+    assert {column, "Synced", "Age"} <= _column_names(manifest)
+
+
+@pytest.mark.parametrize("model", [User, Group, Role])
+def test_synced_kinds_list_their_syncs(model: type[Resource]) -> None:
+    """status.syncs is a list-map keyed by the namespace and the name of each Sync."""
+    syncs = _schema(model)["properties"]["status"]["properties"]["syncs"]
+    assert syncs["x-kubernetes-list-map-keys"] == ["namespace", "name"]
+    assert syncs["items"]["properties"]["state"]["enum"] == ["Synced", "Pending", "Failed"]
 
 
 @pytest.mark.parametrize(
@@ -194,7 +215,7 @@ def test_examples_parse_as_typed_resources() -> None:
         parsed = MODELS[document["kind"]].model_validate(document)
         assert parsed.metadata is not None and parsed.metadata.name, path
         kinds[document["kind"]] = kinds.get(document["kind"], 0) + 1
-    assert kinds == {"Role": 3, "Group": 1, "User": 2, "Invite": 4, "UserBinding": 1, "Integration": 1}
+    assert kinds == {"Role": 3, "Group": 1, "User": 2, "Invite": 4, "UserSync": 1, "Integration": 1}
 
 
 def test_approve_patch_applies_to_a_user() -> None:
@@ -221,7 +242,7 @@ def test_approve_patch_applies_to_a_user() -> None:
 )
 def test_route_paths_hold_only_url_path_characters(field: str, value: str, accepted: bool) -> None:
     """A route path that could change a Traefik rule is refused."""
-    route: dict[str, Any] = {"host": "Public", "path": "/", "service": "web", "port": 8080}
+    route: dict[str, Any] = {"domain": "Public", "path": "/", "service": "web", "port": 8080}
     route[field] = [value] if field == "blockedPaths" else value
     if accepted:
         assert IntegrationHttpRoute.model_validate(route)
@@ -242,7 +263,7 @@ def test_route_paths_hold_only_url_path_characters(field: str, value: str, accep
 )
 def test_route_path_can_be_a_regex(field: str, value: str, accepted: bool) -> None:
     """Only path takes a regex. It starts with ^/ and holds no backtick and no whitespace."""
-    route = {"host": "Public", "path": "/_example", "service": "web", "port": 8080, field: value}
+    route = {"domain": "Public", "path": "/_example", "service": "web", "port": 8080, field: value}
     if accepted:
         assert IntegrationHttpRoute.model_validate(route)
     else:
@@ -257,3 +278,21 @@ def test_integration_port_needs_a_public_port() -> None:
         with pytest.raises(ValidationError):
             IntegrationPort.model_validate(refused)
     assert IntegrationPort.model_validate({**port, "publicPort": 5000}).public_port == 5000
+
+
+def test_sync_state_is_pending_while_the_synced_condition_is_unknown() -> None:
+    """A Synced condition with status Unknown is Pending."""
+    sync = make_sync(UserSync, "user-1", synced=True, synced_generation=1)
+    assert sync.status is not None
+    sync.status.conditions[0].status = "Unknown"
+    assert sync_state(sync, 1) == ("Pending", "")
+
+
+@pytest.mark.parametrize(("reason", "message", "expected"), [("", "", ""), ("Unreachable", "", "Unreachable")])
+def test_sync_state_failed_message_joins_only_the_parts_it_has(reason: str, message: str, expected: str) -> None:
+    """The Failed message has no stray separator when the reason or the message is empty."""
+    sync = make_sync(UserSync, "user-1", synced=False, synced_generation=None)
+    assert sync.status is not None
+    sync.status.conditions[0].reason = reason
+    sync.status.conditions[0].message = message
+    assert sync_state(sync, 1) == ("Failed", expected)

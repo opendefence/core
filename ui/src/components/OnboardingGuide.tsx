@@ -8,7 +8,7 @@ import { Guide } from "@/components/guides/Guide";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
-import { useDeployment } from "@/api/health";
+import { useInstance } from "@/api/health";
 import { getActiveThemeName } from "@/config/asset-loader";
 
 const hashString = (str: string): string => {
@@ -27,7 +27,7 @@ interface OnboardingStep {
   description: string;
   image: string;
   mobileImage?: string;
-  roles: ("user" | "superadmin")[];
+  roles: ("user" | "admin")[];
 }
 
 const ONBOARDING_STEPS: OnboardingStep[] = [
@@ -37,7 +37,7 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
     description: "onboarding.steps.welcome.description",
     image: "/Onboarding/ON_BOARDING_WELCOME.png",
     mobileImage: "/Onboarding/mobile/ON_BOARDING_WELCOME.png",
-    roles: ["user", "superadmin"],
+    roles: ["user", "admin"],
   },
   {
     id: "products",
@@ -45,7 +45,7 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
     description: "onboarding.steps.products.description",
     image: "/Onboarding/ON_BOARDING_LAUNCH.png",
     mobileImage: "/Onboarding/mobile/ON_BOARDING_LAUNCH.png",
-    roles: ["user", "superadmin"],
+    roles: ["user", "admin"],
   },
   {
     id: "users",
@@ -53,7 +53,7 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
     description: "onboarding.steps.users.description",
     image: "/Onboarding/ON_BOARDING_USER_MANAGEMENT.png",
     mobileImage: "/Onboarding/mobile/ON_BOARDING_USER_MANAGEMENT.png",
-    roles: ["superadmin"],
+    roles: ["admin"],
   },
   {
     id: "invite",
@@ -61,7 +61,7 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
     description: "onboarding.steps.invite.description",
     image: "/Onboarding/ON_BOARDING_INVITE_OTHERS.png",
     mobileImage: "/Onboarding/mobile/ON_BOARDING_INVITE_OTHERS.png",
-    roles: ["superadmin"],
+    roles: ["admin"],
   },
   {
     id: "health",
@@ -69,7 +69,7 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
     description: "onboarding.steps.health.description",
     image: "/Onboarding/ON_BOARDING_SYSTEM_STATUS.png",
     mobileImage: "/Onboarding/mobile/ON_BOARDING_SYSTEM_STATUS.png",
-    roles: ["user", "superadmin"],
+    roles: ["user", "admin"],
   },
   {
     id: "instructions",
@@ -77,7 +77,7 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
     description: "onboarding.steps.instructions.description",
     image: "/Onboarding/ON_BOARDING_DOCS.png",
     mobileImage: "/Onboarding/mobile/ON_BOARDING_DOCS.png",
-    roles: ["user", "superadmin"],
+    roles: ["user", "admin"],
   },
 ];
 
@@ -108,37 +108,37 @@ export function OnboardingGuide() {
   const { userType, callsign } = useUserType();
   const { autoOpen } = useGuidePreferences();
   const { t } = useTranslation();
-  const { deployment } = useDeployment();
+  const { instance } = useInstance();
 
   const relevantSteps = ONBOARDING_STEPS.filter((step) =>
-    step.roles.includes(userType as "user" | "superadmin"),
+    step.roles.includes(userType as "user" | "admin"),
   );
 
   useEffect(() => {
-    if (!callsign || !userType || !deployment) return;
+    if (!callsign || !userType || !instance) return;
 
-    const deploymentHash = hashString(deployment);
-    const storageKey = `${deploymentHash}-onboarding-${callsign}-${userType}`;
-    const roleChangeKey = `${deploymentHash}-onboarding-role-${callsign}`;
+    const instanceHash = hashString(instance);
+    const storageKey = `${instanceHash}-onboarding-${callsign}-${userType}`;
+    const roleChangeKey = `${instanceHash}-onboarding-role-${callsign}`;
     const seenOnboarding = localStorage.getItem(storageKey);
     const lastRole = localStorage.getItem(roleChangeKey);
 
     const completedSteps = localStorage.getItem(
-      `${deploymentHash}-onboarding-steps-${callsign}-${userType}`,
+      `${instanceHash}-onboarding-steps-${callsign}-${userType}`,
     );
 
     const adminOnboardingSeen = localStorage.getItem(
-      `${deploymentHash}-onboarding-${callsign}-admin`,
+      `${instanceHash}-onboarding-${callsign}-admin`,
     );
 
     if (
       lastRole &&
       lastRole !== userType &&
-      userType === "superadmin" &&
+      userType === "admin" &&
       !adminOnboardingSeen
     ) {
       const adminSteps = ONBOARDING_STEPS.filter((step) =>
-        step.roles.includes("superadmin"),
+        step.roles.includes("admin"),
       );
       const newAdminSteps = adminSteps.map((step) => step.id);
       setCompleted(
@@ -165,7 +165,7 @@ export function OnboardingGuide() {
       // Restore progress: find the first incomplete step
       if (parsedCompleted.length > 0 && !seenOnboarding) {
         const stepsForRole = ONBOARDING_STEPS.filter((step) =>
-          step.roles.includes(userType as "user" | "superadmin"),
+          step.roles.includes(userType as "user" | "admin"),
         );
         const firstIncompleteIndex = stepsForRole.findIndex(
           (step) => !parsedCompleted.includes(step.id),
@@ -179,7 +179,7 @@ export function OnboardingGuide() {
         setCanReview(true);
       }
     }
-  }, [callsign, userType, deployment, autoOpen]);
+  }, [callsign, userType, instance, autoOpen]);
 
   const handleNext = () => {
     if (currentStep < relevantSteps.length - 1) {
@@ -204,15 +204,15 @@ export function OnboardingGuide() {
     if (!newOpen && reviewMode) {
       setReviewMode(false);
     } else if (!newOpen && !reviewMode && !showCompletion) {
-      if (callsign && userType && deployment) {
-        const deploymentHash = hashString(deployment);
+      if (callsign && userType && instance) {
+        const instanceHash = hashString(instance);
         const newCompleted = [...completed];
         const step = relevantSteps[currentStep];
         if (!newCompleted.includes(step.id)) {
           newCompleted.push(step.id);
         }
         localStorage.setItem(
-          `${deploymentHash}-onboarding-steps-${callsign}-${userType}`,
+          `${instanceHash}-onboarding-steps-${callsign}-${userType}`,
           JSON.stringify(newCompleted),
         );
         setCompleted(newCompleted);
@@ -229,20 +229,20 @@ export function OnboardingGuide() {
     if (!completed.includes(step.id)) {
       const newCompleted = [...completed, step.id];
       setCompleted(newCompleted);
-      if (callsign && userType && deployment) {
-        const deploymentHash = hashString(deployment);
+      if (callsign && userType && instance) {
+        const instanceHash = hashString(instance);
         localStorage.setItem(
-          `${deploymentHash}-onboarding-steps-${callsign}-${userType}`,
+          `${instanceHash}-onboarding-steps-${callsign}-${userType}`,
           JSON.stringify(newCompleted),
         );
       }
     }
 
     if (currentStep === relevantSteps.length - 1) {
-      if (callsign && userType && deployment) {
-        const deploymentHash = hashString(deployment);
+      if (callsign && userType && instance) {
+        const instanceHash = hashString(instance);
         localStorage.setItem(
-          `${deploymentHash}-onboarding-${callsign}-${userType}`,
+          `${instanceHash}-onboarding-${callsign}-${userType}`,
           "true",
         );
       }
@@ -258,10 +258,10 @@ export function OnboardingGuide() {
 
   if (relevantSteps.length === 0) return null;
 
-  const deploymentHash = hashString(deployment);
+  const instanceHash = hashString(instance);
   const hasSeenOnboarding =
-    localStorage.getItem(`${deploymentHash}-onboarding-${callsign}-user`) ||
-    localStorage.getItem(`${deploymentHash}-onboarding-${callsign}-admin`);
+    localStorage.getItem(`${instanceHash}-onboarding-${callsign}-user`) ||
+    localStorage.getItem(`${instanceHash}-onboarding-${callsign}-admin`);
 
   // With auto-opening off this button is the only way in, so it always shows.
   if ((canReview || hasSeenOnboarding || !autoOpen) && !open && !reviewMode) {

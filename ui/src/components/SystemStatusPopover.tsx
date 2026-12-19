@@ -21,9 +21,9 @@ import {
   DrawerTrigger,
 } from "@/components/ui/drawer";
 import {
-  useProductStatus,
-  PRODUCT_STALE_AFTER_MS,
-  type Product,
+  useIntegrationStatus,
+  INTEGRATION_STALE_AFTER_MS,
+  type Integration,
 } from "@/api/integrations";
 import { useTranslation } from "react-i18next";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -58,10 +58,10 @@ function useNow(intervalMs: number) {
   return now;
 }
 
-type ProductState = "up" | "down" | "unknown";
+type IntegrationState = "up" | "down" | "unknown";
 
-const productStyles: Record<
-  ProductState,
+const integrationStyles: Record<
+  IntegrationState,
   { row: string; dot: string; badge: string }
 > = {
   up: {
@@ -86,13 +86,13 @@ export function SystemStatusPopover() {
   const { t } = useTranslation();
   const { currentLanguage } = useLanguage();
   const {
-    data: products = [],
+    data: integrations = [],
     dataUpdatedAt,
     isError,
     isFetching,
     failureCount,
     refetch,
-  } = useProductStatus(currentLanguage);
+  } = useIntegrationStatus(currentLanguage);
   const isMobile = useIsMobile();
   const isOnline = useOnlineStatus();
   const now = useNow(open ? OPEN_TICK_MS : CLOSED_TICK_MS);
@@ -100,7 +100,7 @@ export function SystemStatusPopover() {
   const hasSynced = dataUpdatedAt > 0;
   const age = hasSynced ? Math.max(0, now - dataUpdatedAt) : Infinity;
 
-  // The cached response only describes the products as of the last successful
+  // The cached response only describes the integrations as of the last successful
   // read. Once we are offline, a read has failed, or the answer has aged out,
   // their real state is unknown and must not be rendered as if it were fresh.
   const isStale =
@@ -108,12 +108,12 @@ export function SystemStatusPopover() {
     isError ||
     failureCount > 0 ||
     !hasSynced ||
-    age > PRODUCT_STALE_AFTER_MS;
+    age > INTEGRATION_STALE_AFTER_MS;
 
   const formatAge = () => {
     if (!hasSynced) return t("systemStatus.never");
 
-    // The read runs every PRODUCT_POLL_MS (30s), so a label that only
+    // The read runs every INTEGRATION_POLL_MS (30s), so a label that only
     // resolves to whole minutes would read "just now" forever and never tell
     // the user anything. Seconds keep it counting visibly between checks.
     if (age < JUST_NOW_BELOW_MS) return t("systemStatus.justNow");
@@ -132,16 +132,17 @@ export function SystemStatusPopover() {
     return new Date(dataUpdatedAt).toLocaleString();
   };
 
-  // Pending means the controller has not settled the product yet, so its real
+  // Pending means the controller has not settled the integration yet, so its real
   // state is no more known than a stale one's.
-  const stateOf = (product: Product): ProductState => {
+  const stateOf = (integration: Integration): IntegrationState => {
     if (isStale) return "unknown";
-    if (product.state === "ready") return "up";
-    return product.state === "degraded" ? "down" : "unknown";
+    if (integration.state === "ready") return "up";
+    return integration.state === "degraded" ? "down" : "unknown";
   };
 
   const overallStatus =
-    !isStale && products.every((product) => product.state === "ready");
+    !isStale &&
+    integrations.every((integration) => integration.state === "ready");
 
   const triggerButton = (
     <button className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors px-3 py-2 rounded-lg hover:bg-accent/20 border">
@@ -196,24 +197,24 @@ export function SystemStatusPopover() {
       )}
 
       <div className="space-y-2">
-        {products.length === 0 ? (
+        {integrations.length === 0 ? (
           <p className="text-xs text-muted-foreground text-center py-2">
             {t("systemStatus.noServices")}
           </p>
         ) : (
-          products.map((product) => {
-            const state = stateOf(product);
-            const styles = productStyles[state];
+          integrations.map((integration) => {
+            const state = stateOf(integration);
+            const styles = integrationStyles[state];
 
             return (
               <div
-                key={product.id}
+                key={integration.id}
                 className={`flex items-center justify-between p-2 rounded-md text-xs ${styles.row}`}
               >
                 <div className="flex items-center gap-2">
                   <div className={`w-2 h-2 rounded-full ${styles.dot}`} />
                   <span className="capitalize font-medium text-foreground">
-                    {product.name}
+                    {integration.name}
                   </span>
                 </div>
                 <span

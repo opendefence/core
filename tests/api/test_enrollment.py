@@ -132,7 +132,7 @@ def claims(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     """Claims every token decodes to; an empty dict makes tokens invalid."""
     user = make_user()
     assert user.metadata is not None
-    decoded: dict[str, Any] = {"sub": user.name, "uid": user.metadata.uid}
+    decoded: dict[str, Any] = {"sub": user.name}
 
     def decode(token: str) -> dict[str, Any]:
         _ = token
@@ -152,14 +152,22 @@ async def test_jwt_user_returns_the_token_user(cluster: dict[str, Any], claims: 
     assert user.name == "alpha1"
 
 
-@pytest.mark.parametrize("case", ["no-token", "invalid", "missing-user", "recreated-user", "revoked"])
+async def test_jwt_user_is_found_by_name_after_a_restore(cluster: dict[str, Any], claims: dict[str, Any]) -> None:
+    """The name identifies the User: a restore that gives a new UID keeps the token valid."""
+    _ = claims
+    user = make_user("alpha1")
+    assert user.metadata is not None
+    user.metadata.uid = uid("restored-alpha1")
+    cluster["users"]["alpha1"] = user
+    assert await dependencies.jwt_user(_credentials()) is user
+
+
+@pytest.mark.parametrize("case", ["no-token", "invalid", "missing-user", "revoked"])
 async def test_jwt_user_rejects(cluster: dict[str, Any], claims: dict[str, Any], case: str) -> None:
-    """Missing or invalid tokens, deleted, recreated, and revoked users are 401."""
+    """Missing or invalid tokens, deleted, and revoked users are 401."""
     user = make_user("alpha1", revoked_at=datetime.now(UTC) if case == "revoked" else None)
     if case != "missing-user":
         cluster["users"]["alpha1"] = user
-    if case == "recreated-user":
-        claims["uid"] = uid("an-earlier-alpha1")
     if case == "invalid":
         claims.clear()
     with pytest.raises(HTTPException) as raised:

@@ -2,19 +2,20 @@
 
 ![CSR flow](csr_flow_visualization.drawio.svg)
 
-Each approved User gets one client certificate.
+Each approval of a User gives one user certificate.
 The client generates the key pair, and the server never holds a private key.
 
 ## Flow
 
 1. `POST /api/v3/enrollment` redeems an invite and returns a JWT.
-2. An administrator checks the approval code and sets `approvedAt`.
+2. An admin checks the approval code and sets `approvedAt`.
 3. `GET /api/v3/enrollment` returns `certificateCommonName` and `certificateUri` after approval.
 4. The client sends a CSR for that identity with `POST /api/v3/certificates/csr`.
-5. The controller consumes the approval and creates the CertificateRequest `user-<resource-name>`
+5. The controller consumes the approval and creates the CertificateRequest `<resource-name>-<index>`
    in `opendefence-client-certs`. cert-manager signs it with `core-client-issuer`.
+   The controller then writes the certificate to the Secret `<resource-name>-<index>`.
 6. `GET /api/v3/certificates/chain.pem` returns the leaf certificate and the CA.
-7. `GET https://app.<domain>/api/v3/users/me` with the client certificate returns the caller.
+7. `GET https://app.<domain>/api/v3/users/me` with the user certificate returns the caller.
 
 ## API
 
@@ -35,9 +36,9 @@ The body is `{"csr": "<PEM>"}`. A valid CSR has an ECDSA P-256 key, a valid sign
 `CN=<certificateCommonName>`, and one extension: a subjectAltName with the URI `<certificateUri>`.
 The limit is 8192 characters.
 
-## Client certificate authentication
+## User certificate authentication
 
-`app.<domain>` requires a client certificate signed by base's client CA. Traefik verifies it
+`app.<domain>` requires a user certificate signed by base's client CA. Traefik verifies it
 with the TLSOption `core-mtls` against the Secret `client-ca` in `traefik-system`.
 Base creates the CA and the Secret with every `issuer.type`. Server certificates come from `public-issuer`.
 
@@ -50,7 +51,7 @@ The IngressRoute `core-api-mtls` applies the middlewares in this order:
 2. `pass-client-cert` sets `X-Forwarded-Tls-Client-Cert` to the verified chain.
 3. `hsts` sets HSTS.
 
-The API reads the URI SAN from the leaf certificate and finds the User with that UID.
+The API reads the URI SAN from the leaf certificate and finds the User with that name.
 The API accepts the certificate only if its serial and fingerprint are in the accepted credentials,
 inside the validity window, and the User is not revoked. Otherwise the API returns `401`.
 `<domain>` does not ask for a client certificate. Enrollment browsers do not see a certificate prompt.
@@ -98,11 +99,12 @@ The API does not use OCSP. It checks the accepted credentials directly.
 ## Approval
 
 `approvedAt` authorizes the first certificate.
-`certificateApprovedAt` authorizes exactly one replacement. It must be later than the consumed approval.
+`certificateApprovedAt` authorizes exactly one renewal. It must be later than the consumed approval.
 Each approval signs one CSR. After that, the API refuses CSRs until a fresh approval.
 A fresh `certificateApprovedAt` withdraws the current certificate at once.
-Revoking or unapproving a User withdraws the certificate and deletes the CertificateRequest.
-Certificates do not renew.
+Revoking a User withdraws the certificate and deletes the CertificateRequest of the consumed approval.
+The Secrets stay.
+Approval is permanent: the admission webhook refuses an update that removes or changes `approvedAt`.
 
 ## Status
 
@@ -118,14 +120,37 @@ The `CertificateReady` condition reason associated with a `User` shows progress:
 | `Issued`                     | The certificate is verified and accepted.                           |
 | `InvalidCertificate`         | The signed certificate failed verification.                         |
 | `CertificateOutsideValidity` | The certificate is expired or not yet valid.                        |
-| `FreshApprovalRequired`      | The approval is consumed and the CertificateRequest is missing.     |
+| `FreshApprovalRequired`      | The approval is consumed and its CertificateRequest is missing.     |
 
 ## Identity
 
-The URI SAN is `urn:uuid:<User UID>`. Integrations use it as the identity.
-The CN is `<CORE_DEPLOYMENT>#<tag>`, for example `local-dev#1a2b3c4d`. The tag is the first eight
-hexadecimal digits of SHA-256 over the UID. The CN is a label designed to be short. Callsign changes
-keep the certificate. A new User UID needs a new certificate.
+The name of the User resource identifies the User (ADR 0002). The certificate does not contain the UID.
+The URI SAN is `urn:opendefence:user:<User name>`. Integrations use it as the identity.
+The CN is `<CORE_INSTANCE>#<User name>`, for example `local-dev#user-x7k2p`. The CN is only a label.
+Callsign changes keep the certificate. The client keeps its user certificate on the device.
+A restore gives the User a new UID, but the name stays.
+The controller builds the list of certificates again from the stored Secrets.
+Whether the instance accepts an old certificate after a restore is not decided yet.
+
+The CN must have at most 64 characters. `CORE_INSTANCE` thus has at most 53 characters.
+The admission webhook rejects a User name that makes the CN longer.
+
+## Certificate records
+
+Each user certificate has a name: the User name and an index, for example `matt-1` and `matt-2`.
+The CertificateRequest and the Secret of the certificate have that name.
+The controller does not delete them after a renewal.
+The next index is the highest index of the Secrets and the CertificateRequests of the User, plus 1.
+
+After cert-manager issues the certificate, the controller writes the Secret in `opendefence-client-certs`.
+The Secret has the type `Opaque`, the label `platform.opendefence.fi/user: <User name>`, and the key `tls.crt`.
+`tls.crt` contains only the certificate PEM. The Secret has no private key and no owner. It is immutable.
+
+`status.certificates` of the User lists all the certificates of the User: `name`, `serial`, `notBefore`, and `notAfter`.
+The list also contains the withdrawn certificates.
+The controller builds the list from the Secrets with the label of the User.
+A restore drops the status, and the controller then builds the list again from the Secrets.
+The OCSP responder and the API do not use the list to accept a certificate.
 
 ## Accepted credentials
 

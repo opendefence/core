@@ -20,7 +20,7 @@ import {
   type Group,
 } from "@/api/groups";
 import type { FromBelow } from "@/components/manage-groups";
-import { useRequireSuperadmin } from "@/hooks/auth/useRequireSuperadmin";
+import { useRequireAdmin } from "@/hooks/auth/useRequireAdmin";
 
 /** Roles an ancestor grants to every member of the selected group. */
 export interface Inherited {
@@ -31,7 +31,7 @@ export interface Inherited {
 export function useGroupManagement() {
   const { t } = useTranslation();
 
-  const { isLoading: userTypeLoading, allowed } = useRequireSuperadmin({
+  const { isLoading: userTypeLoading, allowed } = useRequireAdmin({
     noCallsign: "manageGroups.messages.noCallsign",
     forbidden: "manageGroups.forbidden",
   });

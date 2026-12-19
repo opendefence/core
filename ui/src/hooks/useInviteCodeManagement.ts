@@ -11,7 +11,7 @@ import {
   useSetInviteActive,
   type Invite,
 } from "@/api/invites";
-import { useRequireSuperadmin } from "@/hooks/auth/useRequireSuperadmin";
+import { useRequireAdmin } from "@/hooks/auth/useRequireAdmin";
 import { useWalkthrough } from "@/hooks/useWalkthrough";
 
 const POLL_MS = 10000;
@@ -24,7 +24,7 @@ export function useInviteCodeManagement() {
     callsign,
     isLoading: userTypeLoading,
     allowed,
-  } = useRequireSuperadmin({
+  } = useRequireAdmin({
     noCallsign: "addUsers.messages.noCallsignError",
     forbidden: "addUsers.messages.forbiddenError",
   });

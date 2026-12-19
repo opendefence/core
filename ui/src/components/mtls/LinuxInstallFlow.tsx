@@ -30,7 +30,7 @@ const MANAGER_URL = {
 interface LinuxInstallFlowProps {
   certName: string;
   password: string;
-  deployment: string;
+  instance: string;
   fileName: string;
   mtlsUrl: string;
   onDownload: () => void;
@@ -42,7 +42,7 @@ interface LinuxInstallFlowProps {
 export function LinuxInstallFlow({
   certName,
   password,
-  deployment,
+  instance,
   fileName,
   mtlsUrl,
   onDownload,
@@ -270,7 +270,7 @@ export function LinuxInstallFlow({
               <ChromeLinuxCertPicker
                 host={host}
                 certName={certName}
-                issuer={`${deployment} Intermediate CA`}
+                issuer={`${instance} Intermediate CA`}
               />
             )}
           </div>

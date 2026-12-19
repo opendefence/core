@@ -8,7 +8,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { EnrollmentLayout } from "@/components/enrollment/EnrollmentLayout";
 import { useEnrollmentResume } from "@/hooks/auth/useEnrollmentResume";
-import { useDeployment } from "@/api/health";
+import { useInstance } from "@/api/health";
 import { baseUrl, appUrl, isAppOrigin } from "@/lib/origins";
 
 interface LoginSearch {
@@ -35,7 +35,7 @@ export const Route = createFileRoute("/login")({
 
 function LoginPage() {
   const { t } = useTranslation();
-  const { domain } = useDeployment();
+  const { domain } = useInstance();
   const { code: urlCode, reason } = Route.useSearch();
   const resuming = useEnrollmentResume();
 

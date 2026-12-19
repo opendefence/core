@@ -5,17 +5,17 @@ import type { components } from "./schema";
 export type Role = components["schemas"]["RoleResponse"];
 
 /** A user as the role endpoints name them. */
-export type Member = components["schemas"]["UserSummary"];
+export type Holder = components["schemas"]["UserSummary"];
 
-/** Should match naming.SUPERADMIN_ROLE. */
-export const SUPERADMIN_ROLE = "superadmin";
+/** Should match naming.ADMIN_ROLE. */
+export const ADMIN_ROLE = "admin";
 
 /**
  * Whether the platform keeps the role. An integration owns a managed role, and
- * deleting superadmin would leave nobody able to administer the deployment.
+ * deleting admin would leave nobody able to administer the instance.
  */
 export function isProtected(role: Role): boolean {
-  return role.managed || role.name === SUPERADMIN_ROLE;
+  return role.managed || role.name === ADMIN_ROLE;
 }
 
 /** Roles the platform defines. */
@@ -38,11 +38,11 @@ export function useRoleId(name: string): string | undefined {
 }
 
 /** Users that hold the role directly. A group may grant it to more. */
-export function useRoleMembers(roleId: string | undefined) {
+export function useRoleHolders(roleId: string | undefined) {
   return useQuery({
-    queryKey: ["roles", roleId, "members"],
+    queryKey: ["roles", roleId, "holders"],
     queryFn: async () => {
-      const { data, error } = await api.GET("/api/v3/roles/{role_id}/members", {
+      const { data, error } = await api.GET("/api/v3/roles/{role_id}/holders", {
         params: { path: { role_id: roleId ?? "" } },
       });
       if (error) throw new Error("Failed to load the holders of the role");

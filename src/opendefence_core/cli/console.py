@@ -90,14 +90,14 @@ def _role_name(ctx: click.Context, param: click.Parameter, value: str) -> str:
 @api.command("invite")
 @click.option(
     "--role",
-    default=naming.SUPERADMIN_ROLE,
+    default=naming.ADMIN_ROLE,
     show_default=True,
     callback=_role_name,
     help="Name of the role the invite grants.",
 )
 @click.option("--display-name", default=None, help="Human-readable name, if the role has to be created.")
 def api_invite(role: str, display_name: str | None) -> None:
-    """Create a single-use invite for the first administrator and print its code."""
+    """Create a single-use invite for the first admin and print its code."""
     try:
         code = asyncio.run(create_admin_invite(role, display_name or role))
     except APIError as exc:
@@ -128,7 +128,7 @@ def controller_run() -> None:
     help="Repository root.",
 )
 def controller_render(check: bool, root: Path) -> None:
-    """Write the CRDs and the controller's deployment manifests from the controller code."""
+    """Write the CRDs and the controller manifests from the controller code."""
     if check:
         stale = render.stale_files(root)
         if stale:

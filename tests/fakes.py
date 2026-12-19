@@ -70,9 +70,25 @@ class FakeClient[T: Resource]:
         self.patches.append(operations)
         return updated
 
-    async def list(self, namespace: str | None = None, *, all_namespaces: bool = False) -> FakeList[T]:
+    async def create(self, body: T) -> T:
+        if _key(body) in self._objects:
+            raise ResourceConflict(f"{body.namespace}/{body.name} already exists")
+        self._objects[_key(body)] = body
+        return body
+
+    async def list(
+        self, namespace: str | None = None, *, all_namespaces: bool = False, label_selector: str | None = None
+    ) -> FakeList[T]:
+        """Objects matching an equality label selector such as `a=b,c=d`; the namespace is ignored."""
         _ = namespace, all_namespaces
-        return FakeList(list(self._objects.values()))
+        wanted: dict[str, str] = dict(term.split("=", 1) for term in (label_selector or "").split(",") if term)
+        return FakeList(
+            [
+                obj
+                for obj in self._objects.values()
+                if wanted.items() <= ((obj.metadata.labels or {}) if obj.metadata else {}).items()
+            ]
+        )
 
 
 class FakeCache[T: Resource]:

@@ -1,9 +1,8 @@
 """User certificate rules shared by the controller and the REST API."""
 
-import hashlib
 import json
+from collections.abc import Iterator
 from datetime import datetime
-from uuid import UUID
 
 from cryptography import x509
 from cryptography.exceptions import UnsupportedAlgorithm
@@ -14,6 +13,10 @@ from lib_opendefence_core.models.v1alpha1 import ACCEPTED_CREDENTIALS_ANNOTATION
 from opendefence_core.config import get_core_config
 
 APPROVAL_ANNOTATION = "platform.opendefence.fi/certificate-approval"
+USER_URI_PREFIX = "urn:opendefence:user:"
+"""The URI SAN of a user certificate is this prefix and the User name (ADR 0002)."""
+MAX_COMMON_NAME = 64
+"""RFC 5280 upper bound of the CN."""
 
 
 def wants_certificate(user: User) -> bool:
@@ -37,12 +40,10 @@ def approval_used(user: User) -> bool:
 
 
 def certificate_identity(user: User) -> tuple[str, str]:
-    """Use the canonical Kubernetes UID; callsign changes do not change identity."""
-    if user.metadata is None or user.metadata.uid is None:
-        raise ValueError(f"User {user.name} has no UID; only stored Users get certificates")
-    uid = str(UUID(user.metadata.uid))
-    tag = hashlib.sha256(uid.encode()).hexdigest()[:8]
-    return f"{get_core_config().deployment}#{tag}", f"urn:uuid:{uid}"
+    """The CN and the URI SAN of a user certificate: only the User name identifies the User (ADR 0002)."""
+    if not user.name:
+        raise ValueError("User has no name")
+    return f"{get_core_config().instance}#{user.name}", f"{USER_URI_PREFIX}{user.name}"
 
 
 def check_csr(pem: bytes, common_name: str, uri: str) -> x509.CertificateSigningRequest:
@@ -68,17 +69,26 @@ def check_csr(pem: bytes, common_name: str, uri: str) -> x509.CertificateSigning
     return csr
 
 
+def _valid_entries(user: User, at: datetime) -> Iterator[dict[str, str]]:
+    """The user's accepted credentials that are valid at `at`."""
+    if user.metadata is None:
+        return
+    record = json.loads((user.metadata.annotations or {}).get(ACCEPTED_CREDENTIALS_ANNOTATION, '{"accepted":[]}'))
+    for entry in record["accepted"]:
+        if datetime.fromisoformat(entry["notBefore"]) <= at < datetime.fromisoformat(entry["notAfter"]):
+            yield entry
+
+
 def accepted_entry(user: User, serial: int, at: datetime) -> dict[str, str] | None:
     """The user's accepted credential with this serial, if the user is not revoked and it is valid at `at`.
 
     Keyed by serial so an OCSP responder, which never sees the certificate, can use it too.
     """
-    if user.spec.revoked_at is not None or user.metadata is None:
+    if user.spec.revoked_at is not None:
         return None
-    record = json.loads((user.metadata.annotations or {}).get(ACCEPTED_CREDENTIALS_ANNOTATION, '{"accepted":[]}'))
-    for entry in record["accepted"]:
-        if entry["serial"] == format(serial, "x") and datetime.fromisoformat(
-            entry["notBefore"]
-        ) <= at < datetime.fromisoformat(entry["notAfter"]):
-            return entry
-    return None
+    return next((entry for entry in _valid_entries(user, at) if entry["serial"] == format(serial, "x")), None)
+
+
+def has_user_certificate(user: User, at: datetime) -> bool:
+    """Whether the user has an accepted user certificate that is valid at `at`."""
+    return next(_valid_entries(user, at), None) is not None

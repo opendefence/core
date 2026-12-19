@@ -1,9 +1,11 @@
-"""Admission webhooks: Group parent chains and deletes, Role deletes, User callsigns and deletes, Integration paths, ports and entries."""
+"""Admission webhooks: Group parent chains and deletes, Role deletes, User names, callsigns and deletes, Integration paths, ports and entries."""
 
+from datetime import UTC, datetime, timedelta
 from typing import cast
 
 import pytest
 from cloudcoil.admission import AdmissionDenied, AdmissionRequest
+from cloudcoil.apimachinery import Time
 from cloudcoil.resources import Resource
 
 from lib_opendefence_core.models.v1alpha1 import (
@@ -11,13 +13,14 @@ from lib_opendefence_core.models.v1alpha1 import (
     Integration,
     Role,
     User,
+    UserSync,
 )
 from lib_opendefence_core.models.v1alpha1.integration import (
     IntegrationHttpRoute,
+    IntegrationInfo,
+    IntegrationModuleFederation,
     IntegrationPort,
-    ProductInfo,
-    ProductModuleFederation,
-    ProductUi,
+    IntegrationUi,
 )
 from opendefence_core.k8s_controller.controllers.groups import validate_group
 from opendefence_core.k8s_controller.controllers.integrations import (
@@ -26,8 +29,20 @@ from opendefence_core.k8s_controller.controllers.integrations import (
     validate_integration_ports,
 )
 from opendefence_core.k8s_controller.controllers.roles import validate_role_delete
-from opendefence_core.k8s_controller.controllers.users import validate_user_callsign, validate_user_delete
-from tests.factories import make_binding, make_group, make_integration, make_invite, make_role, make_user
+from opendefence_core.k8s_controller.controllers.users import (
+    validate_user,
+    validate_user_delete,
+    validate_user_permanent,
+)
+from tests.factories import (
+    make_group,
+    make_integration,
+    make_invite,
+    make_role,
+    make_sync,
+    make_user,
+    uid,
+)
 from tests.fakes import FakeAdmissionRequest
 
 
@@ -43,8 +58,111 @@ async def _validate_user_delete(request: FakeAdmissionRequest[User]) -> None:
     await validate_user_delete(cast(AdmissionRequest[User], request))
 
 
-async def _validate_user_callsign(request: FakeAdmissionRequest[User]) -> None:
-    await validate_user_callsign(cast(AdmissionRequest[User], request))
+async def _validate_user(request: FakeAdmissionRequest[User]) -> None:
+    await validate_user(cast(AdmissionRequest[User], request))
+
+
+async def _validate_user_permanent(request: FakeAdmissionRequest[User]) -> None:
+    await validate_user_permanent(cast(AdmissionRequest[User], request))
+
+
+_REVOKED = datetime(2026, 1, 1, tzinfo=UTC)
+
+
+async def test_user_update_cannot_remove_revoked_at() -> None:
+    """Revoked is permanent: an update cannot clear revokedAt."""
+    with pytest.raises(AdmissionDenied) as raised:
+        await _validate_user_permanent(
+            FakeAdmissionRequest(
+                operation="UPDATE",
+                old_resource=make_user("user-1", revoked_at=_REVOKED),
+                resource=make_user("user-1"),
+            )
+        )
+    assert raised.value.reason == "RevokedIsPermanent"
+
+
+async def test_user_update_cannot_change_revoked_at() -> None:
+    """An update cannot move revokedAt to another time."""
+    with pytest.raises(AdmissionDenied) as raised:
+        await _validate_user_permanent(
+            FakeAdmissionRequest(
+                operation="UPDATE",
+                old_resource=make_user("user-1", revoked_at=_REVOKED),
+                resource=make_user("user-1", revoked_at=_REVOKED + timedelta(seconds=1)),
+            )
+        )
+    assert raised.value.reason == "RevokedIsPermanent"
+
+
+async def test_user_update_keeps_revoked_at() -> None:
+    """A revoked user can change other fields while revokedAt stays."""
+    await _validate_user_permanent(
+        FakeAdmissionRequest(
+            operation="UPDATE",
+            old_resource=make_user("user-1", callsign="bob", revoked_at=_REVOKED),
+            resource=make_user("user-1", callsign="rob", revoked_at=_REVOKED),
+        )
+    )
+
+
+async def test_user_update_sets_revoked_at() -> None:
+    """An update can revoke an active user."""
+    await _validate_user_permanent(
+        FakeAdmissionRequest(
+            operation="UPDATE",
+            old_resource=make_user("user-1"),
+            resource=make_user("user-1", revoked_at=_REVOKED),
+        )
+    )
+
+
+async def test_user_update_cannot_remove_approved_at() -> None:
+    """Approval is permanent: an update cannot clear approvedAt."""
+    with pytest.raises(AdmissionDenied) as raised:
+        await _validate_user_permanent(
+            FakeAdmissionRequest(
+                operation="UPDATE",
+                old_resource=make_user("user-1", approved_at=_REVOKED),
+                resource=make_user("user-1"),
+            )
+        )
+    assert raised.value.reason == "ApprovalIsPermanent"
+
+
+async def test_user_update_cannot_change_approved_at() -> None:
+    """An update cannot move approvedAt to another time."""
+    with pytest.raises(AdmissionDenied) as raised:
+        await _validate_user_permanent(
+            FakeAdmissionRequest(
+                operation="UPDATE",
+                old_resource=make_user("user-1", approved_at=_REVOKED),
+                resource=make_user("user-1", approved_at=_REVOKED + timedelta(seconds=1)),
+            )
+        )
+    assert raised.value.reason == "ApprovalIsPermanent"
+
+
+async def test_user_update_sets_approved_at() -> None:
+    """The first approval passes."""
+    await _validate_user_permanent(
+        FakeAdmissionRequest(
+            operation="UPDATE",
+            old_resource=make_user("user-1"),
+            resource=make_user("user-1", approved_at=_REVOKED),
+        )
+    )
+
+
+async def test_user_update_keeps_approved_at() -> None:
+    """An approved user can change other fields while approvedAt stays."""
+    await _validate_user_permanent(
+        FakeAdmissionRequest(
+            operation="UPDATE",
+            old_resource=make_user("user-1", callsign="bob", approved_at=_REVOKED),
+            resource=make_user("user-1", callsign="rob", approved_at=_REVOKED),
+        )
+    )
 
 
 async def test_validate_group_allows_acyclic_parent() -> None:
@@ -184,14 +302,62 @@ async def test_validate_role_delete_rejects_role_while_named(holder: Resource, l
 
 
 async def test_validate_role_delete_allows_integration_role_while_named() -> None:
-    """An Integration-owned Role can be deleted while it is still named."""
+    """An Integration role that no Integration defines can be deleted while it is still named."""
+    await _validate_role_delete(
+        FakeAdmissionRequest(
+            operation="DELETE",
+            old_resource=make_role("medic", owner="tak"),
+            objects=[make_user("user-1", roles=["medic"])],
+        )
+    )
+
+
+async def test_integration_role_delete_refused_while_defined() -> None:
+    """A direct delete of an Integration role fails while its Integration still lists it."""
     request = FakeAdmissionRequest(
         operation="DELETE",
         old_resource=make_role("medic", owner="tak"),
-        objects=[make_user("user-1", roles=["medic"])],
+        objects=[make_integration("tak", roles=["medic"])],
     )
-    await _validate_role_delete(request)
-    assert request.client_calls == 0
+    with pytest.raises(AdmissionDenied) as raised:
+        await _validate_role_delete(request)
+    assert raised.value.reason == "DefinedByIntegration"
+
+
+async def test_integration_role_delete_allowed_when_integration_gone() -> None:
+    """Background garbage collection deletes the Role after its Integration."""
+    await _validate_role_delete(FakeAdmissionRequest(operation="DELETE", old_resource=make_role("medic", owner="tak")))
+
+
+async def test_integration_role_delete_allowed_when_integration_deleting() -> None:
+    """Foreground garbage collection deletes the Role while the Integration has a deletionTimestamp."""
+    integration = make_integration("tak", roles=["medic"])
+    assert integration.metadata
+    integration.metadata.deletion_timestamp = Time(datetime.now(UTC))
+    await _validate_role_delete(
+        FakeAdmissionRequest(operation="DELETE", old_resource=make_role("medic", owner="tak"), objects=[integration])
+    )
+
+
+async def test_integration_role_delete_allowed_when_owner_uid_differs() -> None:
+    """A Role of an older Integration with the same name is not defined by the new Integration."""
+    integration = make_integration("tak", roles=["medic"])
+    assert integration.metadata
+    integration.metadata.uid = uid("tak-new")
+    await _validate_role_delete(
+        FakeAdmissionRequest(operation="DELETE", old_resource=make_role("medic", owner="tak"), objects=[integration])
+    )
+
+
+async def test_integration_role_delete_allowed_when_no_longer_defined() -> None:
+    """The Integration controller deletes a Role that the Integration no longer lists."""
+    await _validate_role_delete(
+        FakeAdmissionRequest(
+            operation="DELETE",
+            old_resource=make_role("medic", owner="tak"),
+            objects=[make_integration("tak", roles=["pilot"])],
+        )
+    )
 
 
 async def test_validate_role_delete_allows_role_nothing_names() -> None:
@@ -202,40 +368,49 @@ async def test_validate_role_delete_allows_role_nothing_names() -> None:
     )
 
 
+async def test_validate_user_name_fits_the_certificate_common_name() -> None:
+    """The CN local-dev#<name> of the user certificate must fit in 64 characters."""
+    longest = "x" * (64 - len("local-dev#"))
+    await _validate_user(FakeAdmissionRequest(resource=make_user(longest)))
+    with pytest.raises(AdmissionDenied, match="64") as raised:
+        await _validate_user(FakeAdmissionRequest(resource=make_user(f"{longest}x")))
+    assert raised.value.reason == "NameTooLong"
+
+
 async def test_validate_user_callsign_allows_a_free_callsign() -> None:
     """A callsign no other user holds is admitted."""
     request = FakeAdmissionRequest(
         resource=make_user("user-1", callsign="bob"),
         objects=[make_user("user-2", callsign="charlie")],
     )
-    await _validate_user_callsign(request)
+    await _validate_user(request)
 
 
 async def test_validate_user_callsign_allows_keeping_its_own_callsign() -> None:
     """Updating a user does not collide with the callsign it already holds."""
     user = make_user("user-1", callsign="bob")
-    await _validate_user_callsign(FakeAdmissionRequest(operation="UPDATE", resource=user, objects=[user]))
+    await _validate_user(FakeAdmissionRequest(operation="UPDATE", resource=user, objects=[user]))
 
 
 async def test_validate_user_callsign_skips_updates_that_keep_the_callsign() -> None:
     """Approve, revoke and role writes do not pay for a scan of every user."""
     user = make_user("user-1", callsign="bob")
     request = FakeAdmissionRequest(operation="UPDATE", resource=user, old_resource=user, objects=[user])
-    await _validate_user_callsign(request)
+    await _validate_user(request)
     assert request.client_calls == 0
 
 
 async def test_validate_user_callsign_ignores_empty_request() -> None:
     """A request carrying no object is ignored."""
     request = FakeAdmissionRequest[User]()
-    await _validate_user_callsign(request)
+    await _validate_user(request)
     assert request.client_calls == 0
 
 
 async def test_validate_user_callsign_rejects_a_taken_callsign() -> None:
     """Two users cannot hold one callsign, whatever they are named."""
     with pytest.raises(AdmissionDenied) as raised:
-        await _validate_user_callsign(
+        await _validate_user(
             FakeAdmissionRequest(
                 resource=make_user("user-2", callsign="bob"),
                 objects=[make_user("user-1", callsign="bob")],
@@ -248,7 +423,7 @@ async def test_validate_user_callsign_rejects_a_taken_callsign() -> None:
 async def test_validate_user_callsign_rejects_a_callsign_taken_in_another_case() -> None:
     """Callsigns are compared folded, so case alone cannot make a second user."""
     with pytest.raises(AdmissionDenied) as raised:
-        await _validate_user_callsign(
+        await _validate_user(
             FakeAdmissionRequest(
                 resource=make_user("user-2", callsign="Bob"),
                 objects=[make_user("user-1", callsign="bob")],
@@ -267,7 +442,7 @@ async def test_validate_user_callsign_skips_updates_that_only_change_case() -> N
         old_resource=make_user("user-1", callsign="bob"),
         objects=[user],
     )
-    await _validate_user_callsign(request)
+    await _validate_user(request)
     assert request.client_calls == 0
 
 
@@ -281,20 +456,32 @@ async def test_validate_user_callsign_rejects_a_rename_onto_a_taken_callsign() -
         objects=[make_user("user-1", callsign="bob")],
     )
     with pytest.raises(AdmissionDenied) as raised:
-        await _validate_user_callsign(request)
+        await _validate_user(request)
     assert raised.value.reason == "CallsignTaken"
 
 
-async def test_validate_user_delete_allows_user_nothing_names() -> None:
-    """A User with no UserBindings that manages no Group may be deleted."""
-    others = [make_binding("charlie", user="charlie"), make_group("ops", managers=["charlie"])]
-    request = FakeAdmissionRequest(operation="DELETE", old_resource=make_user("bob"), objects=others)
-    await _validate_user_delete(request)
-    assert request.client_calls == 2
+@pytest.mark.parametrize(
+    ("user", "reason"),
+    [
+        (make_user("bob", approved_at=_REVOKED), "Approved"),
+        (make_user("bob", revoked_at=_REVOKED), "Revoked"),
+    ],
+)
+async def test_user_delete_refused_once_approved_or_revoked(user: User, reason: str) -> None:
+    """A name must not go to another person later, so only a never-approved User can be deleted."""
+    with pytest.raises(AdmissionDenied) as raised:
+        await _validate_user_delete(FakeAdmissionRequest(operation="DELETE", old_resource=user))
+    assert raised.value.reason == reason
+
+
+async def test_user_delete_allowed_when_never_approved() -> None:
+    """A never-approved User that manages no Group may be deleted."""
+    others = [make_group("ops", managers=["charlie"])]
+    await _validate_user_delete(FakeAdmissionRequest(operation="DELETE", old_resource=make_user("bob"), objects=others))
 
 
 async def test_validate_user_delete_rejects_group_manager() -> None:
-    """A User that a Group names in assignedManagers cannot be deleted."""
+    """A never-approved User that a Group names in assignedManagers cannot be deleted."""
     managed = [make_group("ops", managers=["bob"]), make_group("eng", managers=["bob", "charlie"])]
     with pytest.raises(AdmissionDenied) as raised:
         await _validate_user_delete(
@@ -304,30 +491,26 @@ async def test_validate_user_delete_rejects_group_manager() -> None:
     assert str(raised.value) == "User is still named by: Group/eng, Group/ops"
 
 
-async def test_validate_user_delete_ignores_empty_delete() -> None:
-    """DELETE-style requests with no object or name are ignored."""
-    request = FakeAdmissionRequest[User](operation="DELETE")
-    await _validate_user_delete(request)
-    assert request.client_calls == 0
+async def test_user_delete_ignores_empty_delete() -> None:
+    """A DELETE request without an old object is ignored."""
+    await _validate_user_delete(FakeAdmissionRequest[User](operation="DELETE"))
 
 
-async def test_validate_user_delete_rejects_user_with_bindings() -> None:
-    """A User named by any UserBinding cannot be deleted."""
-    bindings = [make_binding("bob", user="bob", namespace="taky"), make_binding("bob", user="bob", namespace="radio")]
-    with pytest.raises(AdmissionDenied) as raised:
-        await _validate_user_delete(
-            FakeAdmissionRequest(operation="DELETE", old_resource=make_user("bob"), objects=bindings)
-        )
-    assert raised.value.reason == "StillReferenced"
-    assert str(raised.value) == "User is still named by: UserBinding/radio/bob, UserBinding/taky/bob"
+async def test_sync_does_not_block_user_delete() -> None:
+    """A UserSync that names a never-approved User does not block its deletion."""
+    syncs = [
+        make_sync(UserSync, "bob", synced=True, synced_generation=1, namespace=namespace)
+        for namespace in ("tak", "radio")
+    ]
+    await _validate_user_delete(FakeAdmissionRequest(operation="DELETE", old_resource=make_user("bob"), objects=syncs))
 
 
 def _with_routes(name: str, *routes: tuple[str, str]) -> Integration:
-    """Integration with one route to a made-up Service for each host and path."""
+    """Integration with one route to a made-up Service for each domain and path."""
     integration = make_integration(name)
     integration.spec.network.ingress.http_routes = [
-        IntegrationHttpRoute.model_validate({"host": host, "path": path, "service": "workload", "port": 8080})
-        for host, path in routes
+        IntegrationHttpRoute.model_validate({"domain": domain, "path": path, "service": "workload", "port": 8080})
+        for domain, path in routes
     ]
     return integration
 
@@ -362,7 +545,7 @@ async def test_integration_cannot_take_reserved_paths(path: str) -> None:
 
 @pytest.mark.parametrize("path", ["/_other/media", "/_other/media/files", "/_other"])
 async def test_integration_cannot_take_a_path_that_overlaps_another(path: str) -> None:
-    """A path that is equal to, below, or above another integration's path on the same host is refused."""
+    """A path that is equal to, below, or above another integration's path on the same domain is refused."""
     other = _with_routes("other", ("Public", "/_other/media"))
     with pytest.raises(AdmissionDenied) as raised:
         await _validate_integration_paths(
@@ -510,8 +693,8 @@ async def test_integration_update_that_keeps_its_ports_is_not_checked() -> None:
 
 def _with_entry(name: str, entry: str) -> Integration:
     integration = make_integration(name)
-    integration.spec.product_info = ProductInfo(
-        ui=ProductUi(type="ModuleFederation", module_federation=ProductModuleFederation(remote_entry=entry)),
+    integration.spec.info = IntegrationInfo(
+        ui=IntegrationUi(type="ModuleFederation", module_federation=IntegrationModuleFederation(remote_entry=entry)),
     )
     return integration
 
@@ -541,14 +724,14 @@ async def test_integration_may_name_an_entry_below_its_own_prefix() -> None:
     ],
 )
 async def test_integration_cannot_name_an_entry_outside_its_prefix(entry: str) -> None:
-    """Another prefix, another host, and a path that climbs out are refused."""
+    """Another prefix, another domain, and a path that climbs out are refused."""
     with pytest.raises(AdmissionDenied) as raised:
         await _validate_integration_entry(FakeAdmissionRequest(resource=_with_entry("example", entry)))
     assert raised.value.reason == "EntryOutsideIntegration"
 
 
 async def test_integration_update_that_keeps_its_entry_is_not_checked() -> None:
-    """A write that leaves the product info alone passes, so an older Integration can still be deleted."""
+    """A write that leaves `info` alone passes, so an older Integration can still be deleted."""
     current = _with_entry("example", "/app/example/entry.js")
     await _validate_integration_entry(
         FakeAdmissionRequest(operation="UPDATE", resource=current, old_resource=current.model_copy(deep=True))

@@ -30,6 +30,7 @@ class UserResponse(ApiModel):
     id: str
     callsign: str
     state: UserState
+    approved: bool
     roles: list[RoleRef]
     effective_roles: list[RoleRef]
 
@@ -40,6 +41,7 @@ class UserResponse(ApiModel):
             id=id_of(user),
             callsign=user.spec.callsign,
             state=state_of(user),
+            approved=user.spec.approved_at is not None,
             roles=RoleRef.resolve(user.spec.assigned_roles, roles),
             effective_roles=RoleRef.resolve(user.status.effective_roles if user.status else [], roles),
         )

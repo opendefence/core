@@ -110,12 +110,12 @@ export function UserRolesInfoDialog({
         <div className="space-y-4 py-4">
           <div className="space-y-2">
             <h4 className="font-semibold text-sm text-foreground">
-              {t("common.admin", "Administrator")}
+              {t("common.admin", "Admin")}
             </h4>
             <p className="text-sm text-muted-foreground">
               {t(
                 "manageUsers.infoModal.adminDesc",
-                "Administrators have access to management tools and can manage users.",
+                "Admins have access to management tools and can manage users.",
               )}
             </p>
           </div>

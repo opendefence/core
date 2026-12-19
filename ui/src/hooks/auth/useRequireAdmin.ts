@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useUserType } from "@/hooks/auth/useUserType";
-import { useDeployment } from "@/api/health";
+import { useInstance } from "@/api/health";
 import { appUrl, isAppOrigin } from "@/lib/origins";
 
 interface Messages {
@@ -13,14 +13,14 @@ interface Messages {
 }
 
 /** Send anyone who may not be on an admin page away, and say whether to render it. */
-export function useRequireSuperadmin(messages: Messages) {
+export function useRequireAdmin(messages: Messages) {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { userType, isLoading, callsign } = useUserType();
-  const { domain } = useDeployment();
+  const { domain } = useInstance();
   const { pathname } = useLocation();
   const { noCallsign, forbidden } = messages;
-  // Admin routes answer only to a client certificate, which app.* alone presents.
+  // Admin routes answer only to a user certificate, which app.* alone presents.
   const elsewhere = !isAppOrigin();
 
   // Exclusive: a visitor with no session is sent to login, not told they lack a role.
@@ -33,7 +33,7 @@ export function useRequireSuperadmin(messages: Messages) {
     if (!callsign) {
       toast.error(t(noCallsign));
       navigate({ to: "/login" });
-    } else if (userType !== "superadmin") {
+    } else if (userType !== "admin") {
       toast.error(t(forbidden));
       navigate({ to: "/" });
     }
@@ -54,6 +54,6 @@ export function useRequireSuperadmin(messages: Messages) {
   return {
     callsign,
     isLoading: isLoading || elsewhere,
-    allowed: userType === "superadmin",
+    allowed: userType === "admin",
   };
 }

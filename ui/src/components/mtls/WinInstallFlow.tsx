@@ -36,7 +36,7 @@ const FF_CERT_MANAGER = "chrome://pippki/content/certManager.xhtml";
 interface WinInstallFlowProps {
   certName: string;
   password: string;
-  deployment: string;
+  instance: string;
   fileName: string;
   mtlsUrl: string;
   onDownload: () => void;
@@ -48,7 +48,7 @@ interface WinInstallFlowProps {
 export function WinInstallFlow({
   certName,
   password,
-  deployment,
+  instance,
   fileName,
   mtlsUrl,
   onDownload,
@@ -404,7 +404,7 @@ export function WinInstallFlow({
                 <WinCertPicker
                   host={host}
                   certName={certName}
-                  issuer={`${deployment} Intermediate CA`}
+                  issuer={`${instance} Intermediate CA`}
                 />
               )}
             </div>

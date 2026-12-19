@@ -4,7 +4,7 @@ import type { paths } from "./schema";
 import { isAppOrigin } from "@/lib/origins";
 import { readToken } from "./token";
 
-// app.* authenticates by client certificate
+// app.* authenticates by user certificate
 const authorization: Middleware = {
   onRequest({ request }) {
     const token = isAppOrigin() ? null : readToken();
