@@ -12,6 +12,8 @@ from lib_opendefence_core.models.v1alpha1.group import Group, GroupSpec, GroupSt
 from lib_opendefence_core.models.v1alpha1.integration import (
     HEALTHY_CONDITION,
     Integration,
+    IntegrationOidc,
+    IntegrationRedirectUri,
     IntegrationRole,
     IntegrationSpec,
     IntegrationStatus,
@@ -56,6 +58,8 @@ __all__ = [
     "GroupSync",
     "GroupSyncSpec",
     "Integration",
+    "IntegrationOidc",
+    "IntegrationRedirectUri",
     "IntegrationRole",
     "IntegrationSpec",
     "IntegrationStatus",

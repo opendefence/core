@@ -803,6 +803,73 @@ spec:
                     type: object
                 title: IntegrationNetwork
                 type: object
+              oidc:
+                description: 'OpenID Connect: the Integration is the OpenID Provider,
+                  or a client of it.'
+                properties:
+                  provider:
+                    default: false
+                    description: The Integration is the OpenID Provider. Then the
+                      other fields must be empty.
+                    title: Provider
+                    type: boolean
+                  redirectUris:
+                    description: Redirect URIs of the client. A client needs at least
+                      one.
+                    items:
+                      description: One redirect URI of an OpenID Connect client, on
+                        a domain of the platform.
+                      properties:
+                        domain:
+                          description: App is app.<domain>. Public is <domain>.
+                          enum:
+                          - App
+                          - Public
+                          title: Domain
+                          type: string
+                        path:
+                          description: Path below one of the httpRoutes of the Integration
+                            on the same domain.
+                          maxLength: 256
+                          pattern: ^/[A-Za-z0-9._~/-]*$
+                          title: Path
+                          type: string
+                      required:
+                      - domain
+                      - path
+                      title: IntegrationRedirectUri
+                      type: object
+                    title: Redirecturis
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - domain
+                    - path
+                    x-kubernetes-list-type: map
+                  scopes:
+                    description: Scopes that the client can get in addition to openid
+                      and profile.
+                    items:
+                      description: Scope beyond openid and profile.
+                      enum:
+                      - groups
+                      - roles
+                      type: string
+                    title: Scopes
+                    type: array
+                    x-kubernetes-list-type: set
+                  configMapName:
+                    maxLength: 63
+                    pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                    type: string
+                    default: null
+                    description: ConfigMap in the integration namespace that the provider
+                      writes issuer and clientId into. A client needs it.
+                    title: Configmapname
+                    nullable: true
+                title: IntegrationOidc
+                type: object
+                default: null
+                nullable: true
             required:
             - displayName
             - version

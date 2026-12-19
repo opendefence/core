@@ -214,6 +214,49 @@ class IntegrationNetwork(BaseModel):
     )
 
 
+class IntegrationRedirectUri(BaseModel):
+    """One redirect URI of an OpenID Connect client, on a domain of the platform."""
+
+    domain: Literal["App", "Public"] = Field(
+        description="App is app.<domain>. Public is <domain>.",
+    )
+    path: str = Field(
+        max_length=256,
+        pattern=ROUTE_PATH_PATTERN,
+        description="Path below one of the httpRoutes of the Integration on the same domain.",
+    )
+
+
+class IntegrationOidc(BaseModel):
+    """OpenID Connect: the Integration is the OpenID Provider, or a client of it."""
+
+    provider: bool = Field(
+        default=False,
+        description="The Integration is the OpenID Provider. Then the other fields must be empty.",
+    )
+    redirect_uris: Annotated[list[IntegrationRedirectUri], ListType("map", keys=("domain", "path"))] = Field(
+        default_factory=list,
+        alias="redirectUris",
+        description="Redirect URIs of the client. A client needs at least one.",
+    )
+    scopes: Annotated[
+        list[Annotated[Literal["groups", "roles"], Field(description="Scope beyond openid and profile.")]],
+        ListType("set"),
+    ] = Field(
+        default_factory=list,
+        description="Scopes that the client can get in addition to openid and profile.",
+    )
+    # A DNS-1123 label, the same rule as for a Role name
+    config_map_name: str | None = Field(
+        default=None,
+        alias="configMapName",
+        max_length=63,
+        pattern=ROLE_NAME_PATTERN,
+        description="ConfigMap in the integration namespace that the provider writes issuer and clientId into. "
+        "A client needs it.",
+    )
+
+
 class IntegrationSpec(BaseModel):
     """Desired identity, `info`, roles, and network access of an integration."""
 
@@ -243,6 +286,10 @@ class IntegrationSpec(BaseModel):
     network: IntegrationNetwork = Field(
         default_factory=IntegrationNetwork,
         description="Network access the integration needs.",
+    )
+    oidc: IntegrationOidc | None = Field(
+        default=None,
+        description="OpenID Connect: the Integration is the OpenID Provider, or a client of it.",
     )
 
 

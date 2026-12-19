@@ -23,7 +23,7 @@ from lib_opendefence_core.models.v1alpha1 import (
     User,
     UserSync,
 )
-from lib_opendefence_core.models.v1alpha1.integration import IntegrationHttpRoute, IntegrationPort
+from lib_opendefence_core.models.v1alpha1.integration import IntegrationHttpRoute, IntegrationOidc, IntegrationPort
 from lib_opendefence_core.models.v1alpha1.sync import sync_state
 from tests.factories import make_sync
 
@@ -278,6 +278,25 @@ def test_integration_port_needs_a_public_port() -> None:
         with pytest.raises(ValidationError):
             IntegrationPort.model_validate(refused)
     assert IntegrationPort.model_validate({**port, "publicPort": 5000}).public_port == 5000
+
+
+@pytest.mark.parametrize(
+    ("oidc", "accepted"),
+    [
+        ({"provider": True}, True),
+        ({"redirectUris": [{"domain": "App", "path": "/cb"}], "scopes": ["groups"], "configMapName": "x-oidc"}, True),
+        ({"scopes": ["email"]}, False),
+        ({"redirectUris": [{"domain": "App", "path": "^/cb"}]}, False),
+        ({"configMapName": "Not_A_Name"}, False),
+    ],
+)
+def test_oidc_fields_are_checked_in_the_schema(oidc: dict[str, Any], accepted: bool) -> None:
+    """Unknown scopes, regex redirect paths, and invalid ConfigMap names are refused. Admission checks the rest."""
+    if accepted:
+        assert IntegrationOidc.model_validate(oidc)
+    else:
+        with pytest.raises(ValidationError):
+            IntegrationOidc.model_validate(oidc)
 
 
 def test_sync_state_is_pending_while_the_synced_condition_is_unknown() -> None:
