@@ -23,7 +23,7 @@ from lib_opendefence_core.models.v1alpha1 import (
     User,
     UserSync,
 )
-from lib_opendefence_core.models.v1alpha1.integration import IntegrationHttpRoute, IntegrationPort
+from lib_opendefence_core.models.v1alpha1.integration import IntegrationHttpRoute, IntegrationOidc, IntegrationPort
 from lib_opendefence_core.models.v1alpha1.sync import sync_state
 from tests.factories import make_sync
 
@@ -278,6 +278,27 @@ def test_integration_port_needs_a_public_port() -> None:
         with pytest.raises(ValidationError):
             IntegrationPort.model_validate(refused)
     assert IntegrationPort.model_validate({**port, "publicPort": 5000}).public_port == 5000
+
+
+@pytest.mark.parametrize(
+    ("change", "accepted"),
+    [
+        ({}, True),
+        ({"redirectUris": []}, False),
+        ({"secretName": None}, False),
+        ({"secretName": "Not_A_Name"}, False),  # pragma: allowlist secret
+        ({"redirectUris": [{"domain": "App", "path": "^/cb"}]}, False),
+        ({"redirectUris": [{"domain": "App", "path": "/cb?next=/"}]}, False),
+    ],
+)
+def test_oidc_needs_a_secret_name_and_plain_redirect_paths(change: dict[str, Any], accepted: bool) -> None:
+    """A client with no redirect URI, no or an invalid Secret name, or a redirect path with a regex or a query is refused."""
+    client = {"secretName": "x-oidc", "redirectUris": [{"domain": "App", "path": "/cb"}]}  # pragma: allowlist secret
+    if accepted:
+        assert IntegrationOidc.model_validate(client | change)
+    else:
+        with pytest.raises(ValidationError):
+            IntegrationOidc.model_validate(client | change)
 
 
 def test_sync_state_is_pending_while_the_synced_condition_is_unknown() -> None:
