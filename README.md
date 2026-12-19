@@ -248,6 +248,10 @@ It is `True` when each Sync is synced, and when there is no Sync.
 A Sync never blocks a deletion.
 The integration sees the deletion, does its clean-up, and then removes its Sync.
 
+An integration can also handle other Integrations. For each one, it writes an `IntegrationSync` with `spec.integrationRef`.
+The OpenID Provider writes one for each of its clients.
+Core writes nothing on the Integration that the Sync names. The API shows the writer as `degraded` while the Sync is `Failed`.
+
 Accepted limit: a Group change changes the effective Roles of its Users, but not their generation.
 A UserSync does not show that change.
 

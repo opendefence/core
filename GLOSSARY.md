@@ -36,7 +36,7 @@ The domain of an instance that accepts only a caller with a valid user certifica
 _Avoid_: App host
 
 **Platform resource (CRD)**:
-A User, Group, Role, Invite, Integration, UserSync, GroupSync, or RoleSync. "CRD" in this project means a platform resource.
+A User, Group, Role, Invite, Integration, UserSync, GroupSync, RoleSync, or IntegrationSync. "CRD" in this project means a platform resource.
 _Avoid_: Object, resource (alone)
 
 ### Users and access
@@ -120,7 +120,7 @@ A Role that an Integration defines in its Integration resource. Core does not de
 _Avoid_: Extra role
 
 **Sync**:
-An Integration's report on one User, Group, or Role that it chose to handle: a UserSync, GroupSync, or RoleSync. It tells if the work was successful, and it grants nothing.
+An Integration's report on one User, Group, Role, or other Integration that it chose to handle: a UserSync, GroupSync, RoleSync, or IntegrationSync. It tells if the work was successful, and it grants nothing.
 _Avoid_: Binding, UserBinding
 
 **Synced**:
