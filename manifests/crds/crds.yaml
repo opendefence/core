@@ -443,8 +443,8 @@ spec:
               syncedGeneration:
                 type: integer
                 default: null
-                description: The metadata.generation of the User, Group, or Role that
-                  the Integration handled.
+                description: The metadata.generation of the resource that the Integration
+                  handled.
                 title: Syncedgeneration
                 nullable: true
             title: SyncStatus
@@ -969,6 +969,154 @@ spec:
 apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
+  name: integrationsyncs.platform.opendefence.fi
+spec:
+  group: platform.opendefence.fi
+  scope: Namespaced
+  names:
+    plural: integrationsyncs
+    singular: integrationsync
+    kind: IntegrationSync
+    listKind: IntegrationSyncList
+    shortNames:
+    - odis
+    categories:
+    - opendefence
+  versions:
+  - name: v1alpha1
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        description: 'An Integration''s report on one other Integration that it chose
+          to handle. It grants nothing.
+
+
+          The OpenID Provider writes one for each of its clients.'
+        properties:
+          apiVersion:
+            type: string
+          kind:
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: The Integration that this Integration handles.
+            properties:
+              integrationRef:
+                description: Reference to the Integration that this Integration handles.
+                properties:
+                  name:
+                    description: Kubernetes resource name of the referenced platform
+                      resource.
+                    minLength: 1
+                    title: Name
+                    type: string
+                required:
+                - name
+                title: ObjectRef
+                type: object
+            required:
+            - integrationRef
+            title: IntegrationSyncSpec
+            type: object
+          status:
+            description: The state that the Integration reports.
+            properties:
+              conditions:
+                description: Conditions describing the resource's current reconciliation
+                  state.
+                items:
+                  description: Kubernetes condition with descriptions for generated
+                    CRD schemas.
+                  properties:
+                    lastTransitionTime:
+                      format: date-time
+                      title: Time
+                      type: string
+                      description: RFC 3339 timestamp when the condition last changed
+                        status.
+                    message:
+                      description: Human-readable details about the condition's current
+                        state.
+                      title: Message
+                      type: string
+                    observedGeneration:
+                      type: integer
+                      default: null
+                      description: Resource generation used to determine the condition.
+                      title: Observedgeneration
+                      nullable: true
+                    reason:
+                      description: Machine-readable reason for the condition's current
+                        state.
+                      title: Reason
+                      type: string
+                    status:
+                      description: Whether the condition is True, False, or Unknown.
+                      enum:
+                      - 'True'
+                      - 'False'
+                      - Unknown
+                      title: Status
+                      type: string
+                    type:
+                      description: Machine-readable type identifying the condition.
+                      title: Type
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  title: PlatformCondition
+                  type: object
+                title: Conditions
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              observedGeneration:
+                type: integer
+                default: null
+                description: Most recent metadata.generation observed by the controller.
+                title: Observedgeneration
+                nullable: true
+              syncedGeneration:
+                type: integer
+                default: null
+                description: The metadata.generation of the resource that the Integration
+                  handled.
+                title: Syncedgeneration
+                nullable: true
+            title: SyncStatus
+            type: object
+            default: null
+            nullable: true
+        required:
+        - spec
+        title: IntegrationSync
+        type: object
+    subresources:
+      status: {}
+    additionalPrinterColumns:
+    - name: Integration
+      priority: 0
+      type: string
+      jsonPath: .spec.integrationRef.name
+    - name: Synced
+      priority: 0
+      type: string
+      jsonPath: .status.conditions[?(@.type=="Synced")].status
+    - name: Age
+      type: date
+      priority: 0
+      jsonPath: .metadata.creationTimestamp
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
   name: invites.platform.opendefence.fi
 spec:
   group: platform.opendefence.fi
@@ -1471,8 +1619,8 @@ spec:
               syncedGeneration:
                 type: integer
                 default: null
-                description: The metadata.generation of the User, Group, or Role that
-                  the Integration handled.
+                description: The metadata.generation of the resource that the Integration
+                  handled.
                 title: Syncedgeneration
                 nullable: true
             title: SyncStatus
@@ -1992,8 +2140,8 @@ spec:
               syncedGeneration:
                 type: integer
                 default: null
-                description: The metadata.generation of the User, Group, or Role that
-                  the Integration handled.
+                description: The metadata.generation of the resource that the Integration
+                  handled.
                 title: Syncedgeneration
                 nullable: true
             title: SyncStatus

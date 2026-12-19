@@ -1,4 +1,5 @@
-"""UserSync, GroupSync, and RoleSync custom resources: an Integration reports on one User, Group, or Role.
+"""UserSync, GroupSync, RoleSync, and IntegrationSync custom resources: an Integration reports on one User, Group,
+Role, or Integration.
 
 The Integration writes and owns each Sync in its own namespace. Core only reads them.
 """
@@ -26,7 +27,7 @@ class SyncStatus(PlatformStatus):
     synced_generation: int | None = Field(
         default=None,
         alias="syncedGeneration",
-        description="The metadata.generation of the User, Group, or Role that the Integration handled.",
+        description="The metadata.generation of the resource that the Integration handled.",
     )
 
 
@@ -46,6 +47,14 @@ class RoleSyncSpec(BaseModel):
     """The Role that the Integration handles."""
 
     role_ref: ObjectRef = Field(alias="roleRef", description="Reference to the Role that the Integration handles.")
+
+
+class IntegrationSyncSpec(BaseModel):
+    """The Integration that this Integration handles."""
+
+    integration_ref: ObjectRef = Field(
+        alias="integrationRef", description="Reference to the Integration that this Integration handles."
+    )
 
 
 def _columns(kind: str, ref: str) -> tuple[PrinterColumn, ...]:
@@ -105,6 +114,24 @@ class RoleSync(Resource):
     status: SyncStatus | None = Field(default=None, description="The state that the Integration reports.")
 
 
+@custom_resource(
+    api_version=API_VERSION,
+    plural="integrationsyncs",
+    scope="Namespaced",
+    short_names=("odis",),
+    categories=CATEGORIES,
+    columns=_columns("Integration", "integrationRef"),
+)
+class IntegrationSync(Resource):
+    """An Integration's report on one other Integration that it chose to handle. It grants nothing.
+
+    The OpenID Provider writes one for each of its clients.
+    """
+
+    spec: IntegrationSyncSpec = Field(description="The Integration that this Integration handles.")
+    status: SyncStatus | None = Field(default=None, description="The state that the Integration reports.")
+
+
 class SyncObservation(BaseModel):
     """The state of one Sync, as core reads it."""
 
@@ -114,7 +141,7 @@ class SyncObservation(BaseModel):
     message: str = Field(description="Why the Sync is Pending or Failed; empty when there is no detail.")
 
 
-def sync_state(sync: UserSync | GroupSync | RoleSync, generation: int) -> tuple[SyncState, str]:
+def sync_state(sync: UserSync | GroupSync | RoleSync | IntegrationSync, generation: int) -> tuple[SyncState, str]:
     """Read the state of a Sync for the given generation of the resource that it names.
 
     A syncedGeneration other than the current one, older or newer, is Pending.

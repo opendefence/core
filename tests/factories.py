@@ -25,6 +25,7 @@ from lib_opendefence_core.models.v1alpha1 import (
     IntegrationRole,
     IntegrationSpec,
     IntegrationStatus,
+    IntegrationSync,
     Invite,
     InviteSpec,
     InviteStatus,
@@ -241,7 +242,7 @@ def _resolved_condition(resolved: bool) -> PlatformCondition:
     return condition(REFERENCES_RESOLVED_CONDITION, resolved, "Resolved" if resolved else "MissingReference")
 
 
-def make_sync[S: UserSync | GroupSync | RoleSync](
+def make_sync[S: UserSync | GroupSync | RoleSync | IntegrationSync](
     kind: type[S],
     ref: str,
     *,
@@ -255,7 +256,9 @@ def make_sync[S: UserSync | GroupSync | RoleSync](
         reported = condition(SYNCED_CONDITION, synced, "Provisioned" if synced else "Unreachable")
         reported.message = "" if synced else "TAK server is down"
         status.conditions = [reported]
-    ref_field = {UserSync: "userRef", GroupSync: "groupRef", RoleSync: "roleRef"}[kind]
+    ref_field = {UserSync: "userRef", GroupSync: "groupRef", RoleSync: "roleRef", IntegrationSync: "integrationRef"}[
+        kind
+    ]
     return kind.model_validate(
         {
             "apiVersion": API_VERSION,

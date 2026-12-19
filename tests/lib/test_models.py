@@ -16,6 +16,7 @@ from lib_opendefence_core.models.v1alpha1 import (
     Group,
     GroupSync,
     Integration,
+    IntegrationSync,
     Invite,
     PlatformStatus,
     Role,
@@ -36,6 +37,7 @@ MODELS: dict[str, type[Resource]] = {
     "UserSync": UserSync,
     "GroupSync": GroupSync,
     "RoleSync": RoleSync,
+    "IntegrationSync": IntegrationSync,
     "Integration": Integration,
 }
 
@@ -105,6 +107,7 @@ def test_user_callsign_can_change() -> None:
         (UserSync, "usersyncs", "odus", "userRef", "User"),
         (GroupSync, "groupsyncs", "odgs", "groupRef", "Group"),
         (RoleSync, "rolesyncs", "odrs", "roleRef", "Role"),
+        (IntegrationSync, "integrationsyncs", "odis", "integrationRef", "Integration"),
     ],
 )
 def test_sync_crds_are_namespaced_with_sync_columns(

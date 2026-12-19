@@ -51,6 +51,7 @@ def test_crds() -> None:
         "usersyncs.platform.opendefence.fi",
         "groupsyncs.platform.opendefence.fi",
         "rolesyncs.platform.opendefence.fi",
+        "integrationsyncs.platform.opendefence.fi",
         "integrations.platform.opendefence.fi",
     }
     schema = crds["users.platform.opendefence.fi"]["spec"]["versions"][0]["schema"]["openAPIV3Schema"]
