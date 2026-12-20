@@ -20,6 +20,16 @@ components:
               - key: .domain
         onFailure:
           - cmd: echo "Install base with a domain value before core" >&2
+  # On a base that approves for every ClusterIssuer, cert-manager signs a user certificate with no admin approval.
+  - name: approval
+    required: true
+    actions:
+      onDeploy:
+        before:
+          - cmd: "! ./zarf tools kubectl get clusterrole cert-manager-controller-approve:cert-manager-io -o jsonpath='{.rules[*].resourceNames}' | grep -F 'clusterissuers.cert-manager.io/*'"
+            description: Check that cert-manager cannot approve user certificates
+        onFailure:
+          - cmd: echo "Install a base that lets core approve user certificates before core" >&2
   - name: namespaces
     required: true
     manifests:
