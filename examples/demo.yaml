@@ -108,6 +108,11 @@ spec:
           path: /integrations/tak/ui
           service: tak-ui
           port: 8080
+  oidc:
+    secretName: tak-oidc # pragma: allowlist secret
+    redirectUris:
+      - domain: App
+        path: /integrations/tak/ui/callback
 ---
 # An Integration writes a UserSync in its own namespace for each User that it
 # handles. The Integration writes the Synced condition and syncedGeneration.

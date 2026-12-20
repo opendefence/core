@@ -50,3 +50,20 @@ Name the remote `<name>-integration` and expose `./remote-ui`, typed in
 Watch the `User` resources and create accounts based on `status.effectiveRoles` and
 `status.effectiveGroups`. Report back with a `UserSync` so admins see whether it worked. Groups and
 roles work the same way with `GroupSync` and `RoleSync`.
+
+## Single sign-on
+
+Core is the OpenID Provider. Set `spec.oidc` to make your integration an OIDC client. The client id
+is the name of the integration.
+
+```yaml
+spec:
+  oidc:
+    secretName: tak-oidc
+    redirectUris:
+      - domain: App
+        path: /integrations/tak/ui/callback
+```
+
+Core writes the client secret into `secretName` in your namespace. Each redirect path must be at or
+below one of your `httpRoutes` on the same domain. Core accepts no other redirect URI.
