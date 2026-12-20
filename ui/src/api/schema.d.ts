@@ -15,7 +15,7 @@ export interface paths {
     put?: never;
     /**
      * Submit Csr
-     * @description Store the caller's CSR for the controller to sign under the current approval.
+     * @description Store the caller's CSR. The controller makes a CertificateRequest that waits for approval (ADR 0003).
      */
     post: operations["submit_csr_api_v3_certificates_csr_post"];
     delete?: never;
@@ -1022,7 +1022,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"];
         };
       };
-      /** @description User not approved. */
+      /** @description User revoked. */
       403: {
         headers: {
           [name: string]: unknown;
@@ -1031,7 +1031,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"];
         };
       };
-      /** @description Approval already used; a fresh approval is required. */
+      /** @description A request waits for approval, or the approval is used. */
       409: {
         headers: {
           [name: string]: unknown;

@@ -19,18 +19,18 @@ The client generates the key pair, and the server never holds a private key.
 
 ## API
 
-| Route                                | Status code | Meaning                               |
-| ------------------------------------ | ----------- | ------------------------------------- |
-| `POST /api/v3/certificates/csr`      | `202`       | CSR Stored but not processed          |
-|                                      | `400`       | Invalid CSR                           |
-|                                      | `401`       | No valid JWT                          |
-|                                      | `403`       | Not approved                          |
-|                                      | `409`       | Approval used or User changed (retry) |
-| `GET /api/v3/certificates/chain.pem` | `200`       | PEM chain                             |
-|                                      | `401`       | No valid JWT                          |
-|                                      | `409`       | Not ready                             |
-| `POST /api/v3/certificates/ocsp`     | `200`       | DER OCSP response                     |
-| `GET /api/v3/certificates/ocsp/...`  | `200`       | DER OCSP response                     |
+| Route                                | Status code | Meaning                                                                         |
+| ------------------------------------ | ----------- | ------------------------------------------------------------------------------- |
+| `POST /api/v3/certificates/csr`      | `202`       | CSR Stored but not processed                                                    |
+|                                      | `400`       | Invalid CSR                                                                     |
+|                                      | `401`       | No valid JWT                                                                    |
+|                                      | `403`       | Revoked                                                                         |
+|                                      | `409`       | A request waits for approval, the approval is used, or the User changed (retry) |
+| `GET /api/v3/certificates/chain.pem` | `200`       | PEM chain                                                                       |
+|                                      | `401`       | No valid JWT                                                                    |
+|                                      | `409`       | Not ready                                                                       |
+| `POST /api/v3/certificates/ocsp`     | `200`       | DER OCSP response                                                               |
+| `GET /api/v3/certificates/ocsp/...`  | `200`       | DER OCSP response                                                               |
 
 The body is `{"csr": "<PEM>"}`. A valid CSR has an ECDSA P-256 key, a valid signature, the subject
 `CN=<certificateCommonName>`, and one extension: a subjectAltName with the URI `<certificateUri>`.

@@ -36,6 +36,7 @@ from lib_opendefence_core.models.v1alpha1 import (
 )
 from opendefence_core.certificates import (
     APPROVAL_ANNOTATION,
+    PENDING_REASON,
     approval_used,
     certificate_approval,
     certificate_identity,
@@ -46,7 +47,6 @@ from opendefence_core.k8s_controller.config import get_controller_config
 from opendefence_core.naming import CLIENT_CERT_NAMESPACE, CLIENT_ISSUER, USER_LABEL, user_certificate_name
 
 REVOKED_REASON = "Revoked"
-PENDING_REASON = "PendingApproval"
 AWAITING_REQUEST_REASON = "AwaitingRequest"
 INVALID_REQUEST_REASON = "InvalidRequest"
 ISSUING_REASON = "Issuing"
