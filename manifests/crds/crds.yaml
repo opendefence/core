@@ -1698,7 +1698,7 @@ spec:
                     name:
                       description: 'Name of the Secret and the CertificateRequest
                         of the certificate in opendefence-client-certs: the user name
-                        and an index.'
+                        and an index that starts at 0.'
                       minLength: 1
                       title: Name
                       type: string

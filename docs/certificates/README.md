@@ -137,7 +137,7 @@ The admission webhook rejects a User name that makes the CN longer.
 
 ## Certificate records
 
-Each user certificate has a name: the User name and an index, for example `matt-1` and `matt-2`.
+Each user certificate has a name: the User name and an index, for example `matt-0` and `matt-1`. The index starts at 0.
 The CertificateRequest and the Secret of the certificate have that name.
 The controller does not delete them after a renewal.
 The next index is the highest index of the Secrets and the CertificateRequests of the User, plus 1.

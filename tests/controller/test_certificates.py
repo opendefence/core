@@ -325,7 +325,7 @@ async def test_one_shot_issuance_and_publication(monkeypatch: pytest.MonkeyPatch
     assert ctx.conditions[-1] == (CERTIFICATE_READY_CONDITION, True, "Issued", "")
     [secret] = ctx.clients[Secret]._objects.values()
     assert (secret.name, secret.namespace, secret.type, secret.immutable) == (
-        "alpha1-1",
+        "alpha1-0",
         CLIENT_CERT_NAMESPACE,
         "Opaque",
         True,
@@ -335,7 +335,7 @@ async def test_one_shot_issuance_and_publication(monkeypatch: pytest.MonkeyPatch
     assert secret.data is not None and list(secret.data) == ["tls.crt"]
     assert base64.b64decode(secret.data["tls.crt"]) == leaf.public_bytes(serialization.Encoding.PEM)
     [listed] = ctx.status["certificates"]
-    assert (listed.name, listed.serial) == ("alpha1-1", credential["serial"])
+    assert (listed.name, listed.serial) == ("alpha1-0", credential["serial"])
     assert (listed.not_before, listed.not_after) == (leaf.not_valid_before_utc, leaf.not_valid_after_utc)
     current.spec.callsign = "renamed"
     _instance(monkeypatch, "another-instance")
@@ -423,7 +423,7 @@ async def test_missing_request_requires_fresh_approval() -> None:
     ctx = _context(_approved())
     await _issue(ctx)
     user = await _current(ctx)
-    await ctx.clients[CertificateRequest].delete(user_certificate_name(user, 1), namespace=CLIENT_CERT_NAMESPACE)
+    await ctx.clients[CertificateRequest].delete(user_certificate_name(user, 0), namespace=CLIENT_CERT_NAMESPACE)
     ctx.ensured.clear()
     await _reconcile(ctx)
     assert ctx.ensured == []
@@ -435,7 +435,7 @@ async def test_missing_request_requires_fresh_approval() -> None:
     current.spec.certificate_approved_at = current.spec.approved_at + timedelta(seconds=1)
     await _send(ctx)
     await _reconcile(ctx)
-    assert [item.name for item in ctx.ensured] == ["alpha1-2"]  # The Secret alpha1-1 keeps the index taken
+    assert [item.name for item in ctx.ensured] == ["alpha1-1"]  # The Secret alpha1-0 keeps the index taken
     assert (await _current(ctx)).spec.approved_at == user.spec.approved_at
 
 
@@ -496,8 +496,8 @@ async def test_cleanup_precedes_missing_references() -> None:
     current.spec.revoked_at = datetime.now(UTC)
     with pytest.raises(Wait):
         await reconcile_user(current, cast(Context[User], ctx))
-    assert ctx.clients[CertificateRequest].deleted[-1] == (CLIENT_CERT_NAMESPACE, "alpha1-1")
-    assert _names(ctx, Secret) == ["alpha1-1"]  # The record of the withdrawn certificate stays
+    assert ctx.clients[CertificateRequest].deleted[-1] == (CLIENT_CERT_NAMESPACE, "alpha1-0")
+    assert _names(ctx, Secret) == ["alpha1-0"]  # The record of the withdrawn certificate stays
     assert ctx.status["public_key"] is None
     current = await _current(ctx)
     assert _annotations(current)[ACCEPTED_CREDENTIALS_ANNOTATION] == EMPTY_CREDENTIALS
@@ -595,9 +595,9 @@ async def test_renewal_preserves_original_approval(explicit_initial: bool) -> No
     assert old.spec is not None and new.spec is not None and old.status is not None and new.status is not None
     assert new.spec.request != old.spec.request
     assert new.status.certificate != old.status.certificate
-    assert (old.name, new.name) == ("alpha1-1", "alpha1-2")
-    assert _names(ctx, CertificateRequest) == _names(ctx, Secret) == ["alpha1-1", "alpha1-2"]
-    assert [entry.name for entry in ctx.status["certificates"]] == ["alpha1-1", "alpha1-2"]
+    assert (old.name, new.name) == ("alpha1-0", "alpha1-1")
+    assert _names(ctx, CertificateRequest) == _names(ctx, Secret) == ["alpha1-0", "alpha1-1"]
+    assert [entry.name for entry in ctx.status["certificates"]] == ["alpha1-0", "alpha1-1"]
     record = json.loads(_annotations(current)[ACCEPTED_CREDENTIALS_ANNOTATION])
     assert [entry["serial"] for entry in record["accepted"]] == [ctx.status["certificates"][1].serial]
     ctx.ensured.clear()
@@ -628,7 +628,7 @@ async def test_only_fresh_certificate_approval_can_renew(change: str) -> None:
     assert ctx.ensured == []
     assert ctx.status["public_key"] == fingerprint
     assert ctx.conditions[-1][2] == "Issued"
-    await ctx.clients[CertificateRequest].delete(user_certificate_name(current, 1), namespace=CLIENT_CERT_NAMESPACE)
+    await ctx.clients[CertificateRequest].delete(user_certificate_name(current, 0), namespace=CLIENT_CERT_NAMESPACE)
     ctx.ensured.clear()
     await _reconcile(ctx)
     assert ctx.ensured == []
@@ -724,8 +724,8 @@ async def test_a_planted_secret_with_another_certificate_is_refused() -> None:
     """A Secret with the name of the new certificate but another certificate withdraws the credential."""
     ctx = _context(_approved())
     await _issue(ctx)
-    ctx.clients[Secret] = FakeClient([_secret("alpha1-1", _leaf(0xBAD))])
-    with pytest.raises(ValueError, match="alpha1-1"):
+    ctx.clients[Secret] = FakeClient([_secret("alpha1-0", _leaf(0xBAD))])
+    with pytest.raises(ValueError, match="alpha1-0"):
         await _reconcile(ctx)
     assert ctx.conditions[-1][2] == "InvalidCertificate"
     record = json.loads(_annotations(await _current(ctx))[ACCEPTED_CREDENTIALS_ANNOTATION])
