@@ -149,12 +149,36 @@ async def validate_integration_entry(request: AdmissionRequest[Integration]) -> 
         )
 
 
+async def validate_integration_oidc(request: AdmissionRequest[Integration]) -> None:
+    """Reject a redirect path that is not at or below a route of the Integration on the same domain.
+
+    The OpenID Provider sends the code of a sign-in to the redirect URI. A path outside the routes of the
+    Integration could give that code to a different Integration.
+    """
+    obj = request.resource
+    if obj is None or obj.spec.oidc is None:
+        return
+    routes = obj.spec.network.ingress.http_routes
+    old = request.old_resource
+    if old is not None and old.spec.oidc == obj.spec.oidc and old.spec.network.ingress.http_routes == routes:
+        return  # Other writes leave the redirect URIs and the routes alone
+    for uri in obj.spec.oidc.redirect_uris:
+        below = any(route.domain == uri.domain and covers(owned_path(route.path), uri.path) for route in routes)
+        # A browser resolves .. before it follows the redirect, so such a path can leave the route
+        if not below or ".." in uri.path.split("/"):
+            raise AdmissionDenied(
+                f"Redirect path {uri.path} is not below a route of the integration on the {uri.domain} domain",
+                reason="RedirectOutsideIntegration",
+            )
+
+
 @integrations.validate(operations=("CREATE", "UPDATE"))
 async def validate_integration(request: AdmissionRequest[Integration]) -> None:
     """Run each check of an Integration in one webhook. The first refusal is the answer."""
     # The checks that read no other Integration go first
     for check in (
         validate_integration_entry,
+        validate_integration_oidc,
         validate_integration_paths,
         validate_integration_ports,
     ):
