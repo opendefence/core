@@ -175,7 +175,7 @@ async def _issue(user: User, ctx: Context[User], secrets: dict[int, Secret]) -> 
             return
         # A Secret outlives its CertificateRequest, so its index stays taken too
         taken = [*await _listed(ctx, CertificateRequest, user), *secrets]
-        request = new_request(user, pending, max(taken, default=0) + 1)
+        request = new_request(user, pending, max(taken, default=-1) + 1)
         # Reserve the approval before I/O; a partial creation requires fresh approval
         user = await _patch_user(
             user,
