@@ -17,6 +17,6 @@ spec:
     size: 256
     rotationPolicy: Always
   issuerRef:
-    name: core-client-issuer
+    name: client-ocsp-issuer
     kind: ClusterIssuer
     group: cert-manager.io

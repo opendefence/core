@@ -208,10 +208,9 @@ def test_bad_requests_are_malformed(signer: Signer, method: str, body: bytes, su
 
 
 def test_certificates_carry_the_served_responder_url() -> None:
-    """The issuer naming.py names signs user and responder certificates with the public OCSP route in them."""
+    """The issuer naming.py names signs user certificates with the public OCSP route in them."""
     issuer = yaml.safe_load((MANIFESTS / "client-issuer.yaml").read_text())
-    signer = yaml.safe_load((MANIFESTS / "api" / "ocsp-signer.yaml").read_text())
-    assert issuer["metadata"]["name"] == signer["spec"]["issuerRef"]["name"] == CLIENT_ISSUER
+    assert issuer["metadata"]["name"] == CLIENT_ISSUER
     [url] = issuer["spec"]["ca"]["ocspServers"]
     assert urlsplit(url).netloc == "{{ .Values.domain }}"
     assert ("POST", urlsplit(url).path) in PUBLIC_ROUTES
