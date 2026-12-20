@@ -86,7 +86,7 @@ def _spki(item: x509.Certificate | x509.CertificateSigningRequest) -> bytes:
 
 def accepted_credential(user: User, request: CertificateRequest) -> dict[str, str]:
     """Verify issuance against the approved request before publishing public metadata."""
-    _check_owner(user, request)
+    _check_user(user, request)
     approval = certificate_approval(user).astimezone(UTC).isoformat()
     if request.metadata and (request.metadata.annotations or {}).get(APPROVAL_ANNOTATION) != approval:
         raise ValueError("Certificate material belongs to another approval")
@@ -183,7 +183,8 @@ async def _issue(user: User, ctx: Context[User], secrets: dict[int, Secret]) -> 
             {APPROVAL_ANNOTATION: approval, ACCEPTED_CREDENTIALS_ANNOTATION: EMPTY_CREDENTIALS},
             clear_request=True,
         )
-        request = await ctx.ensure(request)
+        # Created without an owner: only the name and the label link it to the User (ADR 0003)
+        request = await (await ctx.client(CertificateRequest)).create(request)
     else:
         if pending is not None:
             user = await _patch_user(user, ctx, {}, clear_request=True)
@@ -248,16 +249,10 @@ async def _unavailable(
     ctx.condition(CERTIFICATE_READY_CONDITION, False, reason=reason, message=message)
 
 
-def _check_owner(user: User, resource: Resource) -> None:
-    """Raise unless this User is the resource's controller owner."""
-    if (
-        not resource.metadata
-        or not user.metadata
-        or not any(
-            ref.controller and ref.kind == "User" and ref.uid == user.metadata.uid
-            for ref in resource.metadata.owner_references or []
-        )
-    ):
+def _check_user(user: User, resource: Resource) -> None:
+    """Raise unless the name and the label of the resource are those of this User."""
+    labels = (resource.metadata.labels if resource.metadata else None) or {}
+    if not (resource.name or "").startswith(f"{user.name}-") or labels.get(USER_LABEL) != user.name:
         raise ValueError(f"Refusing unrelated {resource.kind} {resource.name}")
 
 
@@ -334,7 +329,7 @@ async def remove_certificate(user: User, ctx: Context[User]) -> None:
         return
     if existing.metadata is None or not existing.metadata.uid or not existing.name:
         raise ValueError(f"CertificateRequest {existing.name} has no UID")
-    _check_owner(user, existing)
+    _check_user(user, existing)
     client = await ctx.client(CertificateRequest)
     with suppress(ResourceNotFound):
         await client.delete(name=existing.name, namespace=CLIENT_CERT_NAMESPACE, uid=existing.metadata.uid)

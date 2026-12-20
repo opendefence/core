@@ -35,7 +35,11 @@ app = Application(
         # Owning a kind grants create and patch; delete covers what an Integration drops
         RBACRule(Role, verbs=("delete",)),
         RBACRule(
-            CertificateRequest, verbs=("delete",), plural="certificaterequests", scope="Namespaced", all_namespaces=True
+            CertificateRequest,
+            verbs=("create", "delete"),
+            plural="certificaterequests",
+            scope="Namespaced",
+            namespace=CLIENT_CERT_NAMESPACE,
         ),
         # Approval of a user certificate: the Approved condition, and cert-manager's permission to set it
         RBACRule(CertificateRequest, verbs=("update",), subresources=("status",), namespace=CLIENT_CERT_NAMESPACE),

@@ -19,8 +19,9 @@ from opendefence_core.k8s_controller.controllers._refs import (
     resolve_refs,
 )
 from opendefence_core.k8s_controller.controllers._syncs import observe_syncs, report_integrations_synced, requeue_named
+from opendefence_core.naming import USER_LABEL
 
-users = Controller(User, name="users", owns=(CertificateRequest,), events=recorder("users"))
+users = Controller(User, name="users", events=recorder("users"))
 
 
 @users.validate(operations=("CREATE", "UPDATE"))
@@ -100,6 +101,13 @@ async def reconcile_user(user: User, ctx: Context[User]) -> None:
     roles = resolve_refs(ctx, Role, [ObjectRef(name=name) for name in effective_roles(user, by_name)])
     mark_resolved(ctx)
     ctx.set_status(effective_roles=roles, effective_groups=groups)
+
+
+@users.watch(CertificateRequest)
+def certificate_request_changed(request: CertificateRequest) -> list[ResourceKey]:
+    """Requeue the User that the label of this request names. The request has no owner (ADR 0003)."""
+    name = ((request.metadata.labels if request.metadata else None) or {}).get(USER_LABEL)
+    return [ResourceKey(name)] if name else []
 
 
 @users.watch(Role)

@@ -122,7 +122,7 @@ def test_controller_rbac() -> None:
         assert (f"{plural}/status",) not in rules
     assert ("certificates",) not in rules
     assert ("secrets",) not in rules
-    assert "delete" in rules[("certificaterequests",)]
+    assert rules[("certificaterequests",)] == ["get", "list", "watch"]
     # Only core approves a user certificate: cert-manager checks `approve` on the signer of core's issuer
     [signers] = [rule for rule in cluster_role["rules"] if rule["resources"] == ["signers"]]
     assert signers["verbs"] == ["approve"]
@@ -131,6 +131,7 @@ def test_controller_rbac() -> None:
     client_certs = _one(documents, "Role", CLIENT_CERT_NAMESPACE)
     assert [(rule["resources"], rule["verbs"]) for rule in client_certs["rules"]] == [
         (["secrets"], ["create", "list"]),
+        (["certificaterequests"], ["create", "delete"]),
         (["certificaterequests/status"], ["update"]),
     ]
     leases = _one(documents, "Role", SYSTEM_NAMESPACE)
