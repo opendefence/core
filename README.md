@@ -191,7 +191,6 @@ A port with `publicPortEnd` covers the range from `publicPort` to `publicPortEnd
 Each port of the range goes to the Service port that is the same distance above `port`, so the Service must list each of them.
 One Integration can list the same public port on TCP and on UDP.
 The controller refuses a public port that another Integration lists, on each protocol.
-The `PortsReady` condition reports the result.
 This traffic does not come through the mesh, so the Linkerd `Server` for the port must allow unauthenticated clients.
 
 The controller serves the routes with one `IngressRoute` for each domain, named `<name>-public` and `<name>-app`, in the namespace named after the Integration.
@@ -209,11 +208,12 @@ The remote must keep its CSS below that attribute, and must not include a CSS re
 Content that the remote moves to `document.body` is outside that element.
 Each Linkerd `Server` that a route reaches needs an `AuthorizationPolicy` for the ServiceAccount `traefik` in `traefik-system`.
 
-An integration can report its health with the `Healthy` condition in the status of its own Integration.
+An integration owns the status of its own Integration. The API reads only the `Healthy` condition from it.
+An integration can report with `Healthy` that it works.
 For that, the integration gives its ServiceAccount a ClusterRole with the `patch` verb on `integrations/status`, with its own name in `resourceNames`.
 Kubernetes ignores a change to `spec` in a status write, so this role cannot change the routes or the ports.
-The API shows an Integration as `degraded` while `Healthy`, `PortsReady`, or `Ready` is `False`.
-An Integration with no `Healthy` condition is not degraded.
+The API shows an Integration as `down` while `Healthy` is `False`.
+The API shows an Integration as `degraded` while one of its Syncs is `Failed`.
 
 An integration chooses the Users, Groups, and Roles that it handles.
 For each one, it writes a `UserSync`, a `GroupSync`, or a `RoleSync` in its own namespace.

@@ -11,7 +11,6 @@ from lib_opendefence_core.models.v1alpha1.common import (
 from lib_opendefence_core.models.v1alpha1.group import Group, GroupSpec, GroupStatus
 from lib_opendefence_core.models.v1alpha1.integration import (
     HEALTHY_CONDITION,
-    PORTS_READY_CONDITION,
     Integration,
     IntegrationRole,
     IntegrationSpec,
@@ -48,7 +47,6 @@ __all__ = [
     "CERTIFICATE_READY_CONDITION",
     "HEALTHY_CONDITION",
     "INTEGRATIONS_SYNCED_CONDITION",
-    "PORTS_READY_CONDITION",
     "READY_CONDITION",
     "REFERENCES_RESOLVED_CONDITION",
     "SYNCED_CONDITION",

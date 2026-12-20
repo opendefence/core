@@ -87,6 +87,7 @@
     "lastUpdated": "Last updated",
     "noServices": "No services available",
     "operational": "OPERATIONAL",
+    "degraded": "DEGRADED",
     "down": "DOWN",
     "unknown": "UNKNOWN",
     "networkConnected": "Network Connected",

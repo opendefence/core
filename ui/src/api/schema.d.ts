@@ -815,7 +815,7 @@ export interface components {
       name: string;
       /** Version */
       version: string;
-      state: components["schemas"]["ReconciliationState"];
+      state: components["schemas"]["IntegrationState"];
       /** Title */
       title: string;
       /** Description */
@@ -828,6 +828,8 @@ export interface components {
       docs: string | null;
       component: components["schemas"]["IntegrationComponent"] | null;
     };
+    /** @enum {string} */
+    IntegrationState: "ready" | "degraded" | "down";
     /**
      * InviteResponse
      * @description Invite as an admin sees it, including the code.
@@ -851,8 +853,6 @@ export interface components {
       createdAt: string | null;
       createdBy: components["schemas"]["UserSummary"] | null;
     };
-    /** @enum {string} */
-    ReconciliationState: "ready" | "pending" | "degraded";
     /**
      * RenameUserRequest
      * @description Callsign to give the user.
