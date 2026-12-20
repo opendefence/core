@@ -1,3 +1,4 @@
+import { clearKeys } from "@/lib/certificate/keystore";
 import { clearStore, readStore, writeStore } from "@/lib/safeStorage";
 
 // Carries the user through enrollment, until their certificate takes over.
@@ -35,7 +36,10 @@ export function writeToken(token: string): void {
 /** Drop what an unfinishable enrollment left behind, so the next visit is clean. */
 export function clearEnrollment(): void {
   const userId = readUserId();
-  if (userId) clearStore(certKey(userId));
+  if (userId) {
+    clearStore(certKey(userId));
+    void clearKeys(userId);
+  }
   clearStore(USER_ID_KEY);
   clearStore(TOKEN_KEY);
 }

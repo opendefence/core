@@ -7,15 +7,19 @@ The client generates the key pair, and the server never holds a private key.
 
 ## Flow
 
-1. `POST /api/v3/enrollment` redeems an invite and returns a JWT.
-2. An admin checks the approval code and sets `approvedAt`.
-3. `GET /api/v3/enrollment` returns `certificateCommonName` and `certificateUri` after approval.
-4. The client sends a CSR for that identity with `POST /api/v3/certificates/csr`.
-5. The controller consumes the approval and creates the CertificateRequest `<resource-name>-<index>`
-   in `opendefence-client-certs`. cert-manager signs it with `core-client-issuer`.
+1. `POST /api/v3/enrollment` redeems an invite and returns a JWT, `certificateCommonName`, and `certificateUri`.
+2. The client sends a CSR for that identity with `POST /api/v3/certificates/csr`.
+3. The controller creates the CertificateRequest `<resource-name>-<index>` in `opendefence-client-certs`.
+   The CertificateRequest is not approved, so cert-manager does not sign it.
+4. An admin checks the approval code and sets `approvedAt`.
+5. The controller consumes the approval and sets the `Approved` condition of the CertificateRequest.
+   cert-manager signs it with `core-client-issuer`.
    The controller then writes the certificate to the Secret `<resource-name>-<index>`.
 6. `GET /api/v3/certificates/chain.pem` returns the leaf certificate and the CA.
 7. `GET https://app.<domain>/api/v3/users/me` with the user certificate returns the caller.
+
+The client can also send the CSR after the approval. The controller then creates the CertificateRequest and approves it at once.
+The UI sends the CSR at enrollment. It keeps the private key in the IndexedDB of the browser until the person saves the certificate.
 
 ## API
 
@@ -98,12 +102,20 @@ The API does not use OCSP. It checks the accepted credentials directly.
 
 ## Approval
 
+Only core approves a CertificateRequest for `core-client-issuer`.
+Base's cert-manager approves requests only for base's own ClusterIssuers and for namespaced Issuers.
+The package component `approval` stops the deployment on a base that approves for every ClusterIssuer.
+The controller also approves the CertificateRequest of the OCSP responder certificate `core-api-ocsp`.
+
 `approvedAt` authorizes the first certificate.
 `certificateApprovedAt` authorizes exactly one renewal. It must be later than the consumed approval.
-Each approval signs one CSR. After that, the API refuses CSRs until a fresh approval.
+Each approval approves one CertificateRequest. After that, the API refuses CSRs until a fresh approval.
+A User has at most one CertificateRequest that waits for approval. The API refuses a second CSR.
 A fresh `certificateApprovedAt` withdraws the current certificate at once.
-Revoking a User withdraws the certificate and deletes the CertificateRequest of the consumed approval.
+Revoking a User withdraws the certificate. It also deletes the CertificateRequest of the consumed approval and the one that waits.
 The Secrets stay.
+A CertificateRequest has no owner. Only its name and the label `platform.opendefence.fi/user` link it to the User.
+The CertificateRequest of a deleted User stays. The controller never approves a CertificateRequest that is older than its User.
 Approval is permanent: the admission webhook refuses an update that removes or changes `approvedAt`.
 
 ## Status
@@ -112,11 +124,11 @@ The `CertificateReady` condition reason associated with a `User` shows progress:
 
 | Status                       | Meaning                                                             |
 | ---------------------------- | ------------------------------------------------------------------- |
-| `PendingApproval`            | The User is not approved.                                           |
+| `AwaitingRequest`            | No CertificateRequest waits. The controller waits for a CSR.        |
+| `PendingApproval`            | A CertificateRequest waits for the approval of the User.            |
 | `Revoked`                    | The User is revoked.                                                |
-| `AwaitingRequest`            | The approval is fresh. The controller waits for a CSR.              |
 | `InvalidRequest`             | The stored CSR is not valid. The message tells why. Send a new CSR. |
-| `Issuing`                    | cert-manager has not signed the request yet.                        |
+| `Issuing`                    | The request is approved. cert-manager has not signed it yet.        |
 | `Issued`                     | The certificate is verified and accepted.                           |
 | `InvalidCertificate`         | The signed certificate failed verification.                         |
 | `CertificateOutsideValidity` | The certificate is expired or not yet valid.                        |

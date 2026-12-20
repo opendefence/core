@@ -102,8 +102,9 @@ resource name, UID, certificate, and Syncs.
 The **controller** (`opendefence_core controller run`, Deployment `core-controller`)
 reconciles them:
 
-- An approved, unrevoked User gets a one-shot cert-manager `CertificateRequest`
-  named `<resource-name>-<index>` in `opendefence-client-certs` for each approval.
+- Each signing request of a User becomes a cert-manager `CertificateRequest`
+  named `<resource-name>-<index>` in `opendefence-client-certs`. It waits there until an
+  admin approves the User. Only the controller approves it, one for each approval.
   The controller keeps each issued certificate in a Secret with the same name, and lists all of them in `status.certificates`.
   cert-manager signs the CSR from the user's browser with `core-client-issuer`,
   which uses base's client CA and adds core's OCSP URL.
