@@ -23,8 +23,7 @@ from opendefence_core.k8s_controller.controllers._syncs import observe_syncs, re
 users = Controller(User, name="users", owns=(CertificateRequest,), events=recorder("users"))
 
 
-@users.validate(operations=("CREATE", "UPDATE"))
-async def validate_user(request: AdmissionRequest[User]) -> None:
+async def validate_user_names(request: AdmissionRequest[User]) -> None:
     """Reject a new name that makes the user certificate CN `<instance>#<name>` too long, and a taken callsign.
 
     Callsigns are compared without regard to case. Users are named independently of
@@ -54,7 +53,6 @@ async def validate_user(request: AdmissionRequest[User]) -> None:
             )
 
 
-@users.validate(operations=("UPDATE",))
 async def validate_user_permanent(request: AdmissionRequest[User]) -> None:
     """Reject an update that removes or changes approvedAt or revokedAt: both are permanent."""
     obj = request.resource
@@ -67,7 +65,6 @@ async def validate_user_permanent(request: AdmissionRequest[User]) -> None:
         raise AdmissionDenied("A revoked user stays revoked", reason="RevokedIsPermanent")
 
 
-@users.validate(operations=("DELETE",))
 async def validate_user_delete(request: AdmissionRequest[User]) -> None:
     """Reject the delete of an approved or revoked User, or of a User that a Group names as manager.
 
@@ -85,6 +82,17 @@ async def validate_user_delete(request: AdmissionRequest[User]) -> None:
     holders = await named_by(request, Group, lambda obj: obj.spec.assigned_managers, name)
     if holders:
         raise AdmissionDenied(f"User is still named by: {', '.join(sorted(holders))}", reason="StillReferenced")
+
+
+@users.validate(operations=("CREATE", "UPDATE", "DELETE"))
+async def validate_user(request: AdmissionRequest[User]) -> None:
+    """Run each check of a User in one webhook. The first refusal is the answer."""
+    if request.operation == "DELETE":
+        await validate_user_delete(request)
+        return
+    # The check that reads no other User goes first
+    await validate_user_permanent(request)
+    await validate_user_names(request)
 
 
 @users.reconcile()

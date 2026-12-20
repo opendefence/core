@@ -21,15 +21,3 @@ webhooks:
   - name: validate-3.core-controller.opendefence-system.cloudcoil.io
     clientConfig:
       caBundle: null
-  - name: validate-4.core-controller.opendefence-system.cloudcoil.io
-    clientConfig:
-      caBundle: null
-  - name: validate-5.core-controller.opendefence-system.cloudcoil.io
-    clientConfig:
-      caBundle: null
-  - name: validate-6.core-controller.opendefence-system.cloudcoil.io
-    clientConfig:
-      caBundle: null
-  - name: validate-7.core-controller.opendefence-system.cloudcoil.io
-    clientConfig:
-      caBundle: null

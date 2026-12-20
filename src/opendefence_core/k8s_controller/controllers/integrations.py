@@ -50,7 +50,6 @@ def _check_route(route: IntegrationHttpRoute) -> None:
             raise AdmissionDenied(f"Blocked path {blocked} is not below {route.path}", reason="PathReserved")
 
 
-@integrations.validate(operations=("CREATE", "UPDATE"))
 async def validate_integration_paths(request: AdmissionRequest[Integration]) -> None:
     """Reject a route path that is reserved, or that overlaps a path of another Integration on the same domain.
 
@@ -88,7 +87,6 @@ async def validate_integration_paths(request: AdmissionRequest[Integration]) -> 
                     )
 
 
-@integrations.validate(operations=("CREATE", "UPDATE"))
 async def validate_integration_ports(request: AdmissionRequest[Integration]) -> None:
     """Reject a port range that is not valid, and a public port that is listed twice or that another Integration lists.
 
@@ -130,7 +128,6 @@ async def validate_integration_ports(request: AdmissionRequest[Integration]) -> 
                     )
 
 
-@integrations.validate(operations=("CREATE", "UPDATE"))
 async def validate_integration_entry(request: AdmissionRequest[Integration]) -> None:
     """Reject a remote entry that is not a path of plain segments below /integrations/<name>."""
     obj = request.resource
@@ -150,6 +147,18 @@ async def validate_integration_entry(request: AdmissionRequest[Integration]) -> 
             f"Remote entry {remote.remote_entry} is not below /integrations/{obj.name}",
             reason="EntryOutsideIntegration",
         )
+
+
+@integrations.validate(operations=("CREATE", "UPDATE"))
+async def validate_integration(request: AdmissionRequest[Integration]) -> None:
+    """Run each check of an Integration in one webhook. The first refusal is the answer."""
+    # The checks that read no other Integration go first
+    for check in (
+        validate_integration_entry,
+        validate_integration_paths,
+        validate_integration_ports,
+    ):
+        await check(request)
 
 
 def _owned_by(resource: Resource, integration: Integration) -> bool:
