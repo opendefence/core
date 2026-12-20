@@ -1040,7 +1040,7 @@
       }
     },
     "errors": {
-      "notApproved": "Your account is not approved yet",
+      "revoked": "Your account is revoked",
       "notIssued": "The certificate was not issued in time. Reload to try again.",
       "failed": "Could not get the certificate"
     }

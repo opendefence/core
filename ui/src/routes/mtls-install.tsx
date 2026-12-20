@@ -30,6 +30,7 @@ import { MacInstallFlow } from "@/components/mtls/MacInstallFlow";
 import { WinInstallFlow } from "@/components/mtls/WinInstallFlow";
 import { LinuxInstallFlow } from "@/components/mtls/LinuxInstallFlow";
 import { CompactHeader } from "@/components/CompactHeader";
+import { clearKeys } from "@/lib/certificate/keystore";
 import { clearPin, readPin, savedPin } from "@/lib/certificate/pin";
 import { getOperatingSystem, PLATFORM_INSTRUCTIONS } from "@/lib/platformUtils";
 import { useInstance } from "@/api/health";
@@ -98,10 +99,10 @@ function MtlsInstallPage() {
   // The certificate is made as soon as identity is known
   const requested = useRef(false);
   useEffect(() => {
-    if (requested.current || !commonName || !uri || !pin) return;
+    if (requested.current || !userId || !commonName || !uri || !pin) return;
     requested.current = true;
     request(
-      { commonName, uri, pin },
+      { userId, commonName, uri, pin },
       {
         onError: (error) => {
           const reason =
@@ -111,7 +112,7 @@ function MtlsInstallPage() {
         },
       },
     );
-  }, [commonName, uri, pin, request, t]);
+  }, [userId, commonName, uri, pin, request, t]);
 
   // Nothing works without an approved enrollment and a key this page made
   useEffect(() => {
@@ -137,7 +138,10 @@ function MtlsInstallPage() {
     if (!userId) return;
     const leave = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
-      if (target?.closest("[data-mtls-url]")) clearPin(userId);
+      if (target?.closest("[data-mtls-url]")) {
+        clearPin(userId);
+        void clearKeys(userId);
+      }
     };
     document.addEventListener("click", leave);
     return () => document.removeEventListener("click", leave);

@@ -122,10 +122,18 @@ def test_controller_rbac() -> None:
         assert (f"{plural}/status",) not in rules
     assert ("certificates",) not in rules
     assert ("secrets",) not in rules
-    assert "delete" in rules[("certificaterequests",)]
+    assert rules[("certificaterequests",)] == ["get", "list", "watch"]
+    # Only core approves a user certificate: cert-manager checks `approve` on the signer of core's issuer
+    [signers] = [rule for rule in cluster_role["rules"] if rule["resources"] == ["signers"]]
+    assert signers["verbs"] == ["approve"]
+    assert signers["resourceNames"] == ["clusterissuers.cert-manager.io/core-client-issuer"]
     # The certificate Secrets hold only public certificates; the controller can only create and list them
     client_certs = _one(documents, "Role", CLIENT_CERT_NAMESPACE)
-    assert [(rule["resources"], rule["verbs"]) for rule in client_certs["rules"]] == [(["secrets"], ["create", "list"])]
+    assert [(rule["resources"], rule["verbs"]) for rule in client_certs["rules"]] == [
+        (["secrets"], ["create", "list"]),
+        (["certificaterequests"], ["create", "delete", "patch"]),
+        (["certificaterequests/status"], ["update"]),
+    ]
     leases = _one(documents, "Role", SYSTEM_NAMESPACE)
     assert any(rule["resources"] == ["leases"] for rule in leases["rules"])
 

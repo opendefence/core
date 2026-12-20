@@ -80,7 +80,7 @@ class UserCertificate(BaseModel):
         min_length=1,
         description=(
             "Name of the Secret and the CertificateRequest of the certificate in opendefence-client-certs: "
-            "the user name and an index."
+            "the user name and an index that starts at 0."
         ),
     )
     serial: str = Field(min_length=1, description="Serial number of the certificate, in lowercase hexadecimal.")

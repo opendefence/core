@@ -117,8 +117,9 @@ def test_enroll(monkeypatch: pytest.MonkeyPatch) -> None:
         "callsign": "bravo2",
         "approvalCode": "ABCD1234",
         "approved": False,
-        "certificateCommonName": None,
-        "certificateUri": None,
+        # The client makes its signing request before approval (ADR 0003)
+        "certificateCommonName": "local-dev#bravo2",
+        "certificateUri": "urn:opendefence:user:bravo2",
     }
     assert body["token"]["accessToken"] == "token"
     assert body["token"]["tokenType"] == "Bearer"
@@ -197,13 +198,17 @@ def test_csr_requires_token() -> None:
 
 
 @pytest.mark.parametrize(
-    ("problem", "status"), [("unapproved", 403), ("used", 409), ("identity", 400), ("garbage", 400)]
+    ("problem", "status"), [("revoked", 403), ("used", 409), ("waiting", 409), ("identity", 400), ("garbage", 400)]
 )
 def test_csr_rejected(as_user: None, problem: str, status: int) -> None:
-    """Unapproved users, used approvals, and CSRs for another identity are refused."""
+    """Revoked users, used approvals, a second request before approval, and CSRs for another identity are refused."""
     _ = as_user
-    user = _user(approved=problem != "unapproved")
+    user = _user(approved=problem != "waiting")
     csr = _csr(user)
+    if problem == "revoked":
+        user.spec.revoked_at = datetime.now(UTC)
+    if problem == "waiting":
+        user.status = UserStatus(conditions=[condition(CERTIFICATE_READY_CONDITION, False, "PendingApproval")])
     if problem == "used":
         assert user.metadata is not None and user.spec.approved_at is not None
         user.metadata.annotations = {APPROVAL_ANNOTATION: user.spec.approved_at.isoformat()}
@@ -214,11 +219,13 @@ def test_csr_rejected(as_user: None, problem: str, status: int) -> None:
     assert response.status_code == status
 
 
-@pytest.mark.parametrize("conflict", [None, 409, 422])
-def test_csr_stored_on_the_callers_user(monkeypatch: pytest.MonkeyPatch, as_user: None, conflict: int | None) -> None:
-    """A valid CSR is patched onto the token's User, also after a callsign change; races are 409."""
+@pytest.mark.parametrize(("conflict", "approved"), [(None, True), (None, False), (409, True), (422, True)])
+def test_csr_stored_on_the_callers_user(
+    monkeypatch: pytest.MonkeyPatch, as_user: None, conflict: int | None, approved: bool
+) -> None:
+    """A valid CSR is patched onto the token's User, also before approval and after a callsign change; races are 409."""
     _ = as_user
-    user = _user(approved=True)
+    user = _user(approved=approved)
     user.spec.callsign = "renamed"
     _as(user)
     csr = _csr(user)

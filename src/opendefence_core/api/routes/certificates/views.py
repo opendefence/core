@@ -15,6 +15,7 @@ from lib_opendefence_core.models.v1alpha1 import CERTIFICATE_READY_CONDITION
 from opendefence_core.api.dependencies import JWTUser
 from opendefence_core.api.routes.certificates.schema import CSR_RESPONSES, PEM_MEDIA_TYPE, PEM_RESPONSES, CsrRequest
 from opendefence_core.certificates import (
+    PENDING_REASON,
     accepted_entry,
     approval_used,
     certificate_identity,
@@ -32,11 +33,14 @@ CERTIFICATE_NOT_ISSUED_MESSAGE = "Certificate not issued yet."
 
 @router.post("/csr", status_code=status.HTTP_202_ACCEPTED, responses=CSR_RESPONSES)
 async def submit_csr(request: CsrRequest, user: JWTUser) -> None:
-    """Store the caller's CSR for the controller to sign under the current approval."""
-    if not wants_certificate(user):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="User is not approved.")
-    if approval_used(user):
+    """Store the caller's CSR. The controller makes a CertificateRequest that waits for approval (ADR 0003)."""
+    if user.spec.revoked_at is not None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="User is revoked.")
+    if wants_certificate(user) and approval_used(user):
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Approval already used.")
+    ready = get_condition(user, CERTIFICATE_READY_CONDITION)
+    if ready is not None and ready.reason == PENDING_REASON:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="A certificate request waits for approval.")
     try:
         check_csr(request.csr.encode(), *certificate_identity(user))
     except ValueError as exc:

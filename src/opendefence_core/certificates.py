@@ -15,6 +15,8 @@ from opendefence_core.config import get_core_config
 APPROVAL_ANNOTATION = "platform.opendefence.fi/certificate-approval"
 USER_URI_PREFIX = "urn:opendefence:user:"
 """The URI SAN of a user certificate is this prefix and the User name (ADR 0002)."""
+PENDING_REASON = "PendingApproval"
+"""CertificateReady reason while a CertificateRequest of the User waits for approval."""
 MAX_COMMON_NAME = 64
 """RFC 5280 upper bound of the CN."""
 

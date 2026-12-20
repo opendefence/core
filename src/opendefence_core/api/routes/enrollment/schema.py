@@ -8,7 +8,7 @@ from lib_opendefence_core.models.v1alpha1.user import CALLSIGN_PATTERN, User
 from opendefence_core.api.lib.jwt import Token
 from opendefence_core.api.lib.uids import id_of
 from opendefence_core.api.schema import ApiModel
-from opendefence_core.certificates import certificate_identity, wants_certificate
+from opendefence_core.certificates import certificate_identity
 
 
 class CheckRequest(ApiModel):
@@ -43,8 +43,8 @@ class EnrollmentStatus(ApiModel):
 
     @classmethod
     def from_resource(cls, user: User) -> Self:
-        """Enrollment status of the User resource, with the CSR identity once approved."""
-        common_name, uri = certificate_identity(user) if wants_certificate(user) else (None, None)
+        """Enrollment status of the User resource, with the CSR identity unless the User is revoked."""
+        common_name, uri = certificate_identity(user) if user.spec.revoked_at is None else (None, None)
         return cls(
             id=id_of(user),
             name=user.name,

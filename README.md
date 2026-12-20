@@ -102,8 +102,9 @@ resource name, UID, certificate, and Syncs.
 The **controller** (`opendefence_core controller run`, Deployment `core-controller`)
 reconciles them:
 
-- An approved, unrevoked User gets a one-shot cert-manager `CertificateRequest`
-  named `<resource-name>-<index>` in `opendefence-client-certs` for each approval.
+- Each signing request of a User becomes a cert-manager `CertificateRequest`
+  named `<resource-name>-<index>` in `opendefence-client-certs`. It waits there until an
+  admin approves the User. Only the controller approves it, one for each approval.
   The controller keeps each issued certificate in a Secret with the same name, and lists all of them in `status.certificates`.
   cert-manager signs the CSR from the user's browser with `core-client-issuer`,
   which uses base's client CA and adds core's OCSP URL.
@@ -286,18 +287,20 @@ Zarf deploys to the current kube-context, which must equal `KUBE_CONTEXT`
 
 1. `domain`: reads the `domain` value from base's `client-root-ca`
    Certificate. It fails if base has no domain.
-2. `namespaces`: `opendefence-system` (Linkerd-injected) and
+2. `approval`: fails if base's cert-manager can approve a request for every
+   ClusterIssuer. Only core approves a user certificate.
+3. `namespaces`: `opendefence-system` (Linkerd-injected) and
    `opendefence-client-certs` (user certificates).
-3. `crds`: the `platform.opendefence.fi/v1alpha1` CRDs (User, Group, Role,
+4. `crds`: the `platform.opendefence.fi/v1alpha1` CRDs (User, Group, Role,
    Invite, Integration, UserSync, GroupSync, RoleSync).
-4. `traefik-middlewares`: shared middlewares in Traefik's `traefik-system`
+5. `traefik-middlewares`: shared middlewares in Traefik's `traefik-system`
    namespace, referenced as `traefik-system-<name>@kubernetescrd`.
-5. `controller`: the controller, its RBAC, and its admission webhook. The webhook's
+6. `controller`: the controller, its RBAC, and its admission webhook. The webhook's
    serving certificate comes from base's `internal-root-issuer`; cert-manager
    injects its CA.
-6. `api`: the REST API, its RBAC, and its JWT signing key.
-7. `ui`: the web UI.
-8. `ingress`: the `domain` certificate from `public-issuer`, Traefik's default
+7. `api`: the REST API, its RBAC, and its JWT signing key.
+8. `ui`: the web UI.
+9. `ingress`: the `domain` certificate from `public-issuer`, Traefik's default
    `TLSStore`, and the `IngressRoute`s. `<domain>` serves the UI and the
    enrollment routes. `app.<domain>` serves the UI and the whole API behind
    the `core-mtls` TLSOption, which requires a client certificate.

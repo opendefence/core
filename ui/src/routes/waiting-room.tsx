@@ -4,6 +4,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
+import { ensureRequest } from "@/api/certificates";
 import { useEnrollmentStatus } from "@/api/enrollment";
 import { readToken } from "@/api/token";
 import { useInstance } from "@/api/health";
@@ -37,6 +38,16 @@ function WaitingRoomPage() {
   useEffect(() => {
     if (!readToken()) navigate({ to: "/login" });
   }, [navigate]);
+
+  // The signing request goes out now, so that the admin approves a request that exists.
+  const userId = status?.id;
+  const commonName = status?.certificateCommonName;
+  const uri = status?.certificateUri;
+  useEffect(() => {
+    if (!userId || !commonName || !uri) return;
+    // The install page sends it again and reports a failure.
+    ensureRequest(userId, commonName, uri, true).catch(() => undefined);
+  }, [userId, commonName, uri]);
 
   useEffect(() => {
     if (!status?.approved) return;

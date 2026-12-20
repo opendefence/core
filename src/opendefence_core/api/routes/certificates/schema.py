@@ -19,8 +19,8 @@ CSR_RESPONSES: dict[int | str, dict[str, Any]] = {
     202: {"description": "CSR stored, not yet signed."},
     400: {"model": ErrorResponse, "description": "Request does not match the certificate identity."},
     401: {"model": ErrorResponse, "description": "Not authenticated."},
-    403: {"model": ErrorResponse, "description": "User not approved."},
-    409: {"model": ErrorResponse, "description": "Approval already used; a fresh approval is required."},
+    403: {"model": ErrorResponse, "description": "User revoked."},
+    409: {"model": ErrorResponse, "description": "A request waits for approval, or the approval is used."},
 }
 
 PEM_RESPONSES: dict[int | str, dict[str, Any]] = {

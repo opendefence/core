@@ -31,6 +31,7 @@ class FakeClient[T: Resource]:
     def __init__(self, objects: Iterable[T] = ()) -> None:
         self._objects: dict[Key, T] = {_key(obj): obj for obj in objects}
         self.deleted: list[Key] = []
+        self.created: list[T] = []
         self.patches: list[list[dict[str, Any]]] = []
 
     async def get(self, name: str, namespace: str | None = None) -> T:
@@ -70,10 +71,20 @@ class FakeClient[T: Resource]:
         self.patches.append(operations)
         return updated
 
+    async def update_status(self, body: T) -> T:
+        await self.get(body.name or "", body.namespace)
+        self._objects[_key(body)] = body
+        return body
+
     async def create(self, body: T) -> T:
         if _key(body) in self._objects:
             raise ResourceConflict(f"{body.namespace}/{body.name} already exists")
+        if body.metadata is not None and not body.metadata.uid:
+            # The API server assigns both
+            body.metadata.uid = f"uid-{body.name}"
+            body.metadata.resource_version = "1"
         self._objects[_key(body)] = body
+        self.created.append(body)
         return body
 
     async def list(
