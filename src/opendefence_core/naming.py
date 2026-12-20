@@ -17,6 +17,9 @@ USER_LABEL = "platform.opendefence.fi/user"
 CLIENT_ISSUER = "core-client-issuer"
 """ClusterIssuer for user certificates: base's client CA, with core's OCSP URL."""
 
+OCSP_CERTIFICATE = "core-api-ocsp"
+"""Certificate of the API's OCSP responder in SYSTEM_NAMESPACE, from CLIENT_ISSUER."""
+
 CONTROLLER_NAME = "core-controller"
 """Controller Application name: its Deployment, ServiceAccount, Service, Lease, and RBAC."""
 

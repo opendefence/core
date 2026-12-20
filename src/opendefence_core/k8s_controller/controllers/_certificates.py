@@ -9,6 +9,7 @@ import hashlib
 import json
 from contextlib import suppress
 from datetime import UTC, datetime
+from typing import Any
 
 from cloudcoil.apimachinery import ObjectMeta
 from cloudcoil.controller import Context
@@ -190,10 +191,10 @@ async def _issue(user: User, ctx: Context[User], secrets: dict[int, Secret]) -> 
     if request is None:
         await _unavailable(user, ctx, "FreshApprovalRequired")
         return
-    await _publish(user, ctx, await _approve(ctx, request), secrets)
+    await _publish(user, ctx, await approve(ctx, request), secrets)
 
 
-async def _approve(ctx: Context[User], request: CertificateRequest) -> CertificateRequest:
+async def approve(ctx: Context[Any], request: CertificateRequest) -> CertificateRequest:
     """Set Approved, so that cert-manager signs the request. Base lets only core approve for CLIENT_ISSUER."""
     status = request.status or CertificateRequestStatus()
     if any(c.type == "Approved" for c in status.conditions or []):

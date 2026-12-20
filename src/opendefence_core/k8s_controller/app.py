@@ -39,6 +39,7 @@ app = Application(
         ),
         # Approval of a user certificate: the Approved condition, and cert-manager's permission to set it
         RBACRule(CertificateRequest, verbs=("update",), subresources=("status",), namespace=CLIENT_CERT_NAMESPACE),
+        RBACRule(CertificateRequest, verbs=("update",), subresources=("status",), namespace=SYSTEM_NAMESPACE),
         RBACRule(
             Signer,
             verbs=("approve",),

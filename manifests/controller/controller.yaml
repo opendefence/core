@@ -219,6 +219,21 @@ metadata:
   namespace: opendefence-system
 rules:
 - apiGroups:
+  - cert-manager.io
+  resources:
+  - certificaterequests
+  verbs:
+  - get
+  - list
+  - patch
+  - watch
+- apiGroups:
+  - cert-manager.io
+  resources:
+  - certificaterequests/status
+  verbs:
+  - update
+- apiGroups:
   - coordination.k8s.io
   resources:
   - leases
