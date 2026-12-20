@@ -159,7 +159,7 @@ async def _issue(user: User, ctx: Context[User], secrets: dict[int, Secret]) -> 
         await remove_certificate(user, ctx)
         return
     requests = await _listed(ctx, CertificateRequest, user)
-    waiting = _waiting(requests)
+    waiting = _waiting(user, requests)
     used = wants_certificate(user) and approval_used(user)
     pending = user.spec.certificate_signing_request
     if pending is not None:
@@ -284,9 +284,18 @@ def _approval_of(request: CertificateRequest) -> str | None:
     return ((request.metadata.annotations if request.metadata else None) or {}).get(APPROVAL_ANNOTATION)
 
 
-def _waiting(requests: dict[int, CertificateRequest]) -> CertificateRequest | None:
-    """The newest request that no approval has taken, or None."""
-    return next((request for _, request in sorted(requests.items(), reverse=True) if not _approval_of(request)), None)
+def _waiting(user: User, requests: dict[int, CertificateRequest]) -> CertificateRequest | None:
+    """The newest request that no approval has taken, or None.
+
+    A denied User is deleted and leaves its request, and a new User can get the same name.
+    A request that is older than the User is thus never taken.
+    """
+    born = user.metadata.creation_timestamp if user.metadata else None
+    for _, request in sorted(requests.items(), reverse=True):
+        made = request.metadata.creation_timestamp if request.metadata else None
+        if not _approval_of(request) and not (born and made and made.root < born.root):
+            return request
+    return None
 
 
 def _current_request(user: User, requests: dict[int, CertificateRequest]) -> CertificateRequest | None:
@@ -344,7 +353,7 @@ async def remove_certificate(user: User, ctx: Context[User]) -> None:
     """Delete the request of the consumed approval and each request that waits. The Secrets stay."""
     requests = await _listed(ctx, CertificateRequest, user)
     client = await ctx.client(CertificateRequest)
-    for existing in (_current_request(user, requests), _waiting(requests)):
+    for existing in (_current_request(user, requests), _waiting(user, requests)):
         if existing is None:
             continue
         if existing.metadata is None or not existing.metadata.uid or not existing.name:

@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 from typing import cast
 
 import pytest
-from cloudcoil.apimachinery import ObjectMeta
+from cloudcoil.apimachinery import ObjectMeta, Time
 from cloudcoil.controller import Context, Wait
 from cloudcoil.errors import ResourceConflict
 from cloudcoil.models.cert_manager.v1 import CertificateRequest, CertificateRequestStatus, Condition
@@ -439,6 +439,25 @@ async def test_request_of_a_pending_user_waits_for_approval() -> None:
     await _issued(ctx)
     await _reconcile(ctx)
     assert ctx.conditions[-1][2] == "Issued"
+
+
+async def test_request_of_a_deleted_user_with_the_same_name_is_never_taken() -> None:
+    """A denied User leaves its request; the approval of a new User with that name does not sign it."""
+    user = make_user(approved_at=datetime.now(UTC))
+    assert user.metadata is not None
+    user.metadata.creation_timestamp = Time(datetime.now(UTC))
+    ctx = _context(user)
+    left = new_request(user, _request_for(user), 0)
+    assert left.metadata is not None
+    left.metadata.creation_timestamp = Time(datetime.now(UTC) - timedelta(days=1))
+    await (await ctx.client(CertificateRequest)).create(left)
+    await _reconcile(ctx)
+    assert ctx.conditions[-1][2] == "AwaitingRequest"
+    assert (await _request(ctx)).status is None
+    await _send(ctx)
+    await _reconcile(ctx)
+    assert _names(ctx, CertificateRequest) == ["alpha1-0", "alpha1-1"]  # The index of the old request stays taken
+    assert ctx.conditions[-1][2] == "Issuing"
 
 
 async def test_revocation_deletes_the_request_that_waits() -> None:
