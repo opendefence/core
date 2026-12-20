@@ -55,13 +55,11 @@ EMPTY_CREDENTIALS = '{"version":1,"accepted":[]}'
 
 
 def new_request(user: User, csr: str, index: int) -> CertificateRequest:
-    """One immutable signing request for the user's PEM CSR under the current approval."""
-    approval = {APPROVAL_ANNOTATION: certificate_approval(user).astimezone(UTC).isoformat()}
+    """One immutable signing request for the user's PEM CSR. No approval has taken it yet."""
     return CertificateRequest(
         metadata=ObjectMeta(
             name=user_certificate_name(user, index),
             namespace=CLIENT_CERT_NAMESPACE,
-            annotations=approval,
             labels={USER_LABEL: user.name or ""},
         ),
         spec=CertificateRequestSpec(
@@ -87,8 +85,7 @@ def _spki(item: x509.Certificate | x509.CertificateSigningRequest) -> bytes:
 def accepted_credential(user: User, request: CertificateRequest) -> dict[str, str]:
     """Verify issuance against the approved request before publishing public metadata."""
     _check_user(user, request)
-    approval = certificate_approval(user).astimezone(UTC).isoformat()
-    if request.metadata and (request.metadata.annotations or {}).get(APPROVAL_ANNOTATION) != approval:
+    if _approval_of(request) != certificate_approval(user).astimezone(UTC).isoformat():
         raise ValueError("Certificate material belongs to another approval")
     if request.spec is None or request.status is None or not request.status.certificate:
         raise ValueError("CertificateRequest has no issued certificate")
@@ -155,44 +152,58 @@ async def reconcile_certificate(user: User, ctx: Context[User]) -> None:
 
 
 async def _issue(user: User, ctx: Context[User], secrets: dict[int, Secret]) -> None:
-    """Consume each approval once, for one client CSR; never regenerate missing or expired credentials."""
-    if not wants_certificate(user):
-        reason = REVOKED_REASON if user.spec.revoked_at else PENDING_REASON
+    """Make one request for each client CSR and approve it under one approval; never regenerate credentials."""
+    if user.spec.revoked_at is not None:
         # Withdraw acceptance before cleanup, even if deletion later fails
-        await _unavailable(user, ctx, reason, clear_request=True)
+        await _unavailable(user, ctx, REVOKED_REASON, clear_request=True)
         await remove_certificate(user, ctx)
         return
-    approval = certificate_approval(user).astimezone(UTC).isoformat()
+    requests = await _listed(ctx, CertificateRequest, user)
+    waiting = _waiting(requests)
+    used = wants_certificate(user) and approval_used(user)
     pending = user.spec.certificate_signing_request
-    if not approval_used(user):
-        if pending is None:
-            await _unavailable(user, ctx, AWAITING_REQUEST_REASON)
-            return
-        try:
-            check_csr(pending.encode(), *certificate_identity(user))
-        except ValueError as exc:
-            await _unavailable(user, ctx, INVALID_REQUEST_REASON, message=str(exc))
-            return
-        # A Secret outlives its CertificateRequest, so its index stays taken too
-        taken = [*await _listed(ctx, CertificateRequest, user), *secrets]
-        request = new_request(user, pending, max(taken, default=-1) + 1)
-        # Reserve the approval before I/O; a partial creation requires fresh approval
-        user = await _patch_user(
-            user,
-            ctx,
-            {APPROVAL_ANNOTATION: approval, ACCEPTED_CREDENTIALS_ANNOTATION: EMPTY_CREDENTIALS},
-            clear_request=True,
-        )
-        # Created without an owner: only the name and the label link it to the User (ADR 0003)
-        request = await (await ctx.client(CertificateRequest)).create(request)
+    if pending is not None:
+        # A used approval signs nothing more, and a User has at most one request that waits (ADR 0003)
+        if waiting is None and not used:
+            try:
+                check_csr(pending.encode(), *certificate_identity(user))
+            except ValueError as exc:
+                await _unavailable(user, ctx, INVALID_REQUEST_REASON, message=str(exc))
+                return
+            # A Secret outlives its CertificateRequest, so its index stays taken too
+            index = max([*requests, *secrets], default=-1) + 1
+            # Created without an owner: only the name and the label link it to the User (ADR 0003)
+            waiting = await (await ctx.client(CertificateRequest)).create(new_request(user, pending, index))
+        user = await _patch_user(user, ctx, {}, clear_request=True)
+    if not wants_certificate(user):
+        await _unavailable(user, ctx, PENDING_REASON if waiting else AWAITING_REQUEST_REASON)
+        return
+    if used:
+        request = _current_request(user, requests)
+    elif waiting is None:
+        await _unavailable(user, ctx, AWAITING_REQUEST_REASON)
+        return
     else:
-        if pending is not None:
-            user = await _patch_user(user, ctx, {}, clear_request=True)
-        request = await _current_request(user, ctx)
+        approval = certificate_approval(user).astimezone(UTC).isoformat()
+        # Reserve the approval before I/O; a partial approval requires fresh approval
+        user = await _patch_user(
+            user, ctx, {APPROVAL_ANNOTATION: approval, ACCEPTED_CREDENTIALS_ANNOTATION: EMPTY_CREDENTIALS}
+        )
+        request = await _take(ctx, waiting, approval)
     if request is None:
         await _unavailable(user, ctx, "FreshApprovalRequired")
         return
     await _publish(user, ctx, await approve(ctx, request), secrets)
+
+
+async def _take(ctx: Context[User], request: CertificateRequest, approval: str) -> CertificateRequest:
+    """Record on the request which approval took it. No other approval accepts its certificate."""
+    desired = request.model_copy(deep=True)
+    if desired.metadata is None:
+        raise ValueError(f"CertificateRequest {request.name} has no metadata")
+    desired.metadata.annotations = {**(desired.metadata.annotations or {}), APPROVAL_ANNOTATION: approval}
+    client = await ctx.client(CertificateRequest)
+    return await client.patch(request, diff(request, desired))
 
 
 async def approve(ctx: Context[Any], request: CertificateRequest) -> CertificateRequest:
@@ -268,15 +279,22 @@ async def _listed[R: CertificateRequest | Secret](ctx: Context[User], resource: 
     return found
 
 
-async def _current_request(user: User, ctx: Context[User]) -> CertificateRequest | None:
-    """The request of the consumed approval, or None. Each approval creates at most one request."""
+def _approval_of(request: CertificateRequest) -> str | None:
+    """The approval that took this request, or None while it waits."""
+    return ((request.metadata.annotations if request.metadata else None) or {}).get(APPROVAL_ANNOTATION)
+
+
+def _waiting(requests: dict[int, CertificateRequest]) -> CertificateRequest | None:
+    """The newest request that no approval has taken, or None."""
+    return next((request for _, request in sorted(requests.items(), reverse=True) if not _approval_of(request)), None)
+
+
+def _current_request(user: User, requests: dict[int, CertificateRequest]) -> CertificateRequest | None:
+    """The request of the consumed approval, or None. Each approval takes at most one request."""
     consumed = (user.metadata.annotations or {}).get(APPROVAL_ANNOTATION) if user.metadata else None
-    matches = [
-        request
-        for _, request in sorted((await _listed(ctx, CertificateRequest, user)).items())
-        if consumed and request.metadata and (request.metadata.annotations or {}).get(APPROVAL_ANNOTATION) == consumed
-    ]
-    return matches[-1] if matches else None
+    return next(
+        (r for _, r in sorted(requests.items(), reverse=True) if consumed and _approval_of(r) == consumed), None
+    )
 
 
 async def _keep(user: User, ctx: Context[User], name: str, certificate: str, secrets: dict[int, Secret]) -> None:
@@ -323,13 +341,14 @@ def _certificates(secrets: dict[int, Secret]) -> list[UserCertificate]:
 
 
 async def remove_certificate(user: User, ctx: Context[User]) -> None:
-    """Delete the request of the consumed approval, so that a new approval is needed. Its Secret stays."""
-    existing = await _current_request(user, ctx)
-    if existing is None:
-        return
-    if existing.metadata is None or not existing.metadata.uid or not existing.name:
-        raise ValueError(f"CertificateRequest {existing.name} has no UID")
-    _check_user(user, existing)
+    """Delete the request of the consumed approval and each request that waits. The Secrets stay."""
+    requests = await _listed(ctx, CertificateRequest, user)
     client = await ctx.client(CertificateRequest)
-    with suppress(ResourceNotFound):
-        await client.delete(name=existing.name, namespace=CLIENT_CERT_NAMESPACE, uid=existing.metadata.uid)
+    for existing in (_current_request(user, requests), _waiting(requests)):
+        if existing is None:
+            continue
+        if existing.metadata is None or not existing.metadata.uid or not existing.name:
+            raise ValueError(f"CertificateRequest {existing.name} has no UID")
+        _check_user(user, existing)
+        with suppress(ResourceNotFound):
+            await client.delete(name=existing.name, namespace=CLIENT_CERT_NAMESPACE, uid=existing.metadata.uid)

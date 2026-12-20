@@ -195,6 +195,7 @@ rules:
   verbs:
   - create
   - delete
+  - patch
 - apiGroups:
   - cert-manager.io
   resources:

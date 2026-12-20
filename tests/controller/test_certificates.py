@@ -414,14 +414,41 @@ async def test_request_after_consumption_is_never_signed() -> None:
     assert ctx.conditions[-1][2] == "AwaitingRequest"
 
 
-async def test_unapproved_pending_request_is_cleared() -> None:
-    """A CSR stored before approval is dropped, so approval never signs an old request."""
+async def test_request_of_a_pending_user_waits_for_approval() -> None:
+    """A CSR sent before approval makes a request that nothing approves; the approval of the User approves it."""
     user = make_user()
-    user.spec.certificate_signing_request = _request_for(user)
     ctx = _context(user)
+    await _reconcile(ctx)
+    assert ctx.conditions[-1][2] == "AwaitingRequest"
+    await _send(ctx)
     await _reconcile(ctx)
     assert (await _current(ctx)).spec.certificate_signing_request is None
     assert ctx.conditions[-1][2] == "PendingApproval"
+    waiting = await _request(ctx)
+    assert (waiting.name, waiting.status) == ("alpha1-0", None)
+    assert not (waiting.metadata and waiting.metadata.owner_references)  # A restore changes the UID (ADR 0003)
+    # A pending User has at most one request: a second CSR is dropped
+    await _send(ctx)
+    await _reconcile(ctx)
+    assert _names(ctx, CertificateRequest) == ["alpha1-0"]
+    (await _current(ctx)).spec.approved_at = datetime.now(UTC)
+    await _reconcile(ctx)
+    approved = (await _request(ctx)).status
+    assert approved is not None and [c.type for c in approved.conditions or []] == ["Approved"]
+    assert ctx.conditions[-1][2] == "Issuing"
+    await _issued(ctx)
+    await _reconcile(ctx)
+    assert ctx.conditions[-1][2] == "Issued"
+
+
+async def test_revocation_deletes_the_request_that_waits() -> None:
+    ctx = _context(make_user())
+    await _send(ctx)
+    await _reconcile(ctx)
+    (await _current(ctx)).spec.revoked_at = datetime.now(UTC)
+    await _reconcile(ctx)
+    assert _names(ctx, CertificateRequest) == []
+    assert ctx.conditions[-1][2] == "Revoked"
 
 
 async def test_missing_request_requires_fresh_approval() -> None:
@@ -537,7 +564,8 @@ async def test_reusing_consumed_approval_does_not_issue_again() -> None:
     assert ctx.conditions[-1][2] == "FreshApprovalRequired"
 
 
-async def test_stale_approval_cannot_create_resources() -> None:
+async def test_stale_approval_cannot_approve_a_request() -> None:
+    """A reconcile that still sees the User as approved makes a request, but cannot approve it."""
     user = _approved()
     ctx = _context(user)
     stale = user.model_copy(deep=True)
@@ -546,7 +574,9 @@ async def test_stale_approval_cannot_create_resources() -> None:
     user.spec.revoked_at = datetime.now(UTC)
     with pytest.raises(ResourceConflict):
         await reconcile_certificate(stale, cast(Context[User], ctx))
-    assert _created(ctx) == []
+    assert (await _request(ctx)).status is None
+    await _reconcile(ctx)
+    assert _names(ctx, CertificateRequest) == []  # The revoked User keeps no request that waits
 
 
 async def test_old_material_cannot_be_accepted_under_a_new_approval() -> None:
@@ -565,8 +595,27 @@ async def test_old_material_cannot_be_accepted_under_a_new_approval() -> None:
     assert ctx.conditions[-1][2] == "FreshApprovalRequired"
 
 
-async def test_partial_creation_does_not_retry_issuance(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Approval stays consumed, and the CSR stays taken, if creation fails after reservation."""
+async def test_partial_approval_does_not_retry_issuance(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The approval stays consumed if the controller fails after it reserved the approval."""
+    ctx = _context(_approved())
+
+    async def fail_request(*_: object) -> CertificateRequest:
+        raise RuntimeError("approval interrupted")
+
+    client = await ctx.client(CertificateRequest)
+    original = client.patch
+    monkeypatch.setattr(client, "patch", fail_request)
+    with pytest.raises(RuntimeError, match="interrupted"):
+        await _reconcile(ctx)
+    monkeypatch.setattr(client, "patch", original)
+    assert (await _current(ctx)).spec.certificate_signing_request is None
+    await _reconcile(ctx)
+    assert (await _request(ctx)).status is None  # The request still waits; only a fresh approval takes it
+    assert ctx.conditions[-1][2] == "FreshApprovalRequired"
+
+
+async def test_failed_creation_is_tried_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Nothing is reserved before the request exists, so the next reconcile makes it."""
     ctx = _context(_approved())
 
     async def fail_request(_: CertificateRequest) -> CertificateRequest:
@@ -578,11 +627,9 @@ async def test_partial_creation_does_not_retry_issuance(monkeypatch: pytest.Monk
     with pytest.raises(RuntimeError, match="interrupted"):
         await _reconcile(ctx)
     monkeypatch.setattr(client, "create", original)
-    assert (await _current(ctx)).spec.certificate_signing_request is None
-    _created(ctx).clear()
     await _reconcile(ctx)
-    assert _created(ctx) == []
-    assert ctx.conditions[-1][2] == "FreshApprovalRequired"
+    assert _names(ctx, CertificateRequest) == ["alpha1-0"]
+    assert ctx.conditions[-1][2] == "Issuing"
 
 
 @pytest.mark.parametrize("explicit_initial", [False, True])

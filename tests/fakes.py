@@ -80,7 +80,9 @@ class FakeClient[T: Resource]:
         if _key(body) in self._objects:
             raise ResourceConflict(f"{body.namespace}/{body.name} already exists")
         if body.metadata is not None and not body.metadata.uid:
-            body.metadata.uid = f"uid-{body.name}"  # The API server assigns one
+            # The API server assigns both
+            body.metadata.uid = f"uid-{body.name}"
+            body.metadata.resource_version = "1"
         self._objects[_key(body)] = body
         self.created.append(body)
         return body

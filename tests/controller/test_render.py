@@ -131,7 +131,7 @@ def test_controller_rbac() -> None:
     client_certs = _one(documents, "Role", CLIENT_CERT_NAMESPACE)
     assert [(rule["resources"], rule["verbs"]) for rule in client_certs["rules"]] == [
         (["secrets"], ["create", "list"]),
-        (["certificaterequests"], ["create", "delete"]),
+        (["certificaterequests"], ["create", "delete", "patch"]),
         (["certificaterequests/status"], ["update"]),
     ]
     leases = _one(documents, "Role", SYSTEM_NAMESPACE)

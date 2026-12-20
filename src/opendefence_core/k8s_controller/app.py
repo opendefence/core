@@ -36,7 +36,7 @@ app = Application(
         RBACRule(Role, verbs=("delete",)),
         RBACRule(
             CertificateRequest,
-            verbs=("create", "delete"),
+            verbs=("create", "delete", "patch"),
             plural="certificaterequests",
             scope="Namespaced",
             namespace=CLIENT_CERT_NAMESPACE,
