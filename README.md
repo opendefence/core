@@ -198,6 +198,16 @@ An Integration owns the paths below `/integrations/<name>`. It can also ask for 
 The controller refuses an Integration that asks for a different path, or for a path that overlaps a path of another Integration on the same domain.
 The controller also refuses an `info.ui.moduleFederation.remoteEntry` that is not a path below `/integrations/<name>/`.
 
+`spec.oidc` makes an Integration an OIDC client of the OpenID Provider.
+The client id is the name of the Integration.
+
+| Field          | Value                                                                           |
+| -------------- | ------------------------------------------------------------------------------- |
+| `secretName`   | The Secret in the namespace of the Integration that core writes for the client. |
+| `redirectUris` | A `domain` and a `path` for each redirect URI. The client can use no other URI. |
+
+The controller refuses a redirect path that is not at or below a route of the Integration on the same domain.
+
 A `ModuleFederation` UI is an ESM remote with the name `<name>-integration` that exposes `./remote-ui`.
 `ui/src/components/integration/remoteContract.ts` defines what the module exports and what the host gives it.
 The host shows the remote inside an element with the attribute `data-integration="<name>"`.
