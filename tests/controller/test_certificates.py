@@ -146,10 +146,11 @@ async def _issued(ctx: FakeContext, *, expired: bool = False) -> CertificateRequ
         .add_extension(csr.extensions.get_extension_for_class(x509.SubjectAlternativeName).value, critical=False)
         .sign(ca_key, hashes.SHA256())
     )
+    approved = request.status.conditions if request.status else None
     request.status = CertificateRequestStatus(
         certificate=base64.b64encode(leaf.public_bytes(serialization.Encoding.PEM)).decode(),
         ca=base64.b64encode(ca.public_bytes(serialization.Encoding.PEM)).decode(),
-        conditions=[Condition(type="Ready", status="True")],
+        conditions=[*(approved or []), Condition(type="Ready", status="True")],
     )
     return request
 
@@ -300,8 +301,14 @@ async def test_one_shot_issuance_and_publication(monkeypatch: pytest.MonkeyPatch
     assert current.spec.certificate_signing_request is None
     assert APPROVAL_ANNOTATION in _annotations(current)
     assert [type(item) for item in ctx.ensured] == [CertificateRequest]
+    # cert-manager signs only an approved request, and only core approves for its issuer
+    pending = await _request(ctx)
+    assert pending.status is not None and pending.status.conditions is not None
+    assert [(c.type, c.status) for c in pending.status.conditions] == [("Approved", "True")]
     request = await _issued(ctx)
     await _reconcile(ctx)
+    signed = (await _request(ctx)).status
+    assert signed is not None and [c.type for c in signed.conditions or []] == ["Approved", "Ready"]  # Approved once
     current = await _current(ctx)
     annotations = _annotations(current)
     assert annotations["example.org/keep"] == "yes"
