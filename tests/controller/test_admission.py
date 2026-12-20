@@ -1,4 +1,4 @@
-"""Admission webhooks: Group parent chains and deletes, Role deletes, User names, callsigns and deletes, Integration paths, ports and entries."""
+"""Admission webhooks: Group parent chains and deletes, Role deletes, User names, callsigns and deletes, Integration paths, ports, entries and redirect URIs."""
 
 from datetime import UTC, datetime, timedelta
 from typing import cast
@@ -19,6 +19,7 @@ from lib_opendefence_core.models.v1alpha1.integration import (
     IntegrationHttpRoute,
     IntegrationInfo,
     IntegrationModuleFederation,
+    IntegrationOidc,
     IntegrationPort,
     IntegrationUi,
 )
@@ -26,6 +27,7 @@ from opendefence_core.k8s_controller.controllers.groups import validate_group
 from opendefence_core.k8s_controller.controllers.integrations import (
     validate_integration,
     validate_integration_entry,
+    validate_integration_oidc,
     validate_integration_paths,
     validate_integration_ports,
 )
@@ -763,6 +765,84 @@ async def test_integration_update_that_keeps_its_entry_is_not_checked() -> None:
     )
 
 
+def _with_oidc(name: str, redirect: tuple[str, str], *routes: tuple[str, str]) -> Integration:
+    """Integration that is an OIDC client with one redirect URI, and the given routes."""
+    integration = _with_routes(name, *routes)
+    integration.spec.oidc = IntegrationOidc.model_validate(
+        {"secretName": f"{name}-oidc", "redirectUris": [{"domain": redirect[0], "path": redirect[1]}]}
+    )
+    return integration
+
+
+async def _validate_integration_oidc(request: FakeAdmissionRequest[Integration]) -> None:
+    await validate_integration_oidc(cast(AdmissionRequest[Integration], request))
+
+
+async def test_integration_without_oidc_is_not_checked() -> None:
+    """An Integration that is not an OIDC client passes."""
+    await _validate_integration_oidc(FakeAdmissionRequest(resource=make_integration("example")))
+
+
+@pytest.mark.parametrize(
+    "redirect",
+    [
+        ("App", "/integrations/example/callback"),
+        ("App", "/integrations/example"),
+        ("Public", "/_example/auth/callback"),
+        ("Public", "/_regex/callback"),
+    ],
+)
+async def test_client_may_redirect_below_its_own_routes(redirect: tuple[str, str]) -> None:
+    """A redirect path at or below the plain part of a route on the same domain is granted, without a lookup."""
+    request = FakeAdmissionRequest(
+        resource=_with_oidc(
+            "example",
+            redirect,
+            ("App", "/integrations/example"),
+            ("Public", "/_example/auth"),
+            ("Public", "^/_regex/(a|b)$"),
+        )
+    )
+    await _validate_integration_oidc(request)
+    assert request.client_calls == 0
+
+
+@pytest.mark.parametrize(
+    "redirect",
+    [
+        ("Public", "/integrations/example/callback"),
+        ("App", "/integrations/other/callback"),
+        ("App", "/integrations/examples/callback"),
+        ("App", "/integrations/example/../other/callback"),
+        ("App", "/callback"),
+    ],
+)
+async def test_client_cannot_redirect_outside_its_routes(redirect: tuple[str, str]) -> None:
+    """The other domain, the prefix of another Integration, a path that only shares the prefix text, and a path
+    that climbs out with .. are refused."""
+    with pytest.raises(AdmissionDenied) as raised:
+        await _validate_integration_oidc(
+            FakeAdmissionRequest(resource=_with_oidc("example", redirect, ("App", "/integrations/example")))
+        )
+    assert raised.value.reason == "RedirectOutsideIntegration"
+
+
+async def test_route_change_checks_the_redirect_paths_again() -> None:
+    """An update that removes the route of a redirect path is refused. An update that keeps both is not checked."""
+    redirect = ("App", "/integrations/example/callback")
+    old = _with_oidc("example", redirect, ("App", "/integrations/example"))
+    with pytest.raises(AdmissionDenied) as raised:
+        await _validate_integration_oidc(
+            FakeAdmissionRequest(operation="UPDATE", resource=_with_oidc("example", redirect), old_resource=old)
+        )
+    assert raised.value.reason == "RedirectOutsideIntegration"
+    # No route covers the redirect path, but nothing changed, so a status write still passes
+    stale = _with_oidc("example", redirect)
+    await _validate_integration_oidc(
+        FakeAdmissionRequest(operation="UPDATE", resource=stale, old_resource=stale.model_copy(deep=True))
+    )
+
+
 async def test_one_webhook_runs_each_integration_check() -> None:
     """The webhook refuses what one of its checks refuses, and passes an Integration that breaks no rule."""
     validate = cast(AdmissionRequest[Integration], FakeAdmissionRequest(resource=_with_routes("example")))
@@ -771,6 +851,7 @@ async def test_one_webhook_runs_each_integration_check() -> None:
         "PathReserved": _with_routes("example", ("Public", "/api")),
         "PortTaken": _with_ports("example", ("TCP", 5000), ("TCP", 5000)),
         "EntryOutsideIntegration": _with_entry("example", "/integrations/other/ui/remoteEntry.js"),
+        "RedirectOutsideIntegration": _with_oidc("example", ("App", "/callback")),
     }
     for reason, integration in refused.items():
         with pytest.raises(AdmissionDenied) as raised:
