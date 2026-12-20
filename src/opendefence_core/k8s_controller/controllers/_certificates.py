@@ -13,7 +13,13 @@ from datetime import UTC, datetime
 from cloudcoil.apimachinery import ObjectMeta
 from cloudcoil.controller import Context
 from cloudcoil.errors import ResourceConflict, ResourceNotFound
-from cloudcoil.models.cert_manager.v1 import CertificateRequest, CertificateRequestSpec, IssuerRef
+from cloudcoil.models.cert_manager.v1 import (
+    CertificateRequest,
+    CertificateRequestSpec,
+    CertificateRequestStatus,
+    Condition,
+    IssuerRef,
+)
 from cloudcoil.models.kubernetes.core.v1 import Secret
 from cloudcoil.patches import diff
 from cloudcoil.resources import Resource
@@ -184,7 +190,24 @@ async def _issue(user: User, ctx: Context[User], secrets: dict[int, Secret]) -> 
     if request is None:
         await _unavailable(user, ctx, "FreshApprovalRequired")
         return
-    await _publish(user, ctx, request, secrets)
+    await _publish(user, ctx, await _approve(ctx, request), secrets)
+
+
+async def _approve(ctx: Context[User], request: CertificateRequest) -> CertificateRequest:
+    """Set Approved, so that cert-manager signs the request. Base lets only core approve for CLIENT_ISSUER."""
+    status = request.status or CertificateRequestStatus()
+    if any(c.type == "Approved" for c in status.conditions or []):
+        return request
+    approved = Condition(
+        type="Approved",
+        status="True",
+        reason="ApprovedByCore",
+        message="An admin approved this user certificate",
+        last_transition_time=datetime.now(UTC),
+    )
+    request.status = status.model_copy(update={"conditions": [*(status.conditions or []), approved]})
+    client = await ctx.client(CertificateRequest)
+    return await client.update_status(request)
 
 
 async def _publish(user: User, ctx: Context[User], request: CertificateRequest, secrets: dict[int, Secret]) -> None:

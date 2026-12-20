@@ -70,6 +70,11 @@ class FakeClient[T: Resource]:
         self.patches.append(operations)
         return updated
 
+    async def update_status(self, body: T) -> T:
+        await self.get(body.name or "", body.namespace)
+        self._objects[_key(body)] = body
+        return body
+
     async def create(self, body: T) -> T:
         if _key(body) in self._objects:
             raise ResourceConflict(f"{body.namespace}/{body.name} already exists")

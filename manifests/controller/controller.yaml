@@ -34,6 +34,14 @@ rules:
   - patch
   - watch
 - apiGroups:
+  - cert-manager.io
+  resources:
+  - signers
+  verbs:
+  - approve
+  resourceNames:
+  - clusterissuers.cert-manager.io/core-client-issuer
+- apiGroups:
   - platform.opendefence.fi
   resources:
   - groups
@@ -183,6 +191,12 @@ rules:
   verbs:
   - create
   - list
+- apiGroups:
+  - cert-manager.io
+  resources:
+  - certificaterequests/status
+  verbs:
+  - update
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
