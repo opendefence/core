@@ -27,11 +27,8 @@ rules:
   resources:
   - certificaterequests
   verbs:
-  - create
-  - delete
   - get
   - list
-  - patch
   - watch
 - apiGroups:
   - cert-manager.io
@@ -191,6 +188,12 @@ rules:
   verbs:
   - create
   - list
+- apiGroups:
+  - cert-manager.io
+  resources:
+  - certificaterequests
+  verbs:
+  - delete
 - apiGroups:
   - cert-manager.io
   resources:

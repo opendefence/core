@@ -57,24 +57,10 @@ class UserSpec(BaseModel):
         alias="approvedAt",
         description="RFC 3339 timestamp of the original user approval; omit while enrollment is pending.",
     )
-    certificate_approved_at: datetime | None = Field(
-        default=None,
-        alias="certificateApprovedAt",
-        description="RFC 3339 timestamp that authorizes a renewal. Must be later than the consumed approval.",
-    )
-    certificate_signing_request: str | None = Field(
-        default=None,
-        alias="certificateSigningRequest",
-        max_length=8192,
-        description=(
-            "Pending PEM PKCS#10 request from the user's client. "
-            "The controller consumes it once per approval and clears it."
-        ),
-    )
 
 
 class UserCertificate(BaseModel):
-    """One user certificate that core issued to the user."""
+    """One user certificate. Only the name is set until core issues it."""
 
     name: str = Field(
         min_length=1,
@@ -83,19 +69,22 @@ class UserCertificate(BaseModel):
             "the user name and an index that starts at 0."
         ),
     )
-    serial: str = Field(min_length=1, description="Serial number of the certificate, in lowercase hexadecimal.")
-    not_before: datetime = Field(alias="notBefore", description="RFC 3339 timestamp when the certificate starts.")
-    not_after: datetime = Field(alias="notAfter", description="RFC 3339 timestamp when the certificate ends.")
+    serial: str | None = Field(default=None, description="Serial number of the certificate, in lowercase hexadecimal.")
+    fingerprint: str | None = Field(
+        default=None, description="SHA-256 of the DER certificate, in lowercase hexadecimal."
+    )
+    issuer: str | None = Field(default=None, description="Issuer name in the certificate, as an RFC 4514 string.")
+    not_before: datetime | None = Field(
+        default=None, alias="notBefore", description="RFC 3339 timestamp when the certificate starts."
+    )
+    not_after: datetime | None = Field(
+        default=None, alias="notAfter", description="RFC 3339 timestamp when the certificate ends."
+    )
 
 
 class UserStatus(PlatformStatus):
     """Observed identity material, effective roles and groups, and UserSyncs."""
 
-    public_key: str | None = Field(
-        default=None,
-        alias="publicKey",
-        description="Public key signature of the user certificate, observed from the cluster.",
-    )
     effective_roles: Annotated[list[ResolvedRef], ListType("map", keys=("name",))] = Field(
         default_factory=list,
         alias="effectiveRoles",
@@ -109,8 +98,8 @@ class UserStatus(PlatformStatus):
     certificates: Annotated[list[UserCertificate], ListType("map", keys=("name",))] = Field(
         default_factory=list,
         description=(
-            "All the certificates that core issued to the user, also the withdrawn ones. "
-            "The controller builds the list from the certificate Secrets, so a restore keeps the list."
+            "All the certificates of the user, also the requested and the withdrawn ones. "
+            "The controller builds the list from the CertificateRequests and the certificate Secrets."
         ),
     )
     syncs: Annotated[list[SyncObservation], ListType("map", keys=("namespace", "name"))] = Field(

@@ -133,7 +133,7 @@ def _new_user(invite: Invite, callsign: str) -> User:
 
 
 async def _create(user: User) -> User:
-    """Create the user under a random free name user-XXXX (ADR 0002)."""
+    """Create the user under a random free name user-XXXX."""
     for _ in range(NAME_ATTEMPTS):
         user.metadata = ObjectMeta(name=f"user-{secrets.randbelow(10_000):04d}")
         with suppress(ResourceConflict):

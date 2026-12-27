@@ -3,73 +3,54 @@
 import base64
 from datetime import UTC, datetime
 
-from cloudcoil.controller import get_condition
-from cloudcoil.errors import APIError, ResourceNotFound
-from cloudcoil.models.cert_manager.v1 import CertificateRequest
-from cloudcoil.patches import diff
+from cloudcoil.errors import ResourceConflict
 from fastapi import APIRouter, HTTPException, status
 from fastapi.responses import Response
 
 from lib_opendefence_core.logging import get_logger
-from lib_opendefence_core.models.v1alpha1 import CERTIFICATE_READY_CONDITION
 from opendefence_core.api.dependencies import JWTUser
+from opendefence_core.api.lib.certificate_requests import create_request, list_requests
 from opendefence_core.api.routes.certificates.schema import CSR_RESPONSES, PEM_MEDIA_TYPE, PEM_RESPONSES, CsrRequest
 from opendefence_core.certificates import (
     accepted_entry,
-    approval_used,
     certificate_identity,
     check_csr,
     wants_certificate,
 )
-from opendefence_core.naming import CLIENT_CERT_NAMESPACE
 
 logger = get_logger(__name__)
 
 router = APIRouter(prefix="/certificates", tags=["certificates"])
 
-CERTIFICATE_NOT_ISSUED_MESSAGE = "Certificate not issued yet."
-
 
 @router.post("/csr", status_code=status.HTTP_202_ACCEPTED, responses=CSR_RESPONSES)
 async def submit_csr(request: CsrRequest, user: JWTUser) -> None:
-    """Store the caller's CSR for the controller to sign under the current approval."""
-    if not wants_certificate(user):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="User is not approved.")
-    if approval_used(user):
-        raise HTTPException(status.HTTP_409_CONFLICT, detail="Approval already used.")
+    """Create a CertificateRequest for the caller's CSR. It waits for approval (ADR 0003)."""
+    if user.spec.revoked_at is not None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="User is revoked.")
     try:
         check_csr(request.csr.encode(), *certificate_identity(user))
     except ValueError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
-    desired = user.model_copy(deep=True)
-    desired.spec.certificate_signing_request = request.csr
     try:
-        await user.async_patch(diff(user, desired))
-    except APIError as exc:
-        if exc.status_code not in (409, 422):
-            raise
-        raise HTTPException(status.HTTP_409_CONFLICT, detail="User changed; retry.") from exc
+        await create_request(user, request.csr)
+    except ResourceConflict as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Another CSR was sent at the same time; retry.") from exc
     logger.audit("User %s submitted a CSR", user.name)
 
 
 @router.get("/chain.pem", response_class=Response, responses=PEM_RESPONSES)
 async def get_certificate(user: JWTUser) -> Response:
-    """Download the caller's issued certificate chain once the controller has accepted it."""
-    ready = get_condition(user, CERTIFICATE_READY_CONDITION)
-    if not wants_certificate(user) or ready is None or ready.status != "True" or user.status is None:
-        raise HTTPException(status.HTTP_409_CONFLICT, detail=CERTIFICATE_NOT_ISSUED_MESSAGE)
-    now = datetime.now(UTC)
-    name = next(
-        (entry.name for entry in user.status.certificates if accepted_entry(user, int(entry.serial, 16), now)),
-        None,
-    )
-    if name is None:
-        raise HTTPException(status.HTTP_409_CONFLICT, detail=CERTIFICATE_NOT_ISSUED_MESSAGE)
-    try:
-        issued = await CertificateRequest.async_get(name, CLIENT_CERT_NAMESPACE)
-    except ResourceNotFound as exc:
-        raise HTTPException(status.HTTP_409_CONFLICT, detail=CERTIFICATE_NOT_ISSUED_MESSAGE) from exc
-    if issued.status is None or not issued.status.certificate:
-        raise HTTPException(status.HTTP_409_CONFLICT, detail=CERTIFICATE_NOT_ISSUED_MESSAGE)
+    """Download the chain of the caller's newest certificate once the controller has accepted it."""
+    not_issued = HTTPException(status.HTTP_409_CONFLICT, detail="Certificate not issued yet.")
+    if not wants_certificate(user) or user.status is None:
+        raise not_issued
+    requests = await list_requests(user)
+    issued = requests[max(requests)] if requests else None
+    if issued is None or issued.status is None or not issued.status.certificate:
+        raise not_issued
+    serial = next((entry.serial for entry in user.status.certificates if entry.name == issued.name), None)
+    if serial is None or not accepted_entry(user, int(serial, 16), datetime.now(UTC)):
+        raise not_issued
     chain = base64.b64decode(issued.status.certificate) + base64.b64decode(issued.status.ca or "")
     return Response(content=chain, media_type=PEM_MEDIA_TYPE)

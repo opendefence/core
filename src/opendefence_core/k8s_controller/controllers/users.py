@@ -20,15 +20,16 @@ from opendefence_core.k8s_controller.controllers._refs import (
     resolve_refs,
 )
 from opendefence_core.k8s_controller.controllers._syncs import observe_syncs, report_integrations_synced, requeue_named
+from opendefence_core.naming import USER_LABEL
 
 USER_NAME = re.compile(r"user-[0-9]{4}")
 
-users = Controller(User, name="users", owns=(CertificateRequest,), events=recorder("users"))
+users = Controller(User, name="users", events=recorder("users"))
 
 
 @users.validate(operations=("CREATE", "UPDATE"))
 async def validate_user(request: AdmissionRequest[User]) -> None:
-    """Reject a new name that is not user-XXXX (ADR 0002), and a taken callsign.
+    """Reject a new name that is not user-XXXX, and a taken callsign.
 
     Callsigns are compared without regard to case. Users are named independently of
     their callsign, so Kubernetes no longer keeps callsigns unique.
@@ -97,6 +98,13 @@ async def reconcile_user(user: User, ctx: Context[User]) -> None:
     roles = resolve_refs(ctx, Role, [ObjectRef(name=name) for name in effective_roles(user, by_name)])
     mark_resolved(ctx)
     ctx.set_status(effective_roles=roles, effective_groups=groups)
+
+
+@users.watch(CertificateRequest)
+def certificate_request_changed(request: CertificateRequest) -> list[ResourceKey]:
+    """Requeue the User that the label of this request names. The request has no owner."""
+    name = ((request.metadata.labels if request.metadata else None) or {}).get(USER_LABEL)
+    return [ResourceKey(name)] if name else []
 
 
 @users.watch(Role)

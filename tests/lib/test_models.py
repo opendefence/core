@@ -83,13 +83,9 @@ def test_user_crd_is_cluster_scoped_with_status_and_aliases() -> None:
     assert _version(manifest)["subresources"] == {"status": {}}
     spec = _schema(User)["properties"]["spec"]["properties"]
     status = _schema(User)["properties"]["status"]["properties"]
-    assert "publicKey" not in spec
-    assert "publicKey" in status
     assert "assignedRoles" in spec
     assert "callsign" in spec
     assert spec["callsign"]["pattern"] == r"^[A-Za-z0-9][A-Za-z0-9_]{2,29}$"
-    assert spec["certificateApprovedAt"]["format"] == "date-time"
-    assert "certificateApprovedAt" not in _schema(User)["properties"]["spec"]["required"]
     assert {"Callsign", "Revoked", "Approved", "Age"} <= _column_names(manifest)
     assert "syncs" in status
 

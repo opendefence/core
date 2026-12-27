@@ -124,7 +124,7 @@ def test_controller_run_rejects_bad_configuration(monkeypatch: pytest.MonkeyPatc
     calls: list[list[str]] = []
     monkeypatch.setattr(console.controller_app, "main", calls.append)
     monkeypatch.setattr(console, "get_controller_config", controller_config.Config)  # uncached, reads the patched env
-    monkeypatch.setenv("CORE_CONTROLLER_USER_CERTIFICATE_DURATION", "5d")
+    monkeypatch.setenv("CORE_CONTROLLER_PORT_SERVICE_TYPE", "ClusterIP")
     result = runner.invoke(opendefence_core_cli, ["controller", "run"])
     assert isinstance(result.exception, ValidationError)
     assert calls == []

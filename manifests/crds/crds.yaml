@@ -1544,22 +1544,6 @@ spec:
                   while enrollment is pending.
                 title: Approvedat
                 nullable: true
-              certificateApprovedAt:
-                format: date-time
-                type: string
-                default: null
-                description: RFC 3339 timestamp that authorizes a renewal. Must be
-                  later than the consumed approval.
-                title: Certificateapprovedat
-                nullable: true
-              certificateSigningRequest:
-                maxLength: 8192
-                type: string
-                default: null
-                description: Pending PEM PKCS#10 request from the user's client. The
-                  controller consumes it once per approval and clears it.
-                title: Certificatesigningrequest
-                nullable: true
             required:
             - callsign
             title: UserSpec
@@ -1627,13 +1611,6 @@ spec:
                 description: Most recent metadata.generation observed by the controller.
                 title: Observedgeneration
                 nullable: true
-              publicKey:
-                type: string
-                default: null
-                description: Public key signature of the user certificate, observed
-                  from the cluster.
-                title: Publickey
-                nullable: true
               effectiveRoles:
                 description: Names and UIDs of the roles the user holds, directly
                   or through a group.
@@ -1689,11 +1666,12 @@ spec:
                 - name
                 x-kubernetes-list-type: map
               certificates:
-                description: All the certificates that core issued to the user, also
-                  the withdrawn ones. The controller builds the list from the certificate
-                  Secrets, so a restore keeps the list.
+                description: All the certificates of the user, also the requested
+                  and the withdrawn ones. The controller builds the list from the
+                  CertificateRequests and the certificate Secrets.
                 items:
-                  description: One user certificate that core issued to the user.
+                  description: One user certificate. Only the name is set until core
+                    issues it.
                   properties:
                     name:
                       description: 'Name of the Secret and the CertificateRequest
@@ -1703,26 +1681,41 @@ spec:
                       title: Name
                       type: string
                     serial:
+                      type: string
+                      default: null
                       description: Serial number of the certificate, in lowercase
                         hexadecimal.
-                      minLength: 1
                       title: Serial
+                      nullable: true
+                    fingerprint:
                       type: string
+                      default: null
+                      description: SHA-256 of the DER certificate, in lowercase hexadecimal.
+                      title: Fingerprint
+                      nullable: true
+                    issuer:
+                      type: string
+                      default: null
+                      description: Issuer name in the certificate, as an RFC 4514
+                        string.
+                      title: Issuer
+                      nullable: true
                     notBefore:
+                      format: date-time
+                      type: string
+                      default: null
                       description: RFC 3339 timestamp when the certificate starts.
-                      format: date-time
                       title: Notbefore
-                      type: string
+                      nullable: true
                     notAfter:
-                      description: RFC 3339 timestamp when the certificate ends.
                       format: date-time
-                      title: Notafter
                       type: string
+                      default: null
+                      description: RFC 3339 timestamp when the certificate ends.
+                      title: Notafter
+                      nullable: true
                   required:
                   - name
-                  - serial
-                  - notBefore
-                  - notAfter
                   title: UserCertificate
                   type: object
                 title: Certificates

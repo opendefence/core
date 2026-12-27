@@ -26,8 +26,6 @@ spec:
           args: [controller, run] # after the image entrypoint, tini -- opendefence_core
           envFrom:
             - configMapRef:
-                name: core-controller-config
-            - configMapRef:
                 name: core-config # manifests/config.yaml
           ports:
             - name: health

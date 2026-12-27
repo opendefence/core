@@ -75,42 +75,6 @@ def test_controller_deployment_is_hardened() -> None:
     assert volumes["webhook-tls"]["secret"]["secretName"] == CONTROLLER_TLS_SECRET
 
 
-def test_certificate_settings_are_overridable(tmp_path: Path) -> None:
-    """Kustomize changes both the configured lifetime and the Deployment's hashed reference."""
-    package = yaml.safe_load((ROOT / "zarf.yaml").read_text())
-    controller = next(component for component in package["components"] if component["name"] == "controller")
-    assert controller["manifests"] == [{"name": "controller", "kustomizations": ["manifests/controller"]}]
-    base = _kustomized()
-    config = _one(base, "ConfigMap")
-    assert config["data"] == {"CORE_CONTROLLER_USER_CERTIFICATE_DURATION": "2880h"}
-    (tmp_path / "kustomization.yaml").write_text(
-        yaml.safe_dump(
-            {
-                "apiVersion": "kustomize.config.k8s.io/v1beta1",
-                "kind": "Kustomization",
-                "resources": [str((ROOT / CONTROLLER_PATH.parent).relative_to(tmp_path, walk_up=True))],
-                "configMapGenerator": [
-                    {
-                        "name": "core-controller-config",
-                        "namespace": SYSTEM_NAMESPACE,
-                        "behavior": "merge",
-                        "literals": ["CORE_CONTROLLER_USER_CERTIFICATE_DURATION=1440h"],
-                    }
-                ],
-            }
-        )
-    )
-    overlay = _kustomized(tmp_path)
-    overridden = _one(overlay, "ConfigMap")
-    assert overridden["data"]["CORE_CONTROLLER_USER_CERTIFICATE_DURATION"] == "1440h"
-    assert overridden["metadata"]["name"] != config["metadata"]["name"]
-    container = _one(overlay, "Deployment")["spec"]["template"]["spec"]["containers"][0]
-    assert [source["configMapRef"]["name"] for source in container["envFrom"]] == [
-        overridden["metadata"]["name"],
-        "core-config",
-    ]
-
-
 def test_controller_rbac() -> None:
     """Leases for leader election, read-only Syncs, and no access to private keys."""
     documents = _documents(CONTROLLER_PATH)
@@ -122,7 +86,7 @@ def test_controller_rbac() -> None:
         assert (f"{plural}/status",) not in rules
     assert ("certificates",) not in rules
     assert ("secrets",) not in rules
-    assert "delete" in rules[("certificaterequests",)]
+    assert rules[("certificaterequests",)] == ["get", "list", "watch"]
     # Only core approves a user certificate: cert-manager checks `approve` on the signer of core's issuer
     [signers] = [rule for rule in cluster_role["rules"] if rule["resources"] == ["signers"]]
     assert signers["verbs"] == ["approve"]
@@ -131,6 +95,7 @@ def test_controller_rbac() -> None:
     client_certs = _one(documents, "Role", CLIENT_CERT_NAMESPACE)
     assert [(rule["resources"], rule["verbs"]) for rule in client_certs["rules"]] == [
         (["secrets"], ["create", "list"]),
+        (["certificaterequests"], ["delete"]),
         (["certificaterequests/status"], ["update"]),
     ]
     leases = _one(documents, "Role", SYSTEM_NAMESPACE)

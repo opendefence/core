@@ -3,11 +3,11 @@
 import base64
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
 from cloudcoil.apimachinery import ObjectMeta
-from cloudcoil.errors import APIError, ResourceNotFound
+from cloudcoil.errors import ResourceConflict
 from cloudcoil.models.cert_manager.v1 import CertificateRequest, CertificateRequestStatus
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -15,7 +15,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 from fastapi.testclient import TestClient
 
-from lib_opendefence_core.models.v1alpha1 import CERTIFICATE_READY_CONDITION, Invite, User, UserCertificate, UserStatus
+from lib_opendefence_core.models.v1alpha1 import Invite, User, UserCertificate, UserStatus
 from opendefence_core.api.app import app
 from opendefence_core.api.dependencies import jwt_user
 from opendefence_core.api.lib.invites import InviteNotRedeemable
@@ -24,8 +24,9 @@ from opendefence_core.api.lib.uids import compact
 from opendefence_core.api.lib.users import CallsignTaken
 from opendefence_core.api.routes.enrollment import views as enrollment_views
 from opendefence_core.api.routes.health import views as health_views
-from opendefence_core.certificates import APPROVAL_ANNOTATION, certificate_identity
-from tests.factories import accept_certificate, condition, make_client_certificate, make_invite, make_user, uid
+from opendefence_core.certificates import certificate_identity
+from tests.factories import accept_certificate, make_client_certificate, make_invite, make_user, uid
+from tests.fakes import FakeList
 
 client = TestClient(app)
 
@@ -117,8 +118,9 @@ def test_enroll(monkeypatch: pytest.MonkeyPatch) -> None:
         "callsign": "bravo2",
         "approvalCode": "ABCD1234",
         "approved": False,
-        "certificateCommonName": None,
-        "certificateUri": None,
+        # The client makes its signing request before approval
+        "certificateCommonName": "local-dev#bravo2",
+        "certificateUri": "urn:opendefence:user:bravo2",
     }
     assert body["token"]["accessToken"] == "token"
     assert body["token"]["tokenType"] == "Bearer"
@@ -176,17 +178,43 @@ def _as(user: User) -> None:
     app.dependency_overrides[jwt_user] = lambda: user
 
 
-def _ready(user: User, ready: bool = True) -> User:
-    """CertificateReady, two listed certificates, and the newer one, alpha1-2, accepted."""
+def _send_csr(user: User, csr: str) -> int:
+    """Send the CSR as this user and return the status code."""
+    _as(user)
+    return client.post("/api/v3/certificates/csr", json={"csr": csr}).status_code
+
+
+@pytest.fixture
+def requests(monkeypatch: pytest.MonkeyPatch, as_user: None) -> dict[str, CertificateRequest]:
+    """The CertificateRequests of alpha1 by name."""
+    _ = as_user
+    store: dict[str, CertificateRequest] = {}
+
+    async def async_list(namespace: str, label_selector: str) -> FakeList[CertificateRequest]:
+        assert (namespace, label_selector) == ("opendefence-client-certs", "platform.opendefence.fi/user=alpha1")
+        return FakeList(list(store.values()))
+
+    async def async_create(self: CertificateRequest) -> None:
+        store[self.name or ""] = self
+
+    monkeypatch.setattr(CertificateRequest, "async_list", async_list)
+    monkeypatch.setattr(CertificateRequest, "async_create", async_create)
+    return store
+
+
+def _issued(name: str) -> CertificateRequest:
+    """A signed CertificateRequest."""
+    status = CertificateRequestStatus(
+        certificate=base64.b64encode(f"{name}\n".encode()).decode(), ca=base64.b64encode(b"ca\n").decode()
+    )
+    return CertificateRequest(metadata=ObjectMeta(name=name), status=status)
+
+
+def _ready(user: User) -> User:
+    """Two issued certificates, of which the newer one, alpha1-2, is accepted."""
     accept_certificate(user, make_client_certificate(*certificate_identity(user), serial=0xA2))
-    certificates = [
-        UserCertificate(
-            name=f"alpha1-{index}", serial=f"a{index}", not_before=datetime.now(UTC), not_after=datetime.now(UTC)
-        )
-        for index in (1, 2)
-    ]
     user.status = UserStatus(
-        conditions=[condition(CERTIFICATE_READY_CONDITION, ready, "Issued")], certificates=certificates
+        certificates=[UserCertificate(name="alpha1-1", serial="a1"), UserCertificate(name="alpha1-2", serial="a2")]
     )
     return user
 
@@ -196,90 +224,73 @@ def test_csr_requires_token() -> None:
     assert client.post("/api/v3/certificates/csr", json={"csr": "x"}).status_code == 401
 
 
-@pytest.mark.parametrize(
-    ("problem", "status"), [("unapproved", 403), ("used", 409), ("identity", 400), ("garbage", 400)]
-)
+@pytest.mark.parametrize(("problem", "status"), [("revoked", 403), ("identity", 400), ("garbage", 400)])
 def test_csr_rejected(as_user: None, problem: str, status: int) -> None:
-    """Unapproved users, used approvals, and CSRs for another identity are refused."""
+    """Revoked users and CSRs for another identity are refused."""
     _ = as_user
-    user = _user(approved=problem != "unapproved")
+    user = _user(approved=True)
     csr = _csr(user)
-    if problem == "used":
-        assert user.metadata is not None and user.spec.approved_at is not None
-        user.metadata.annotations = {APPROVAL_ANNOTATION: user.spec.approved_at.isoformat()}
+    if problem == "revoked":
+        user.spec.revoked_at = datetime.now(UTC)
     if problem == "identity":
         csr = _csr(_user("bravo2", approved=True))
-    _as(user)
-    response = client.post("/api/v3/certificates/csr", json={"csr": "not a csr" if problem == "garbage" else csr})
-    assert response.status_code == status
+    assert _send_csr(user, "not a csr" if problem == "garbage" else csr) == status
 
 
-@pytest.mark.parametrize("conflict", [None, 409, 422])
-def test_csr_stored_on_the_callers_user(monkeypatch: pytest.MonkeyPatch, as_user: None, conflict: int | None) -> None:
-    """A valid CSR is patched onto the token's User, also after a callsign change; races are 409."""
-    _ = as_user
-    user = _user(approved=True)
-    user.spec.callsign = "renamed"
-    _as(user)
+@pytest.mark.parametrize("approved", [True, False])
+def test_csr_creates_one_request(requests: dict[str, CertificateRequest], approved: bool) -> None:
+    """A CSR becomes a CertificateRequest, also before approval; the same CSR again makes no second one."""
+    user = _user(approved=approved)
     csr = _csr(user)
-    patched: list[tuple[str | None, list[dict[str, Any]]]] = []
-
-    async def async_patch(self: User, operations: list[dict[str, Any]]) -> User:
-        if conflict:
-            raise APIError("changed", status_code=conflict)
-        patched.append((self.name, operations))
-        return self
-
-    monkeypatch.setattr(User, "async_patch", async_patch)
-    response = client.post("/api/v3/certificates/csr", json={"csr": csr})
-    if conflict:
-        assert response.status_code == 409
-        return
-    assert response.status_code == 202
-    [(name, operations)] = patched
-    assert name == "alpha1"
-    assert {"op": "add", "path": "/spec/certificateSigningRequest", "value": csr} in operations
+    assert [_send_csr(user, csr), _send_csr(user, csr)] == [202, 202]
+    [(name, created)] = requests.items()
+    assert (name, created.status) == ("alpha1-0", None)
+    assert created.spec is not None and base64.b64decode(created.spec.request).decode() == csr
 
 
-@pytest.mark.parametrize("state", ["unready", "not-ready", "revoked", "missing", "unlisted", "pending"])
-def test_pem_not_issued(monkeypatch: pytest.MonkeyPatch, as_user: None, state: str) -> None:
-    """Only a certificate the controller accepted is served."""
-    _ = as_user
+def test_csr_takes_the_next_free_name(requests: dict[str, CertificateRequest]) -> None:
+    """The index follows the requests and the listed certificates whose request is gone."""
+    user = _ready(_user(approved=True))
+    assert [_send_csr(user, _csr(user)), _send_csr(user, _csr(user))] == [202, 202]
+    assert list(requests) == ["alpha1-3", "alpha1-4"]
+
+
+@pytest.mark.usefixtures("requests")
+def test_csr_race_is_a_conflict(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Two CSRs at the same time want one name; the second client tries again."""
+    taken = AsyncMock(side_effect=ResourceConflict("exists", status_code=409))
+    monkeypatch.setattr(CertificateRequest, "async_create", taken)
     user = _user(approved=True)
-    if state != "unready":
-        _ready(user, state != "not-ready")
+    assert _send_csr(user, _csr(user)) == 409
+
+
+@pytest.mark.parametrize("state", ["no-status", "revoked", "missing", "unsigned", "not-accepted", "newer-waits"])
+def test_pem_not_issued(requests: dict[str, CertificateRequest], state: str) -> None:
+    """Only the newest certificate is served, and only once the controller accepted it."""
+    user = _user(approved=True)
+    if state != "no-status":
+        _ready(user)
     if state == "revoked":
         user.spec.revoked_at = datetime.now(UTC)
-    if state == "unlisted":
-        assert user.status is not None
-        user.status.certificates = user.status.certificates[:1]
+    if state != "missing":
+        requests["alpha1-2"] = _issued("alpha1-2")
+    if state == "unsigned":
+        requests["alpha1-2"].status = None
+    if state == "not-accepted":
+        assert user.metadata is not None
+        user.metadata.annotations = {}
+    if state == "newer-waits":
+        requests["alpha1-3"] = CertificateRequest(metadata=ObjectMeta(name="alpha1-3"))
     _as(user)
-
-    async def async_get(name: str, namespace: str) -> CertificateRequest:
-        if state == "missing":
-            raise ResourceNotFound(f"{namespace}/{name}")
-        return CertificateRequest(metadata=ObjectMeta(name=name, namespace=namespace))
-
-    monkeypatch.setattr(CertificateRequest, "async_get", async_get)
     assert client.get("/api/v3/certificates/chain.pem").status_code == 409
 
 
-def test_pem_download(monkeypatch: pytest.MonkeyPatch, as_user: None) -> None:
-    """The accepted chain is served leaf first, from the CertificateRequest of the accepted certificate."""
-    _ = as_user
+def test_pem_download(requests: dict[str, CertificateRequest]) -> None:
+    """The chain of the newest certificate is served leaf first."""
     _as(_ready(_user(approved=True)))
-    seen: list[tuple[str, str]] = []
-
-    async def async_get(name: str, namespace: str) -> CertificateRequest:
-        seen.append((namespace, name))
-        status = CertificateRequestStatus(
-            certificate=base64.b64encode(b"leaf\n").decode(), ca=base64.b64encode(b"ca\n").decode()
-        )
-        return CertificateRequest(metadata=ObjectMeta(name=name, namespace=namespace), status=status)
-
-    monkeypatch.setattr(CertificateRequest, "async_get", async_get)
+    for name in ("alpha1-1", "alpha1-2"):
+        requests[name] = _issued(name)
     response = client.get("/api/v3/certificates/chain.pem")
     assert response.status_code == 200
-    assert response.content == b"leaf\nca\n"
+    assert response.content == b"alpha1-2\nca\n"
     assert response.headers["content-type"] == "application/x-pem-file"
-    assert seen == [("opendefence-client-certs", "alpha1-2")]

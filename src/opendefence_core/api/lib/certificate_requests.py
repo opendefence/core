@@ -1,0 +1,56 @@
+"""The CertificateRequests of a User: one for each CSR that the User sends."""
+
+import base64
+
+from cloudcoil.apimachinery import ObjectMeta
+from cloudcoil.models.cert_manager.v1 import CertificateRequest, CertificateRequestSpec, IssuerRef
+
+from lib_opendefence_core.models.v1alpha1 import User
+from opendefence_core.api.config import get_api_config
+from opendefence_core.certificates import certificate_index
+from opendefence_core.naming import CLIENT_CERT_NAMESPACE, CLIENT_ISSUER, USER_LABEL, user_certificate_name
+
+
+def new_request(user: User, csr: str, index: int) -> CertificateRequest:
+    """One immutable signing request for the PEM CSR. It waits for approval.
+
+    It has no owner: only the name and the label link it to the User.
+    """
+    return CertificateRequest(
+        metadata=ObjectMeta(
+            name=user_certificate_name(user, index),
+            namespace=CLIENT_CERT_NAMESPACE,
+            labels={USER_LABEL: user.name or ""},
+        ),
+        spec=CertificateRequestSpec(
+            request=base64.b64encode(csr.encode()).decode(),
+            duration=get_api_config().user_certificate_duration,
+            usages=["digital signature", "client auth"],
+            issuer_ref=IssuerRef(name=CLIENT_ISSUER, kind="ClusterIssuer", group="cert-manager.io"),
+        ),
+    )
+
+
+async def list_requests(user: User) -> dict[int, CertificateRequest]:
+    """The user's CertificateRequests by index."""
+    listed = await CertificateRequest.async_list(
+        namespace=CLIENT_CERT_NAMESPACE, label_selector=f"{USER_LABEL}={user.name}"
+    )
+    found = {certificate_index(user, request.name): request async for request in listed}
+    return {index: request for index, request in found.items() if index is not None}
+
+
+async def create_request(user: User, csr: str) -> None:
+    """Create the request for this CSR, unless it exists. Raise ResourceConflict if another CSR took the name."""
+    requests = await list_requests(user)
+    new = new_request(user, csr, _next_index(user, requests))
+    if new.spec and any(request.spec and request.spec.request == new.spec.request for request in requests.values()):
+        return
+    await new.async_create()
+
+
+def _next_index(user: User, requests: dict[int, CertificateRequest]) -> int:
+    """One more than the highest index. The status also lists the certificates whose request is gone."""
+    names = [entry.name for entry in user.status.certificates] if user.status else list[str]()
+    listed = [index for name in names if (index := certificate_index(user, name)) is not None]
+    return max([*requests, *listed], default=-1) + 1

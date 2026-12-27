@@ -2,35 +2,39 @@
 
 ![CSR flow](csr_flow_visualization.drawio.svg)
 
-Each approval of a User gives one user certificate.
+Each user certificate needs the approval of an admin. A User can have more than one.
 The client generates the key pair, and the server never holds a private key.
 
 ## Flow
 
-1. `POST /api/v3/enrollment` redeems an invite and returns a JWT.
-2. An admin checks the approval code and sets `approvedAt`.
-3. `GET /api/v3/enrollment` returns `certificateCommonName` and `certificateUri` after approval.
-4. The client sends a CSR for that identity with `POST /api/v3/certificates/csr`.
-5. The controller consumes the approval and creates the CertificateRequest `<resource-name>-<index>`
-   in `opendefence-client-certs`. cert-manager signs it with `core-client-issuer`.
+1. `POST /api/v3/enrollment` redeems an invite and returns a JWT, `certificateCommonName`, and `certificateUri`.
+2. The client sends a CSR for that identity with `POST /api/v3/certificates/csr`.
+3. The API creates the CertificateRequest `<resource-name>-<index>` in `opendefence-client-certs`.
+   The CertificateRequest is not approved, so cert-manager does not sign it.
+4. An admin checks the approval code and sets `approvedAt`.
+5. The controller sets the `Approved` condition of the CertificateRequest.
+   cert-manager signs it with `core-client-issuer`.
    The controller then writes the certificate to the Secret `<resource-name>-<index>`.
 6. `GET /api/v3/certificates/chain.pem` returns the leaf certificate and the CA.
 7. `GET https://app.<domain>/api/v3/users/me` with the user certificate returns the caller.
 
+A client that can store the private key safely sends the CSR before the approval. Other clients, such as the web UI, send it after.
+The controller then approves the CertificateRequest at once.
+
 ## API
 
-| Route                                | Status code | Meaning                               |
-| ------------------------------------ | ----------- | ------------------------------------- |
-| `POST /api/v3/certificates/csr`      | `202`       | CSR Stored but not processed          |
-|                                      | `400`       | Invalid CSR                           |
-|                                      | `401`       | No valid JWT                          |
-|                                      | `403`       | Not approved                          |
-|                                      | `409`       | Approval used or User changed (retry) |
-| `GET /api/v3/certificates/chain.pem` | `200`       | PEM chain                             |
-|                                      | `401`       | No valid JWT                          |
-|                                      | `409`       | Not ready                             |
-| `POST /api/v3/certificates/ocsp`     | `200`       | DER OCSP response                     |
-| `GET /api/v3/certificates/ocsp/...`  | `200`       | DER OCSP response                     |
+| Route                                | Status code | Meaning                                       |
+| ------------------------------------ | ----------- | --------------------------------------------- |
+| `POST /api/v3/certificates/csr`      | `202`       | CertificateRequest created, not signed yet    |
+|                                      | `400`       | Invalid CSR                                   |
+|                                      | `401`       | No valid JWT                                  |
+|                                      | `403`       | Revoked                                       |
+|                                      | `409`       | Another CSR was sent at the same time (retry) |
+| `GET /api/v3/certificates/chain.pem` | `200`       | PEM chain                                     |
+|                                      | `401`       | No valid JWT                                  |
+|                                      | `409`       | Not ready                                     |
+| `POST /api/v3/certificates/ocsp`     | `200`       | DER OCSP response                             |
+| `GET /api/v3/certificates/ocsp/...`  | `200`       | DER OCSP response                             |
 
 The body is `{"csr": "<PEM>"}`. A valid CSR has an ECDSA P-256 key, a valid signature, the subject
 `CN=<certificateCommonName>`, and one extension: a subjectAltName with the URI `<certificateUri>`.
@@ -87,7 +91,7 @@ A response is valid for 10 minutes. A response without a nonce has cache headers
 A response with a nonce has `Cache-Control: no-store`.
 
 The responder signs with a delegated responder certificate, not with the CA key.
-The Certificate `core-api-ocsp` in `opendefence-system` gets it from `core-client-issuer` with the
+The Certificate `core-api-ocsp` in `opendefence-system` gets it from base's `client-ocsp-issuer` with the
 `ocsp signing` usage. cert-manager renews it, and the API reads the new files on the next request.
 
 Each certificate from `core-client-issuer` contains this URL in its Authority Information Access
@@ -98,29 +102,35 @@ The API does not use OCSP. It checks the accepted credentials directly.
 
 ## Approval
 
-`approvedAt` authorizes the first certificate.
-`certificateApprovedAt` authorizes exactly one renewal. It must be later than the consumed approval.
-Each approval signs one CSR. After that, the API refuses CSRs until a fresh approval.
-A fresh `certificateApprovedAt` withdraws the current certificate at once.
-Revoking a User withdraws the certificate and deletes the CertificateRequest of the consumed approval.
+Only core approves a CertificateRequest for `core-client-issuer`.
+Base's cert-manager approves requests only for base's own ClusterIssuers and for namespaced Issuers.
+The package component `approval` stops the deployment on a base that approves for every ClusterIssuer.
+cert-manager approves the OCSP responder certificate `core-api-ocsp` automatically.
+
+The `Approved` condition of a CertificateRequest is the approval of that certificate.
+`approvedAt` approves only the first certificate of the User. The controller then sets `Approved`.
+For each later certificate, an admin sets `Approved` on its CertificateRequest.
+Core accepts each approved and valid certificate of the User. A new certificate does not withdraw an old one.
+A User has at most one CertificateRequest that waits for approval. A new CSR replaces it.
+Revoking a User withdraws all the certificates and deletes all the CertificateRequests of the User.
 The Secrets stay.
+A CertificateRequest has no owner. Only its name and the label `platform.opendefence.fi/user` link it to the User.
+The CertificateRequest of a deleted User stays. The controller never approves a CertificateRequest that is older than its User.
 Approval is permanent: the admission webhook refuses an update that removes or changes `approvedAt`.
 
 ## Status
 
-The `CertificateReady` condition reason associated with a `User` shows progress:
+The reason of the `CertificateReady` condition of a User shows the state of the newest certificate:
 
-| Status                       | Meaning                                                             |
-| ---------------------------- | ------------------------------------------------------------------- |
-| `PendingApproval`            | The User is not approved.                                           |
-| `Revoked`                    | The User is revoked.                                                |
-| `AwaitingRequest`            | The approval is fresh. The controller waits for a CSR.              |
-| `InvalidRequest`             | The stored CSR is not valid. The message tells why. Send a new CSR. |
-| `Issuing`                    | cert-manager has not signed the request yet.                        |
-| `Issued`                     | The certificate is verified and accepted.                           |
-| `InvalidCertificate`         | The signed certificate failed verification.                         |
-| `CertificateOutsideValidity` | The certificate is expired or not yet valid.                        |
-| `FreshApprovalRequired`      | The approval is consumed and its CertificateRequest is missing.     |
+| Status                       | Meaning                                                            |
+| ---------------------------- | ------------------------------------------------------------------ |
+| `AwaitingRequest`            | No CertificateRequest exists. The controller waits for a CSR.      |
+| `PendingApproval`            | The CertificateRequest waits for approval.                         |
+| `Revoked`                    | The User is revoked.                                               |
+| `Issuing`                    | The request is approved. cert-manager has not signed it yet.       |
+| `Issued`                     | The certificate is verified and accepted.                          |
+| `InvalidCertificate`         | The signed certificate failed verification. The message tells why. |
+| `CertificateOutsideValidity` | The certificate is expired or not yet valid.                       |
 
 ## Identity
 
@@ -146,10 +156,10 @@ After cert-manager issues the certificate, the controller writes the Secret in `
 The Secret has the type `Opaque`, the label `platform.opendefence.fi/user: <User name>`, and the key `tls.crt`.
 `tls.crt` contains only the certificate PEM. The Secret has no private key and no owner. It is immutable.
 
-`status.certificates` of the User lists all the certificates of the User: `name`, `serial`, `notBefore`, and `notAfter`.
-The list also contains the withdrawn certificates.
-The controller builds the list from the Secrets with the label of the User.
-A restore drops the status, and the controller then builds the list again from the Secrets.
+`status.certificates` of the User lists all the certificates of the User: `name`, `serial`, `fingerprint`, `issuer`, `notBefore`, and `notAfter`.
+A certificate that is not issued yet has only the `name`. The list also contains the withdrawn certificates.
+The controller builds the list from the CertificateRequests and the Secrets with the label of the User.
+A restore drops the status, and the controller then builds the list again.
 The OCSP responder and the API do not use the list to accept a certificate.
 
 ## Accepted credentials
@@ -159,21 +169,7 @@ Each record has `fingerprintSha256` (SHA-256 of the leaf DER), `serial` (lowerca
 `issuerId` (`sha256:` and SHA-256 of the CA public key SPKI), `notBefore`, and `notAfter` (RFC 3339).
 Integrations accept only a certificate with a listed fingerprint, inside its validity window.
 Integrations remove access when the record is removed. A missing or malformed record grants no access.
-`platform.opendefence.fi/certificate-approval` records the consumed approval.
 
 ## Settings
 
-The default duration is `2880h` (120 days). Override it in a Kustomize overlay:
-
-```yaml
-apiVersion: kustomize.config.k8s.io/v1beta1
-kind: Kustomization
-resources:
-  - ../../manifests/controller
-configMapGenerator:
-  - name: core-controller-config
-    namespace: opendefence-system
-    behavior: merge
-    literals:
-      - CORE_CONTROLLER_USER_CERTIFICATE_DURATION=2880h
-```
+The default duration is `2880h` (120 days). `CORE_API_USER_CERTIFICATE_DURATION` of the API changes it.
