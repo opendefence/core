@@ -214,7 +214,10 @@ def _ready(user: User) -> User:
     """Two issued certificates, of which the newer one, alpha1-2, is accepted."""
     accept_certificate(user, make_client_certificate(*certificate_identity(user), serial=0xA2))
     user.status = UserStatus(
-        certificates=[UserCertificate(name="alpha1-1", serial="a1"), UserCertificate(name="alpha1-2", serial="a2")]
+        certificates=[
+            UserCertificate(name="alpha1-1", state="Issued", serial="a1"),
+            UserCertificate(name="alpha1-2", state="Issued", serial="a2"),
+        ]
     )
     return user
 

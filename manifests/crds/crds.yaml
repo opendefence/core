@@ -1670,8 +1670,8 @@ spec:
                   and the withdrawn ones. The controller builds the list from the
                   CertificateRequests and the certificate Secrets.
                 items:
-                  description: One user certificate. Only the name is set until core
-                    issues it.
+                  description: One user certificate. Only the name and the state are
+                    set until core issues it.
                   properties:
                     name:
                       description: 'Name of the Secret and the CertificateRequest
@@ -1680,6 +1680,17 @@ spec:
                       minLength: 1
                       title: Name
                       type: string
+                    state:
+                      enum:
+                      - PendingApproval
+                      - Issuing
+                      - Issued
+                      - InvalidCertificate
+                      - Expired
+                      - Withdrawn
+                      type: string
+                      description: State of the certificate. Core accepts only an
+                        Issued one.
                     serial:
                       type: string
                       default: null
@@ -1716,6 +1727,7 @@ spec:
                       nullable: true
                   required:
                   - name
+                  - state
                   title: UserCertificate
                   type: object
                 title: Certificates

@@ -122,15 +122,15 @@ Approval is permanent: the admission webhook refuses an update that removes or c
 
 The reason of the `CertificateReady` condition of a User shows the state of the newest certificate:
 
-| Status                       | Meaning                                                            |
-| ---------------------------- | ------------------------------------------------------------------ |
-| `AwaitingRequest`            | No CertificateRequest exists. The controller waits for a CSR.      |
-| `PendingApproval`            | The CertificateRequest waits for approval.                         |
-| `Revoked`                    | The User is revoked.                                               |
-| `Issuing`                    | The request is approved. cert-manager has not signed it yet.       |
-| `Issued`                     | The certificate is verified and accepted.                          |
-| `InvalidCertificate`         | The signed certificate failed verification. The message tells why. |
-| `CertificateOutsideValidity` | The certificate is expired or not yet valid.                       |
+| Status               | Meaning                                                            |
+| -------------------- | ------------------------------------------------------------------ |
+| `AwaitingRequest`    | No CertificateRequest exists. The controller waits for a CSR.      |
+| `PendingApproval`    | The CertificateRequest waits for approval.                         |
+| `Revoked`            | The User is revoked.                                               |
+| `Issuing`            | The request is approved. cert-manager has not signed it yet.       |
+| `Issued`             | The certificate is verified and accepted.                          |
+| `InvalidCertificate` | The signed certificate failed verification. The message tells why. |
+| `Expired`            | The certificate is expired or not yet valid.                       |
 
 ## Identity
 
@@ -156,8 +156,9 @@ After cert-manager issues the certificate, the controller writes the Secret in `
 The Secret has the type `Opaque`, the label `platform.opendefence.fi/user: <User name>`, and the key `tls.crt`.
 `tls.crt` contains only the certificate PEM. The Secret has no private key and no owner. It is immutable.
 
-`status.certificates` of the User lists all the certificates of the User: `name`, `serial`, `fingerprint`, `issuer`, `notBefore`, and `notAfter`.
-A certificate that is not issued yet has only the `name`. The list also contains the withdrawn certificates.
+`status.certificates` of the User lists all the certificates of the User: `name`, `state`, `serial`, `fingerprint`, `issuer`, `notBefore`, and `notAfter`.
+A certificate that is not issued yet has only the `name` and the `state`. The list also contains the withdrawn certificates.
+The `state` is `PendingApproval`, `Issuing`, `Issued`, `InvalidCertificate`, `Expired`, or `Withdrawn`.
 The controller builds the list from the CertificateRequests and the Secrets with the label of the User.
 A restore drops the status, and the controller then builds the list again.
 The OCSP responder and the API do not use the list to accept a certificate.

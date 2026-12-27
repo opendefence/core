@@ -11,6 +11,7 @@ import json
 from collections.abc import Iterable
 from contextlib import suppress
 from datetime import UTC, datetime
+from typing import Final
 
 from cloudcoil.apimachinery import ObjectMeta
 from cloudcoil.controller import Context
@@ -31,17 +32,18 @@ from lib_opendefence_core.models.v1alpha1 import (
     CERTIFICATE_READY_CONDITION,
     User,
     UserCertificate,
+    UserCertificateState,
 )
 from opendefence_core.certificates import certificate_identity, certificate_index, wants_certificate
 from opendefence_core.naming import CLIENT_CERT_NAMESPACE, USER_LABEL
 
 REVOKED_REASON = "Revoked"
 AWAITING_REQUEST_REASON = "AwaitingRequest"
-PENDING_REASON = "PendingApproval"
-ISSUING_REASON = "Issuing"
-ISSUED_REASON = "Issued"
-INVALID_CERTIFICATE_REASON = "InvalidCertificate"
-OUTSIDE_VALIDITY_REASON = "CertificateOutsideValidity"
+PENDING_REASON: Final = "PendingApproval"
+ISSUING_REASON: Final = "Issuing"
+ISSUED_REASON: Final = "Issued"
+INVALID_CERTIFICATE_REASON: Final = "InvalidCertificate"
+EXPIRED_REASON: Final = "Expired"
 
 
 def _spki(item: x509.Certificate | x509.CertificateSigningRequest) -> bytes:
@@ -94,9 +96,10 @@ async def reconcile_certificate(user: User, ctx: Context[User]) -> None:
     await _delete_replaced(ctx, listed)
     requests = {index: request for index, request in listed.items() if not _is_older(request, user)}
     await _approve_first(user, ctx, requests, secrets)
-    reason, message = await _publish_approved(user, ctx, requests, secrets)
+    states, message = await _publish_approved(user, ctx, requests, secrets)
+    reason = states[max(states)] if states else AWAITING_REQUEST_REASON
     ctx.condition(CERTIFICATE_READY_CONDITION, reason == ISSUED_REASON, reason=reason, message=message)
-    ctx.set_status(certificates=_certificates(requests, secrets))
+    ctx.set_status(certificates=_certificates(states, requests, secrets))
 
 
 async def _revoke(user: User, ctx: Context[User]) -> None:
@@ -105,7 +108,7 @@ async def _revoke(user: User, ctx: Context[User]) -> None:
     await _publish(user, ctx, [])
     await _delete(ctx, (await _listed(ctx, CertificateRequest, user)).values())
     ctx.condition(CERTIFICATE_READY_CONDITION, False, reason=REVOKED_REASON)
-    ctx.set_status(certificates=_certificates({}, await _listed(ctx, Secret, user)))
+    ctx.set_status(certificates=_certificates({}, {}, await _listed(ctx, Secret, user)))
 
 
 async def _delete_replaced(ctx: Context[User], requests: dict[int, CertificateRequest]) -> None:
@@ -139,24 +142,28 @@ async def _approve_first(
 
 async def _publish_approved(
     user: User, ctx: Context[User], requests: dict[int, CertificateRequest], secrets: dict[int, Secret]
-) -> tuple[str, str]:
-    """Publish each approved and verified certificate, and keep it in `secrets`. Return the state of the newest."""
+) -> tuple[dict[int, UserCertificateState], str]:
+    """Publish each approved and verified certificate, and keep it in `secrets`.
+
+    Return the state of each request, and the message of the newest.
+    """
     accepted: list[dict[str, str]] = []
-    reason, message = AWAITING_REQUEST_REASON, ""
+    states: dict[int, UserCertificateState] = {}
+    message = ""
     for index, request in sorted(requests.items()):
         try:
-            reason, message = _progress(user, request), ""
-            if reason == ISSUED_REASON:
+            states[index], message = _progress(user, request), ""
+            if states[index] == ISSUED_REASON:
                 credential = accepted_credential(user, request)
                 secrets[index] = await _keep(ctx, request, secrets.get(index))
                 accepted.append(credential)
         except (ValueError, x509.ExtensionNotFound, ResourceConflict) as exc:
-            reason, message = INVALID_CERTIFICATE_REASON, str(exc)
+            states[index], message = INVALID_CERTIFICATE_REASON, str(exc)
     await _publish(user, ctx, accepted)
-    return reason, message
+    return states, message
 
 
-def _progress(user: User, request: CertificateRequest) -> str:
+def _progress(user: User, request: CertificateRequest) -> UserCertificateState:
     """How far the request is, as a CertificateReady reason."""
     if not wants_certificate(user) or not _is_approved(request):
         return PENDING_REASON
@@ -164,7 +171,7 @@ def _progress(user: User, request: CertificateRequest) -> str:
         return ISSUING_REASON
     leaf = _leaf(request)
     if not leaf.not_valid_before_utc <= datetime.now(UTC) < leaf.not_valid_after_utc:
-        return OUTSIDE_VALIDITY_REASON
+        return EXPIRED_REASON
     return ISSUED_REASON
 
 
@@ -250,9 +257,11 @@ async def _keep(ctx: Context[User], request: CertificateRequest, existing: Secre
     )
 
 
-def _certificates(requests: dict[int, CertificateRequest], secrets: dict[int, Secret]) -> list[UserCertificate]:
-    """Every certificate of the user: the name from its request, the rest from its Secret once issued."""
-    listed = {i: UserCertificate(name=r.name or "") for i, r in requests.items()}
+def _certificates(
+    states: dict[int, UserCertificateState], requests: dict[int, CertificateRequest], secrets: dict[int, Secret]
+) -> list[UserCertificate]:
+    """Every certificate of the user, from its Secret once issued. One without a request is withdrawn."""
+    listed = {i: UserCertificate(name=r.name or "", state=states[i]) for i, r in requests.items()}
     for index, secret in secrets.items():
         try:
             leaf = x509.load_pem_x509_certificate(base64.b64decode((secret.data or {})["tls.crt"], validate=True))
@@ -260,6 +269,7 @@ def _certificates(requests: dict[int, CertificateRequest], secrets: dict[int, Se
             continue
         listed[index] = UserCertificate(
             name=secret.name or "",
+            state=states.get(index, "Withdrawn"),
             serial=format(leaf.serial_number, "x"),
             fingerprint=leaf.fingerprint(hashes.SHA256()).hex(),
             issuer=leaf.issuer.rfc4514_string(),
