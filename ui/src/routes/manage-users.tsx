@@ -23,7 +23,7 @@ export const Route = createFileRoute("/manage-users")({
 
 function ManageUsersPage() {
   const [adminsOpen, setAdminsOpen] = useState(true);
-  const [fightersOpen, setFightersOpen] = useState(false);
+  const [nonAdminsOpen, setNonAdminsOpen] = useState(false);
   const {
     callsign,
     isLoading: userTypeLoading,
@@ -40,7 +40,7 @@ function ManageUsersPage() {
 
   const {
     admins,
-    fighters,
+    nonAdmins,
     isLoading,
     selectedUser,
     openUser,
@@ -81,11 +81,11 @@ function ManageUsersPage() {
 
   const handleAdminsOpen = (open: boolean) => {
     setAdminsOpen(open);
-    if (open) setFightersOpen(false);
+    if (open) setNonAdminsOpen(false);
   };
 
-  const handleFightersOpen = (open: boolean) => {
-    setFightersOpen(open);
+  const handleNonAdminsOpen = (open: boolean) => {
+    setNonAdminsOpen(open);
     if (open) setAdminsOpen(false);
   };
 
@@ -177,12 +177,12 @@ function ManageUsersPage() {
       />
 
       <UserList
-        testIdPrefix="fighters-list"
-        title={t("manageUsers.fighters")}
-        users={fighters}
-        open={fightersOpen}
-        onOpenChange={handleFightersOpen}
-        emptyMessage={t("manageUsers.noFighters")}
+        testIdPrefix="users-list"
+        title={t("manageUsers.users")}
+        users={nonAdmins}
+        open={nonAdminsOpen}
+        onOpenChange={handleNonAdminsOpen}
+        emptyMessage={t("manageUsers.noUsers")}
         bulkMode={bulkMode}
         selectedUsers={selectedUsers}
         currentCallsign={callsign}

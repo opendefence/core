@@ -21,7 +21,6 @@
     "confirm": "Bekräfta",
     "confirming": "Bekräftar...",
     "processing": "Bearbetar...",
-    "managing": "Hanterar",
     "step": "Steg",
     "of": "av",
     "back": "Tillbaka",
@@ -355,7 +354,7 @@
       "alternative": "Alternativt kan du trycka på knappen ovan för att kopiera länken,",
       "copyButtonHint": "och klistra in & skicka den till användaren.",
       "print": "Skriv ut PDF och sätt upp den.",
-      "printHint": "så att soldater kan skanna den vid onboarding.",
+      "printHint": "så att användare kan skanna den vid onboarding.",
       "callsign": "Användaren kan ange sin anropssignal via QR-koden eller länken.",
       "waiting": "Efter detta hamnar de i väntrummet.",
       "approve": "Godkänn användaren med någon av metoderna nedan.",
@@ -401,9 +400,9 @@
     "title": "Hantera användare",
     "forbidden": "403 Förbjudet: Adminbehörighet krävs",
     "admins": "Administratörer",
-    "fighters": "Krigare",
+    "users": "Användare",
     "noAdmins": "Inga administratörer ännu.",
-    "noFighters": "Inga krigare ännu.",
+    "noUsers": "Inga användare ännu.",
     "you": "Du",
     "walkthrough": {
       "title": "Hur man hanterar användare",
@@ -418,12 +417,10 @@
       "gotIt": "Förstått!"
     },
     "userDialog": {
-      "title": "Hantera användare",
       "goBack": "Tillbaka",
-      "remove": "Ta bort",
-      "promote": "Befordra",
-      "demote": "Degradera",
-      "state": "Status:",
+      "remove": "Ta bort användare",
+      "promote": "Gör till administratör",
+      "demote": "Degradera från administratör",
       "roles": "Roller",
       "noRoles": "Inga roller ännu.",
       "addRole": "Ge en roll",
@@ -449,7 +446,7 @@
       },
       "demote": {
         "title": "Degradera användare",
-        "description": "Vill du degradera {{callsign}} från administratör till krigare?"
+        "description": "Vill du degradera {{callsign}} från administratör?"
       },
       "remove": {
         "title": "Ta bort användare",
@@ -1121,7 +1118,10 @@
     "title": "Certifikat",
     "mine": "Mina certifikat",
     "mineDescription": "Varje enhet loggar in med sitt eget certifikat.",
-    "none": "Inga certifikat ännu.",
+    "none": "Inga giltiga certifikat.",
+    "old": "Borttagna och utgångna",
+    "valid_one": "{{count}} giltigt",
+    "valid_other": "{{count}} giltiga",
     "failed": "Certifikaten kunde inte laddas.",
     "current": "du använder detta",
     "until": "till {{date}}",

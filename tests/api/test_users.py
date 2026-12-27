@@ -91,6 +91,7 @@ def test_me(users: list[User]) -> None:
     assert response.status_code == 200
     assert response.json() == {
         "id": user_id("user-1"),
+        "name": "user-1",
         "callsign": "alpha1",
         "state": "active",
         "approved": True,

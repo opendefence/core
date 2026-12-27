@@ -1066,11 +1066,13 @@ export interface components {
       | "Withdrawn";
     /**
      * UserResponse
-     * @description User, as the platform shows them. The resource name stays internal.
+     * @description User, as the platform shows them. `name` is for display, `id` addresses them.
      */
     UserResponse: {
       /** Id */
       id: string;
+      /** Name */
+      name: string;
       /** Callsign */
       callsign: string;
       state: components["schemas"]["UserState"];

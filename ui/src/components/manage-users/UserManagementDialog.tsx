@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -12,7 +13,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { useTranslation } from "react-i18next";
 import {
   useGiveUserRole,
@@ -26,7 +26,10 @@ import {
   useGroups,
   useRemoveGroupMember,
 } from "@/api/groups";
-import { CertificateList } from "@/components/certificates/CertificateList";
+import {
+  CertificateCount,
+  CertificateList,
+} from "@/components/certificates/CertificateList";
 import { RemovableList } from "@/components/manage-groups/RemovableList";
 import { GroupPicker } from "@/components/pickers/GroupPicker";
 import { RolePicker } from "@/components/pickers/RolePicker";
@@ -60,6 +63,7 @@ export function UserManagementDialog({
   onChanged,
 }: UserManagementDialogProps) {
   const { t } = useTranslation();
+  const [view, setView] = useState<string | null>(null);
   const [rolePickerOpen, setRolePickerOpen] = useState(false);
   const [groupPickerOpen, setGroupPickerOpen] = useState(false);
 
@@ -111,6 +115,77 @@ export function UserManagementDialog({
     label: group.displayName,
   }));
 
+  const labels = (entries: { label: string }[]) =>
+    entries.map((entry) => entry.label).join(", ");
+
+  const sections = [
+    {
+      id: "certificates",
+      title: t("certificates.title"),
+      summary: user && <CertificateCount userId={user.id} />,
+      content: user && <CertificateList userId={user.id} />,
+    },
+    {
+      id: "roles",
+      title: t("manageUsers.userDialog.roles"),
+      summary: labels(roleEntries) || t("manageUsers.userDialog.noRoles"),
+      content: (
+        <>
+          <RemovableList
+            entries={roleEntries}
+            empty={t("manageUsers.userDialog.noRoles")}
+            removeLabel={t("manageUsers.userDialog.removeRole")}
+            onRemove={(roleId) =>
+              user && takeRole.mutate({ userId: user.id, roleId })
+            }
+            disabled={isChanging || isLoading}
+            testid="user-roles"
+          />
+          <Button
+            variant="outline"
+            onClick={() => setRolePickerOpen(true)}
+            disabled={isChanging || isLoading}
+            className="w-full"
+            data-testid="user-add-role"
+          >
+            <Plus className="w-4 h-4 mr-2" />
+            {t("manageUsers.userDialog.addRole")}
+          </Button>
+        </>
+      ),
+    },
+    {
+      id: "groups",
+      title: t("manageUsers.userDialog.groups"),
+      summary: labels(groupEntries) || t("manageUsers.userDialog.noGroups"),
+      content: (
+        <>
+          <RemovableList
+            entries={groupEntries}
+            empty={t("manageUsers.userDialog.noGroups")}
+            removeLabel={t("manageUsers.userDialog.removeGroup")}
+            onRemove={(groupId) =>
+              user && removeGroup.mutate({ userId: user.id, groupId })
+            }
+            disabled={isChanging || isLoading}
+            testid="user-groups"
+          />
+          <Button
+            variant="outline"
+            onClick={() => setGroupPickerOpen(true)}
+            disabled={isChanging || isLoading}
+            className="w-full"
+            data-testid="user-add-group"
+          >
+            <Plus className="w-4 h-4 mr-2" />
+            {t("manageUsers.userDialog.addGroup")}
+          </Button>
+        </>
+      ),
+    },
+  ];
+  const section = sections.find(({ id }) => id === view);
+
   return (
     <>
       <Dialog
@@ -118,146 +193,103 @@ export function UserManagementDialog({
         onOpenChange={onOpenChange}
       >
         <DialogContent
+          // After the closing animation. A picker also hides this dialog
+          onCloseAutoFocus={() => !open && setView(null)}
           data-testid="user-management-dialog"
           data-user-callsign={user?.callsign ?? ""}
           data-user-is-admin={isAdmin ? "true" : "false"}
           data-user-is-current={isCurrentUser ? "true" : "false"}
-          className="sm:max-w-md max-h-[90vh] flex flex-col"
+          className="sm:max-w-md"
         >
-          <DialogHeader>
-            <DialogTitle>{t("manageUsers.userDialog.title")}</DialogTitle>
-            <DialogDescription>
-              {t("common.managing")}{" "}
-              <span className="font-semibold text-foreground">
-                {user?.callsign}
-              </span>
+          <DialogHeader className="text-left">
+            <DialogTitle className="flex items-center gap-2">
+              {section && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setView(null)}
+                  aria-label={t("manageUsers.userDialog.goBack")}
+                  data-testid="user-management-dialog-back-button"
+                >
+                  <ChevronLeft />
+                </Button>
+              )}
+              {section?.title ?? user?.callsign}
+              {!section && user && (
+                <Badge variant="outline" data-testid="user-dialog-state">
+                  {t(`manageUsers.states.${user.state}`)}
+                </Badge>
+              )}
+            </DialogTitle>
+            <DialogDescription className={section ? "" : "sr-only"}>
+              {user?.callsign}
             </DialogDescription>
           </DialogHeader>
-          <ScrollArea className="flex-1 min-h-0 px-6">
-            <div className="space-y-5 py-4">
-              <p className="text-sm text-muted-foreground">
-                {t("manageUsers.userDialog.state")}{" "}
-                <span
-                  className="font-medium text-foreground"
-                  data-testid="user-dialog-state"
+          {section ? (
+            <div className="space-y-2">{section.content}</div>
+          ) : (
+            <div className="divide-y rounded-lg border">
+              {sections.map(({ id, title, summary }) => (
+                <button
+                  key={id}
+                  onClick={() => setView(id)}
+                  className="flex w-full items-center justify-between gap-2 p-3 text-left text-sm hover:bg-accent/50"
+                  data-testid={`user-section-${id}`}
                 >
-                  {user ? t(`manageUsers.states.${user.state}`) : ""}
-                </span>
-              </p>
-
-              <div className="space-y-2">
-                <h3 className="text-sm font-semibold">
-                  {t("manageUsers.userDialog.roles")}
-                </h3>
-                <RemovableList
-                  entries={roleEntries}
-                  empty={t("manageUsers.userDialog.noRoles")}
-                  removeLabel={t("manageUsers.userDialog.removeRole")}
-                  onRemove={(roleId) =>
-                    user && takeRole.mutate({ userId: user.id, roleId })
-                  }
-                  disabled={isChanging || isLoading}
-                  testid="user-roles"
-                />
-                <Button
-                  variant="outline"
-                  onClick={() => setRolePickerOpen(true)}
-                  disabled={isChanging || isLoading}
-                  className="w-full"
-                  data-testid="user-add-role"
-                >
-                  <Plus className="w-4 h-4 mr-2" />
-                  {t("manageUsers.userDialog.addRole")}
-                </Button>
-              </div>
-
-              <div className="space-y-2">
-                <h3 className="text-sm font-semibold">
-                  {t("manageUsers.userDialog.groups")}
-                </h3>
-                <RemovableList
-                  entries={groupEntries}
-                  empty={t("manageUsers.userDialog.noGroups")}
-                  removeLabel={t("manageUsers.userDialog.removeGroup")}
-                  onRemove={(groupId) =>
-                    user && removeGroup.mutate({ groupId, userId: user.id })
-                  }
-                  disabled={isChanging || isLoading}
-                  testid="user-groups"
-                />
-                <Button
-                  variant="outline"
-                  onClick={() => setGroupPickerOpen(true)}
-                  disabled={isChanging || isLoading}
-                  className="w-full"
-                  data-testid="user-add-group"
-                >
-                  <Plus className="w-4 h-4 mr-2" />
-                  {t("manageUsers.userDialog.addGroup")}
-                </Button>
-              </div>
-
-              <div className="space-y-2">
-                <h3 className="text-sm font-semibold">
-                  {t("certificates.title")}
-                </h3>
-                {user && <CertificateList userId={user.id} />}
-              </div>
+                  <span>
+                    <span className="block font-semibold">{title}</span>
+                    <span className="text-muted-foreground">{summary}</span>
+                  </span>
+                  <ChevronRight className="w-4 h-4 shrink-0" />
+                </button>
+              ))}
             </div>
-          </ScrollArea>
-          <DialogFooter className="flex-row gap-2 sm:justify-between pt-4 border-t">
-            <Button
-              data-testid="user-management-dialog-back-button"
-              variant="ghost"
-              onClick={() => onOpenChange(false)}
-              className="flex-1"
-              disabled={isLoading}
-            >
-              {t("manageUsers.userDialog.goBack")}
-            </Button>
-
-            <Button
-              data-testid="user-management-dialog-remove-button"
-              variant="outline"
-              onClick={onRemove}
-              className="flex-1 bg-transparent"
-              disabled={isLoading || !canRemove}
-              title={
-                isCurrentUser
-                  ? t("manageUsers.tooltips.cannotRemove")
-                  : undefined
-              }
-            >
-              {t("manageUsers.userDialog.remove")}
-            </Button>
-
-            {!isAdmin ? (
+          )}
+          {!section && (
+            <DialogFooter className="flex-row gap-2 sm:justify-between pt-4 border-t">
               <Button
-                data-testid="user-management-dialog-promote-button"
-                variant={"outline"}
-                onClick={onPromote}
-                className="flex-1 bg-primary-light hover:bg-primary-light/90"
-                disabled={isLoading}
-              >
-                {t("manageUsers.userDialog.promote")}
-              </Button>
-            ) : (
-              <Button
-                data-testid="user-management-dialog-demote-button"
-                onClick={onDemote}
-                variant={"outline"}
-                className="flex-1 bg-primary-light hover:bg-primary-light/90"
-                disabled={isLoading || !canDemote}
+                data-testid="user-management-dialog-remove-button"
+                variant="outline"
+                onClick={onRemove}
+                className="flex-1 bg-transparent"
+                disabled={isLoading || !canRemove}
                 title={
                   isCurrentUser
-                    ? t("manageUsers.tooltips.cannotDemote")
+                    ? t("manageUsers.tooltips.cannotRemove")
                     : undefined
                 }
               >
-                {t("manageUsers.userDialog.demote")}
+                {t("manageUsers.userDialog.remove")}
               </Button>
-            )}
-          </DialogFooter>
+
+              {!isAdmin ? (
+                <Button
+                  data-testid="user-management-dialog-promote-button"
+                  variant={"outline"}
+                  onClick={onPromote}
+                  className="flex-1 bg-primary-light hover:bg-primary-light/90"
+                  disabled={isLoading}
+                >
+                  {t("manageUsers.userDialog.promote")}
+                </Button>
+              ) : (
+                <Button
+                  data-testid="user-management-dialog-demote-button"
+                  onClick={onDemote}
+                  variant={"outline"}
+                  className="flex-1 bg-primary-light hover:bg-primary-light/90"
+                  disabled={isLoading || !canDemote}
+                  title={
+                    isCurrentUser
+                      ? t("manageUsers.tooltips.cannotDemote")
+                      : undefined
+                  }
+                >
+                  {t("manageUsers.userDialog.demote")}
+                </Button>
+              )}
+            </DialogFooter>
+          )}
         </DialogContent>
       </Dialog>
 
