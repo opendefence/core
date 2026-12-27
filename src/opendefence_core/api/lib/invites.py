@@ -1,5 +1,7 @@
 """Redeeming invites into users."""
 
+import secrets
+from contextlib import suppress
 from datetime import UTC, datetime
 
 from cloudcoil.apimachinery import ObjectMeta
@@ -24,6 +26,7 @@ APPROVAL_CODE_LENGTH = 8
 INVITE_CODE_LENGTH = 8
 ADMIN_CODE_LENGTH = 16
 UNLIMITED = -1
+NAME_ATTEMPTS = 100
 
 logger = get_logger(__name__)
 
@@ -95,7 +98,7 @@ async def redeem(code: str, callsign: str) -> User:
     user = _new_user(invite, callsign)
     await check_callsign(callsign)
     await _use(invite)
-    created = await user.async_create()
+    created = await _create(user)
     logger.audit("Invite %s redeemed as user %s", invite.name, created.name)
     return created
 
@@ -119,7 +122,6 @@ def _new_user(invite: Invite, callsign: str) -> User:
     return User(
         api_version=API_VERSION,
         kind="User",
-        metadata=ObjectMeta(generate_name="user-"),
         spec=UserSpec(
             callsign=callsign,
             assigned_roles=invite.spec.assigned_roles,
@@ -128,6 +130,15 @@ def _new_user(invite: Invite, callsign: str) -> User:
             approved_at=datetime.now(UTC) if invite.spec.auto_approve else None,
         ),
     )
+
+
+async def _create(user: User) -> User:
+    """Create the user under a random free name user-XXXX (ADR 0002)."""
+    for _ in range(NAME_ATTEMPTS):
+        user.metadata = ObjectMeta(name=f"user-{secrets.randbelow(10_000):04d}")
+        with suppress(ResourceConflict):
+            return await user.async_create()
+    raise RuntimeError("No free User name")
 
 
 async def _use(invite: Invite) -> None:

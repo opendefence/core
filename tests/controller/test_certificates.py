@@ -219,7 +219,7 @@ def test_instance_name_fits_the_common_name(monkeypatch: pytest.MonkeyPatch) -> 
     with pytest.raises(ValidationError, match="at most 53"):
         Config(domain="example.org", instance="x" * 54)
     _instance(monkeypatch, "x" * 53)
-    assert len(certificate_identity(make_user("user-abcde"))[0]) == 64
+    assert len(certificate_identity(make_user("user-1234"))[0]) <= 64
 
 
 def test_wants_certificate() -> None:

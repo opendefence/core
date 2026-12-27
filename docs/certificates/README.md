@@ -126,18 +126,18 @@ The `CertificateReady` condition reason associated with a `User` shows progress:
 
 The name of the User resource identifies the User (ADR 0002). The certificate does not contain the UID.
 The URI SAN is `urn:opendefence:user:<User name>`. Integrations use it as the identity.
-The CN is `<CORE_INSTANCE>#<User name>`, for example `local-dev#user-x7k2p`. The CN is only a label.
+The CN is `<CORE_INSTANCE>#<User name>`, for example `local-dev#user-0042`. The CN is only a label.
 Callsign changes keep the certificate. The client keeps its user certificate on the device.
 A restore gives the User a new UID, but the name stays.
 The controller builds the list of certificates again from the stored Secrets.
 Whether the instance accepts an old certificate after a restore is not decided yet.
 
 The CN must have at most 64 characters. `CORE_INSTANCE` thus has at most 53 characters.
-The admission webhook rejects a User name that makes the CN longer.
+The admission webhook rejects a new User whose name is not `user-` and 4 digits.
 
 ## Certificate records
 
-Each user certificate has a name: the User name and an index, for example `matt-0` and `matt-1`. The index starts at 0.
+Each user certificate has a name: the User name and an index, for example `user-0042-0` and `user-0042-1`. The index starts at 0.
 The CertificateRequest and the Secret of the certificate have that name.
 The controller does not delete them after a renewal.
 The next index is the highest index of the Secrets and the CertificateRequests of the User, plus 1.

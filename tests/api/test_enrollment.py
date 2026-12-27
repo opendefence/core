@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime
 from typing import Any
+from unittest.mock import Mock
 
 import jwt
 import pytest
@@ -29,8 +30,8 @@ def cluster(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     async def async_create(self: User, dry_run: bool = False) -> User:
         if dry_run:
             return self
-        if self.metadata is not None and not self.metadata.name:
-            self.metadata.name = f"user-{len(state['users'])}"  # The API server fills generateName
+        if self.name in state["users"]:
+            raise ResourceConflict(f"users {self.name} already exists", status_code=409)
         state["created"].append(self)
         state["users"][self.name] = self
         return self
@@ -76,10 +77,17 @@ async def test_redeem_creates_user_and_counts_the_use(cluster: dict[str, Any]) -
     cluster["invites"] = [make_invite(groups=["team"], use_count=2, resolved=True)]
     user = await invites.redeem("CODE1234", "bravo2")
     assert user.spec.callsign == "bravo2"
-    assert user.name != "bravo2"  # Named independently of the callsign
     assert [ref.name for ref in user.spec.assigned_groups] == ["team"]
     assert cluster["created"] == [user]
     assert cluster["status_updates"] == [1]
+
+
+async def test_redeem_retries_a_taken_name(cluster: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    """The name is user- and 4 random digits; a taken one is drawn again."""
+    cluster["invites"] = [make_invite(resolved=True)]
+    cluster["users"] = {"user-0042": make_user("user-0042")}
+    monkeypatch.setattr(invites.secrets, "randbelow", Mock(side_effect=[42, 7]))
+    assert (await invites.redeem("CODE1234", "bravo2")).name == "user-0007"
 
 
 async def test_redeem_keeps_the_callsign_as_typed(cluster: dict[str, Any]) -> None:

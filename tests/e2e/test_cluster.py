@@ -22,7 +22,7 @@ GROUP = API_VERSION.partition("/")[0]
 DEMO = [
     *(f"roles.{GROUP}/{name}" for name in ("admin", "group-admin", "role-admin")),
     f"groups.{GROUP}/group-admin",
-    *(f"users.{GROUP}/{name}" for name in ("user-1", "user-2")),
+    *(f"users.{GROUP}/{name}" for name in ("user-0001", "user-0002")),
     f"invites.{GROUP}/onboarding",
 ]
 
@@ -64,19 +64,19 @@ def test_controller_reports_the_observed_generation() -> None:
 
 
 def test_user_gets_a_role_through_its_group() -> None:
-    """user-1 holds admin directly and role-admin through the group group-admin."""
-    user = User.model_validate(read("users", "user-1"))
+    """user-0001 holds admin directly and role-admin through the group group-admin."""
+    user = User.model_validate(read("users", "user-0001"))
     assert user.status is not None
     assert {ref.name for ref in user.status.effective_roles} == {"admin", "role-admin"}
 
 
 def test_admission_webhook_denies_a_taken_callsign() -> None:
     """The API server calls the controller's webhook over TLS with the CA that cert-manager injects."""
-    user = {"apiVersion": API_VERSION, "kind": "User", "metadata": {"name": "e2e-taken"}, "spec": {"callsign": "BOB"}}
+    user = {"apiVersion": API_VERSION, "kind": "User", "metadata": {"name": "user-9999"}, "spec": {"callsign": "BOB"}}
     result = kubectl("create", "-f", "-", stdin=json.dumps(user), check=False)
     assert result.returncode != 0
     assert "admission webhook" in result.stderr
-    assert "is taken by user user-1" in result.stderr
+    assert "is taken by user user-0001" in result.stderr
 
 
 def test_api_answers_through_the_ingress() -> None:

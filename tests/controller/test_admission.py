@@ -376,33 +376,32 @@ async def test_validate_role_delete_rejects_a_core_role(name: str) -> None:
     assert raised.value.reason == "CoreRole"
 
 
-async def test_validate_user_name_fits_the_certificate_common_name() -> None:
-    """The CN local-dev#<name> of the user certificate must fit in 64 characters."""
-    longest = "x" * (64 - len("local-dev#"))
-    await _validate_user(FakeAdmissionRequest(resource=make_user(longest)))
-    with pytest.raises(AdmissionDenied, match="64") as raised:
-        await _validate_user(FakeAdmissionRequest(resource=make_user(f"{longest}x")))
-    assert raised.value.reason == "NameTooLong"
+@pytest.mark.parametrize("name", ["bob", "user-123", "user-12345", "user-12a4", "xuser-1234"])
+async def test_validate_user_name_format(name: str) -> None:
+    """A new User must be named user-XXXX."""
+    with pytest.raises(AdmissionDenied) as raised:
+        await _validate_user(FakeAdmissionRequest(resource=make_user(name)))
+    assert raised.value.reason == "InvalidName"
 
 
 async def test_validate_user_callsign_allows_a_free_callsign() -> None:
     """A callsign no other user holds is admitted."""
     request = FakeAdmissionRequest(
-        resource=make_user("user-1", callsign="bob"),
-        objects=[make_user("user-2", callsign="charlie")],
+        resource=make_user("user-0001", callsign="bob"),
+        objects=[make_user("user-0002", callsign="charlie")],
     )
     await _validate_user(request)
 
 
 async def test_validate_user_callsign_allows_keeping_its_own_callsign() -> None:
     """Updating a user does not collide with the callsign it already holds."""
-    user = make_user("user-1", callsign="bob")
+    user = make_user("user-0001", callsign="bob")
     await _validate_user(FakeAdmissionRequest(operation="UPDATE", resource=user, objects=[user]))
 
 
 async def test_validate_user_callsign_skips_updates_that_keep_the_callsign() -> None:
     """Approve, revoke and role writes do not pay for a scan of every user."""
-    user = make_user("user-1", callsign="bob")
+    user = make_user("user-0001", callsign="bob")
     request = FakeAdmissionRequest(operation="UPDATE", resource=user, old_resource=user, objects=[user])
     await _validate_user(request)
     assert request.client_calls == 0
@@ -420,12 +419,12 @@ async def test_validate_user_callsign_rejects_a_taken_callsign() -> None:
     with pytest.raises(AdmissionDenied) as raised:
         await _validate_user(
             FakeAdmissionRequest(
-                resource=make_user("user-2", callsign="bob"),
-                objects=[make_user("user-1", callsign="bob")],
+                resource=make_user("user-0002", callsign="bob"),
+                objects=[make_user("user-0001", callsign="bob")],
             )
         )
     assert raised.value.reason == "CallsignTaken"
-    assert "user-1" in str(raised.value)
+    assert "user-0001" in str(raised.value)
 
 
 async def test_validate_user_callsign_rejects_a_callsign_taken_in_another_case() -> None:
@@ -433,21 +432,21 @@ async def test_validate_user_callsign_rejects_a_callsign_taken_in_another_case()
     with pytest.raises(AdmissionDenied) as raised:
         await _validate_user(
             FakeAdmissionRequest(
-                resource=make_user("user-2", callsign="Bob"),
-                objects=[make_user("user-1", callsign="bob")],
+                resource=make_user("user-0002", callsign="Bob"),
+                objects=[make_user("user-0001", callsign="bob")],
             )
         )
     assert raised.value.reason == "CallsignTaken"
-    assert "user-1" in str(raised.value)
+    assert "user-0001" in str(raised.value)
 
 
 async def test_validate_user_callsign_skips_updates_that_only_change_case() -> None:
     """Recasing a callsign collides with nobody, so it does not scan every user."""
-    user = make_user("user-1", callsign="BOB")
+    user = make_user("user-0001", callsign="BOB")
     request = FakeAdmissionRequest(
         operation="UPDATE",
         resource=user,
-        old_resource=make_user("user-1", callsign="bob"),
+        old_resource=make_user("user-0001", callsign="bob"),
         objects=[user],
     )
     await _validate_user(request)
@@ -456,12 +455,12 @@ async def test_validate_user_callsign_skips_updates_that_only_change_case() -> N
 
 async def test_validate_user_callsign_rejects_a_rename_onto_a_taken_callsign() -> None:
     """A rename is still checked, so the skip cannot let a duplicate through."""
-    renamed = make_user("user-2", callsign="bob")
+    renamed = make_user("user-0002", callsign="bob")
     request = FakeAdmissionRequest(
         operation="UPDATE",
         resource=renamed,
-        old_resource=make_user("user-2", callsign="charlie"),
-        objects=[make_user("user-1", callsign="bob")],
+        old_resource=make_user("user-0002", callsign="charlie"),
+        objects=[make_user("user-0001", callsign="bob")],
     )
     with pytest.raises(AdmissionDenied) as raised:
         await _validate_user(request)
