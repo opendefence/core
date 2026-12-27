@@ -453,7 +453,7 @@
       },
       "remove": {
         "title": "Remove User",
-        "description": "This action cannot be undone. Are you sure you want to remove {{callsign}}?"
+        "description": "All certificates of {{callsign}} will stop working, so they can no longer log in. This cannot be undone."
       }
     },
     "messages": {
@@ -476,7 +476,7 @@
       "title": "Confirm Bulk Action",
       "promoteDescription": "You are about to promote {{count}} user(s) to admin. Continue?",
       "demoteDescription": "You are about to demote {{count}} user(s) from admin. Continue?",
-      "removeDescription": "You are about to remove {{count}} user(s). This cannot be undone. Continue?"
+      "removeDescription": "You are about to remove {{count}} user(s). All their certificates will stop working. This cannot be undone. Continue?"
     },
     "selected": "{{count}} selected",
     "promote": "Promote",
@@ -1116,5 +1116,25 @@
   },
   "guides": {
     "disableAutoOpen": "Do not show me guides automatically"
+  },
+  "certificates": {
+    "title": "Certificates",
+    "mine": "My certificates",
+    "mineDescription": "Each device logs in with its own certificate.",
+    "none": "No certificates yet.",
+    "failed": "Could not load the certificates.",
+    "current": "you are using this",
+    "until": "until {{date}}",
+    "remove": "Remove certificate",
+    "removeDescription": "The device that uses {{name}} can no longer log in. This cannot be undone.",
+    "removed": "{{name}} removed",
+    "states": {
+      "PendingApproval": "Waiting for approval",
+      "Issuing": "Being issued",
+      "Issued": "Valid",
+      "InvalidCertificate": "Invalid",
+      "Expired": "Expired",
+      "Withdrawn": "Removed"
+    }
   }
 }

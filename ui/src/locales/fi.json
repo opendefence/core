@@ -453,7 +453,7 @@
       },
       "remove": {
         "title": "Poista käyttäjä",
-        "description": "Toimintoa ei voi peruuttaa. Haluatko varmasti poistaa käyttäjän {{callsign}}?"
+        "description": "Kaikki käyttäjän {{callsign}} varmenteet lakkaavat toimimasta, eikä hän voi enää kirjautua sisään. Tätä ei voi perua."
       }
     },
     "messages": {
@@ -476,7 +476,7 @@
       "title": "Vahvista massatoiminto",
       "promoteDescription": "Olet ylentämässä {{count}} käyttäjää ylläpitäjiksi. Jatketaanko?",
       "demoteDescription": "Olet alentamassa {{count}} käyttäjää. Jatketaanko?",
-      "removeDescription": "Olet poistamassa {{count}} käyttäjää. Tätä ei voi perua. Jatketaanko?"
+      "removeDescription": "Olet poistamassa {{count}} käyttäjää. Kaikki heidän varmenteensa lakkaavat toimimasta. Tätä ei voi perua. Jatketaanko?"
     },
     "selected": "{{count}} valittu",
     "promote": "Ylennä",
@@ -1116,5 +1116,25 @@
   },
   "guides": {
     "disableAutoOpen": "Älä näytä minulle ohjeita automaattisesti"
+  },
+  "certificates": {
+    "title": "Varmenteet",
+    "mine": "Omat varmenteet",
+    "mineDescription": "Jokainen laite kirjautuu omalla varmenteellaan.",
+    "none": "Ei vielä varmenteita.",
+    "failed": "Varmenteita ei voitu ladata.",
+    "current": "käytät tätä",
+    "until": "{{date}} asti",
+    "remove": "Poista varmenne",
+    "removeDescription": "Laite, joka käyttää varmennetta {{name}}, ei voi enää kirjautua. Tätä ei voi perua.",
+    "removed": "{{name}} poistettu",
+    "states": {
+      "PendingApproval": "Odottaa hyväksyntää",
+      "Issuing": "Luodaan",
+      "Issued": "Voimassa",
+      "InvalidCertificate": "Virheellinen",
+      "Expired": "Vanhentunut",
+      "Withdrawn": "Poistettu"
+    }
   }
 }

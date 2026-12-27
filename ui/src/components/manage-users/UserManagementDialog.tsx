@@ -26,6 +26,7 @@ import {
   useGroups,
   useRemoveGroupMember,
 } from "@/api/groups";
+import { CertificateList } from "@/components/certificates/CertificateList";
 import { RemovableList } from "@/components/manage-groups/RemovableList";
 import { GroupPicker } from "@/components/pickers/GroupPicker";
 import { RolePicker } from "@/components/pickers/RolePicker";
@@ -194,6 +195,13 @@ export function UserManagementDialog({
                   <Plus className="w-4 h-4 mr-2" />
                   {t("manageUsers.userDialog.addGroup")}
                 </Button>
+              </div>
+
+              <div className="space-y-2">
+                <h3 className="text-sm font-semibold">
+                  {t("certificates.title")}
+                </h3>
+                {user && <CertificateList userId={user.id} />}
               </div>
             </div>
           </ScrollArea>

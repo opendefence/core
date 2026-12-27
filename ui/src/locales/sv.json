@@ -453,7 +453,7 @@
       },
       "remove": {
         "title": "Ta bort användare",
-        "description": "Detta kan inte ångras. Ta bort {{callsign}}?"
+        "description": "Alla certifikat för {{callsign}} slutar fungera, så användaren kan inte längre logga in. Detta kan inte ångras."
       }
     },
     "messages": {
@@ -476,7 +476,7 @@
       "title": "Bekräfta massåtgärd",
       "promoteDescription": "Du är på väg att befordra {{count}} användare. Fortsätta?",
       "demoteDescription": "Du är på väg att degradera {{count}} användare. Fortsätta?",
-      "removeDescription": "Du är på väg att ta bort {{count}} användare. Detta kan inte ångras."
+      "removeDescription": "Du är på väg att ta bort {{count}} användare. Alla deras certifikat slutar fungera. Detta kan inte ångras."
     },
     "selected": "{{count}} markerade",
     "promote": "Befordra",
@@ -1116,5 +1116,25 @@
   },
   "guides": {
     "disableAutoOpen": "Visa inte guider automatiskt för mig"
+  },
+  "certificates": {
+    "title": "Certifikat",
+    "mine": "Mina certifikat",
+    "mineDescription": "Varje enhet loggar in med sitt eget certifikat.",
+    "none": "Inga certifikat ännu.",
+    "failed": "Certifikaten kunde inte laddas.",
+    "current": "du använder detta",
+    "until": "till {{date}}",
+    "remove": "Ta bort certifikat",
+    "removeDescription": "Enheten som använder {{name}} kan inte längre logga in. Detta kan inte ångras.",
+    "removed": "{{name}} har tagits bort",
+    "states": {
+      "PendingApproval": "Väntar på godkännande",
+      "Issuing": "Utfärdas",
+      "Issued": "Giltigt",
+      "InvalidCertificate": "Ogiltigt",
+      "Expired": "Utgånget",
+      "Withdrawn": "Borttaget"
+    }
   }
 }
