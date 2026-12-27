@@ -5,6 +5,7 @@ from typing import Annotated
 
 import jwt
 from cloudcoil.errors import ResourceNotFound
+from cryptography.hazmat.primitives import hashes
 from fastapi import Depends, Header, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
@@ -57,6 +58,14 @@ async def mtls_user(header: ClientCertificateHeader = None) -> User:
 
 
 MTLSUser = Annotated[User, Depends(mtls_user)]
+
+
+async def login_fingerprint(_: MTLSUser, header: ClientCertificateHeader = None) -> str:
+    """SHA-256 of the user certificate that the caller is logged in with. mtls_user accepted it already."""
+    return leaf_certificate(header or "").fingerprint(hashes.SHA256()).hex()
+
+
+LoginFingerprint = Annotated[str, Depends(login_fingerprint)]
 
 
 def _holds(user: User, *roles: str) -> bool:

@@ -1,10 +1,12 @@
 """Request and response schemas for the certificates routes."""
 
-from typing import Any
+from datetime import datetime
+from typing import Any, Self
 
 from pydantic import Field
 
-from opendefence_core.api.schema import ApiModel, ErrorResponse
+from lib_opendefence_core.models.v1alpha1 import User, UserCertificateState
+from opendefence_core.api.schema import ApiModel, ErrorResponse, UserSummary
 
 PEM_MEDIA_TYPE = "application/x-pem-file"
 
@@ -13,6 +15,31 @@ class CsrRequest(ApiModel):
     """PEM PKCS#10 request for the identity in the caller's enrollment status."""
 
     csr: str = Field(max_length=8192)
+
+
+class UserCertificateResponse(ApiModel):
+    """One certificate of a user. The serial, fingerprint, issuer and dates are null until it is issued."""
+
+    name: str
+    user: UserSummary
+    state: UserCertificateState
+    current: bool = Field(description="Whether the caller is logged in with this certificate.")
+    serial: str | None
+    fingerprint: str | None
+    issuer: str | None
+    not_before: datetime | None
+    not_after: datetime | None
+
+    @classmethod
+    def list_of(cls, user: User, login: str) -> list[Self]:
+        """Every certificate of the User, for a caller whose certificate has the fingerprint `login`."""
+        if user.status is None:
+            return []
+        owner = UserSummary.of(user)
+        return [
+            cls(**entry.model_dump(), user=owner, current=entry.fingerprint == login)
+            for entry in user.status.certificates
+        ]
 
 
 CSR_RESPONSES: dict[int | str, dict[str, Any]] = {

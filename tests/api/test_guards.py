@@ -37,7 +37,7 @@ def _expected(method: str, path: str) -> set[Callable[..., object]]:
         return set()
     if (method, path) in JWT_ROUTES:
         return {jwt_user}
-    if path == "/api/v3/users/me" or path.startswith("/api/v3/integrations"):
+    if path.startswith(("/api/v3/users/me", "/api/v3/integrations")):
         return {mtls_user}
     if path.startswith("/api/v3/groups") and (method, path) not in ADMIN_GROUP_ROUTES:
         return {group_manager, mtls_user}

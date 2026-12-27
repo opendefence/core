@@ -5,7 +5,7 @@ from secrets import compare_digest
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from lib_opendefence_core.models.v1alpha1 import Group, Role
-from opendefence_core.api.dependencies import AdminUser, MTLSUser, admin_user, mtls_user
+from opendefence_core.api.dependencies import AdminUser, LoginFingerprint, MTLSUser, admin_user, mtls_user
 from opendefence_core.api.lib.roles import assign_role, unassign_role
 from opendefence_core.api.lib.uids import ObjectId, by_name
 from opendefence_core.api.lib.users import (
@@ -18,6 +18,7 @@ from opendefence_core.api.lib.users import (
     revoke,
 )
 from opendefence_core.api.lookups import role_or_404, user_or_404
+from opendefence_core.api.routes.certificates.schema import UserCertificateResponse
 from opendefence_core.api.routes.users.schema import ApproveUserRequest, RenameUserRequest, UserResponse
 from opendefence_core.api.schema import GroupRef, RoleRef
 
@@ -29,6 +30,12 @@ admin_router = APIRouter(prefix="/users", dependencies=[Depends(admin_user)])
 async def read_me(user: MTLSUser) -> UserResponse:
     """The calling user, identified by their user certificate."""
     return UserResponse.from_resource(user, await by_name(Role))
+
+
+@mtls_router.get("/me/certificates")
+async def read_my_certificates(user: MTLSUser, login: LoginFingerprint) -> list[UserCertificateResponse]:
+    """Every certificate of the calling user, also the withdrawn ones."""
+    return UserCertificateResponse.list_of(user, login)
 
 
 @admin_router.get("")

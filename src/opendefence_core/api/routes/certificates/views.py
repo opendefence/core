@@ -1,16 +1,25 @@
-"""Certificate endpoints: the caller sends a CSR and downloads the issued chain."""
+"""Certificate endpoints: a user sends a CSR and downloads the issued chain, and an admin lists them all."""
 
 import base64
 from datetime import UTC, datetime
 
 from cloudcoil.errors import ResourceConflict
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import Response
 
 from lib_opendefence_core.logging import get_logger
-from opendefence_core.api.dependencies import JWTUser
+from opendefence_core.api.dependencies import JWTUser, LoginFingerprint, admin_user
 from opendefence_core.api.lib.certificate_requests import create_request, list_requests
-from opendefence_core.api.routes.certificates.schema import CSR_RESPONSES, PEM_MEDIA_TYPE, PEM_RESPONSES, CsrRequest
+from opendefence_core.api.lib.uids import ObjectId
+from opendefence_core.api.lib.users import list_users
+from opendefence_core.api.lookups import user_or_404
+from opendefence_core.api.routes.certificates.schema import (
+    CSR_RESPONSES,
+    PEM_MEDIA_TYPE,
+    PEM_RESPONSES,
+    CsrRequest,
+    UserCertificateResponse,
+)
 from opendefence_core.certificates import (
     accepted_entry,
     certificate_identity,
@@ -21,6 +30,13 @@ from opendefence_core.certificates import (
 logger = get_logger(__name__)
 
 router = APIRouter(prefix="/certificates", tags=["certificates"])
+
+
+@router.get("", dependencies=[Depends(admin_user)])
+async def read_certificates(login: LoginFingerprint, user: ObjectId | None = None) -> list[UserCertificateResponse]:
+    """The certificates of every user, or of the user with this id. Also the withdrawn ones."""
+    owners = [await user_or_404(user)] if user else await list_users()
+    return [entry for owner in owners for entry in UserCertificateResponse.list_of(owner, login)]
 
 
 @router.post("/csr", status_code=status.HTTP_202_ACCEPTED, responses=CSR_RESPONSES)

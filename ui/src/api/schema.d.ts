@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+  "/api/v3/certificates": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read Certificates
+     * @description The certificates of every user, or of the user with this id. Also the withdrawn ones.
+     */
+    get: operations["read_certificates_api_v3_certificates_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v3/certificates/csr": {
     parameters: {
       query?: never;
@@ -476,6 +496,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v3/users/me/certificates": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read My Certificates
+     * @description Every certificate of the calling user, also the withdrawn ones.
+     */
+    get: operations["read_my_certificates_api_v3_users_me_certificates_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v3/users": {
     parameters: {
       query?: never;
@@ -931,6 +971,39 @@ export interface components {
       validUntil?: string | null;
     };
     /**
+     * UserCertificateResponse
+     * @description One certificate of a user. The serial, fingerprint, issuer and dates are null until it is issued.
+     */
+    UserCertificateResponse: {
+      /** Name */
+      name: string;
+      user: components["schemas"]["UserSummary"];
+      state: components["schemas"]["UserCertificateState"];
+      /**
+       * Current
+       * @description Whether the caller is logged in with this certificate.
+       */
+      current: boolean;
+      /** Serial */
+      serial: string | null;
+      /** Fingerprint */
+      fingerprint: string | null;
+      /** Issuer */
+      issuer: string | null;
+      /** Notbefore */
+      notBefore: string | null;
+      /** Notafter */
+      notAfter: string | null;
+    };
+    /** @enum {string} */
+    UserCertificateState:
+      | "PendingApproval"
+      | "Issuing"
+      | "Issued"
+      | "InvalidCertificate"
+      | "Expired"
+      | "Withdrawn";
+    /**
      * UserResponse
      * @description User, as the platform shows them. The resource name stays internal.
      */
@@ -982,6 +1055,37 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+  read_certificates_api_v3_certificates_get: {
+    parameters: {
+      query?: {
+        user?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UserCertificateResponse"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   submit_csr_api_v3_certificates_csr_post: {
     parameters: {
       query?: never;
@@ -2010,6 +2114,35 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["UserResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  read_my_certificates_api_v3_users_me_certificates_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UserCertificateResponse"][];
         };
       };
       /** @description Validation Error */

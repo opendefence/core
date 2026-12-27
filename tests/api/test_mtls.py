@@ -5,11 +5,11 @@ from urllib.parse import quote
 
 import pytest
 from cryptography import x509
-from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives import hashes, serialization
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from lib_opendefence_core.models.v1alpha1 import Group, Role, User
+from lib_opendefence_core.models.v1alpha1 import Group, Role, User, UserCertificate, UserStatus
 from opendefence_core.api import dependencies
 from opendefence_core.api.app import app
 from opendefence_core.api.lib.uids import compact
@@ -161,3 +161,29 @@ def test_admin_routes_need_admin(groups: list[Group]) -> None:
         assert client.get("/api/v3/groups").status_code == 403
     finally:
         app.dependency_overrides.clear()
+
+
+def test_certificate_lists_mark_the_one_used_to_log_in(users: list[User]) -> None:
+    """A user reads their own list, and an admin the list of all users or of one."""
+    admin, other = make_user("user-alpha", effective_roles=["admin"]), make_user("user-bravo")
+    certificate = _certificate(admin)
+    accept_certificate(admin, certificate)
+    fingerprint = certificate.fingerprint(hashes.SHA256()).hex()
+    assert admin.status is not None
+    admin.status.certificates = [
+        UserCertificate(name="user-alpha-0", state="Withdrawn", fingerprint="ab"),
+        UserCertificate(name="user-alpha-1", state="Issued", fingerprint=fingerprint),
+    ]
+    other.status = UserStatus(certificates=[UserCertificate(name="user-bravo-0", state="PendingApproval")])
+    users.extend([admin, other])
+    client = TestClient(app, headers={"X-Forwarded-Tls-Client-Cert": _header(certificate)})
+
+    def read(path: str) -> list[tuple[str, str, bool]]:
+        body = client.get(f"/api/v3/{path}").json()
+        return [(entry["name"], entry["state"], entry["current"]) for entry in body]
+
+    own = [("user-alpha-0", "Withdrawn", False), ("user-alpha-1", "Issued", True)]
+    others = [("user-bravo-0", "PendingApproval", False)]
+    assert read("users/me/certificates") == own
+    assert read("certificates") == own + others
+    assert read(f"certificates?user={compact(uid('user-bravo'))}") == others
