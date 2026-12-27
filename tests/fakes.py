@@ -39,12 +39,16 @@ class FakeClient[T: Resource]:
             raise ResourceNotFound(f"{namespace}/{name} not found")
         return self._objects[(namespace, name)]
 
-    async def delete(self, name: str, namespace: str | None = None, *, uid: str | None = None) -> T:
+    async def delete(
+        self, name: str, namespace: str | None = None, *, uid: str | None = None, resource_version: str | None = None
+    ) -> T:
         if (namespace, name) not in self._objects:
             raise ResourceNotFound(f"{namespace}/{name} not found")
         existing = self._objects[(namespace, name)]
         if uid is not None and (not existing.metadata or existing.metadata.uid != uid):
             raise ResourceConflict("UID precondition failed")
+        if resource_version is not None and existing.resource_version != resource_version:
+            raise ResourceConflict("resourceVersion precondition failed")
         self.deleted.append((namespace, name))
         return self._objects.pop((namespace, name))
 

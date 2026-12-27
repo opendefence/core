@@ -34,7 +34,13 @@ from lib_opendefence_core.models.v1alpha1 import (
     UserCertificate,
     UserCertificateState,
 )
-from opendefence_core.certificates import certificate_identity, certificate_index, wants_certificate
+from opendefence_core.certificates import (
+    certificate_identity,
+    certificate_index,
+    has_condition,
+    is_approved,
+    wants_certificate,
+)
 from opendefence_core.naming import CLIENT_CERT_NAMESPACE, USER_LABEL
 
 REVOKED_REASON = "Revoked"
@@ -113,7 +119,7 @@ async def _revoke(user: User, ctx: Context[User]) -> None:
 
 async def _delete_replaced(ctx: Context[User], requests: dict[int, CertificateRequest]) -> None:
     """Delete each waiting request that a newer one replaces: its key may be lost."""
-    replaced = [i for i, request in requests.items() if i != max(requests) and not _is_approved(request)]
+    replaced = [i for i, request in requests.items() if i != max(requests) and not is_approved(request)]
     await _delete(ctx, [requests.pop(index) for index in replaced])
 
 
@@ -122,7 +128,7 @@ async def _approve_first(
 ) -> None:
     """Approve the first certificate of an approved User. Each later one needs its own approval."""
     # After a restore, only the Secrets tell that the User had a certificate
-    is_first = not secrets and not any(_is_approved(request) for request in requests.values())
+    is_first = not secrets and not any(is_approved(request) for request in requests.values())
     if not wants_certificate(user) or not requests or not is_first:
         return
     request = requests[max(requests)]
@@ -165,9 +171,9 @@ async def _publish_approved(
 
 def _progress(user: User, request: CertificateRequest) -> UserCertificateState:
     """How far the request is, as a CertificateReady reason."""
-    if not wants_certificate(user) or not _is_approved(request):
+    if not wants_certificate(user) or not is_approved(request):
         return PENDING_REASON
-    if not _has(request, "Ready"):
+    if not has_condition(request, "Ready"):
         return ISSUING_REASON
     leaf = _leaf(request)
     if not leaf.not_valid_before_utc <= datetime.now(UTC) < leaf.not_valid_after_utc:
@@ -203,17 +209,6 @@ async def _delete(ctx: Context[User], requests: Iterable[CertificateRequest]) ->
         uid = request.metadata.uid if request.metadata else None
         with suppress(ResourceNotFound):
             await client.delete(name=request.name or "", namespace=CLIENT_CERT_NAMESPACE, uid=uid)
-
-
-def _has(request: CertificateRequest, condition: str) -> bool:
-    """Whether this condition of the request is True."""
-    conditions = (request.status.conditions if request.status else None) or []
-    return any(c.type == condition and c.status == "True" for c in conditions)
-
-
-def _is_approved(request: CertificateRequest) -> bool:
-    """Whether an admin or the approval of the User approved this request."""
-    return _has(request, "Approved")
 
 
 async def _listed[R: CertificateRequest | Secret](ctx: Context[User], resource: type[R], user: User) -> dict[int, R]:

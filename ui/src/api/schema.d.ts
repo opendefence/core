@@ -24,6 +24,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v3/certificates/{name}/withdraw": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Withdraw Certificate
+     * @description Withdraw one certificate for good: the caller's own, or that of any user as an admin.
+     *
+     *     Never the one that the caller is logged in with. A certificate that waits for approval is rejected.
+     */
+    post: operations["withdraw_certificate_api_v3_certificates__name__withdraw_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v3/certificates/csr": {
     parameters: {
       query?: never;
@@ -1074,6 +1096,35 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["UserCertificateResponse"][];
         };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  withdraw_certificate_api_v3_certificates__name__withdraw_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Validation Error */
       422: {

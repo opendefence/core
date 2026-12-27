@@ -2,6 +2,7 @@
 
 import base64
 
+from cloudcoil._context import context
 from cloudcoil.apimachinery import ObjectMeta
 from cloudcoil.models.cert_manager.v1 import CertificateRequest, CertificateRequestSpec, IssuerRef
 
@@ -47,6 +48,12 @@ async def create_request(user: User, csr: str) -> None:
     if new.spec and any(request.spec and request.spec.request == new.spec.request for request in requests.values()):
         return
     await new.async_create()
+
+
+async def withdraw_request(request: CertificateRequest) -> None:
+    """Delete the request, so that the controller withdraws its certificate. Fail if it changed since it was read."""
+    client = await context.active_config.async_client_for(CertificateRequest)
+    await client.delete(request.name or "", request.namespace, resource_version=request.resource_version)
 
 
 def _next_index(user: User, requests: dict[int, CertificateRequest]) -> int:

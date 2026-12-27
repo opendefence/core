@@ -392,6 +392,11 @@ async def test_each_later_certificate_needs_its_own_approval() -> None:
     assert await _reconcile(ctx) == "Issued"
     assert _names(ctx, Secret) == ["alpha1-0", "alpha1-1"]
     assert await _accepted(ctx) == ["alpha1-0", "alpha1-1"]
+    # The API withdraws one certificate by deleting its request
+    await ctx.clients[CertificateRequest].delete("alpha1-0", namespace=CLIENT_CERT_NAMESPACE)
+    await _reconcile(ctx)
+    assert _states(ctx) == {"alpha1-0": "Withdrawn", "alpha1-1": "Issued"}
+    assert await _accepted(ctx) == ["alpha1-1"]
 
 
 async def test_request_of_a_pending_user_waits_for_approval() -> None:

@@ -112,6 +112,9 @@ The `Approved` condition of a CertificateRequest is the approval of that certifi
 For each later certificate, an admin sets `Approved` on its CertificateRequest.
 Core accepts each approved and valid certificate of the User. A new certificate does not withdraw an old one.
 A User has at most one CertificateRequest that waits for approval. A new CSR replaces it.
+`POST /api/v3/certificates/{name}/withdraw` deletes the CertificateRequest, and the controller then withdraws the certificate.
+A User can withdraw their own certificates, and an admin those of any User. The API refuses the certificate that the caller is logged in with.
+A client that caches the OCSP answer can accept a withdrawn certificate for 10 more minutes.
 Revoking a User withdraws all the certificates and deletes all the CertificateRequests of the User.
 The Secrets stay.
 A CertificateRequest has no owner. Only its name and the label `platform.opendefence.fi/user` link it to the User.

@@ -4,6 +4,7 @@ import json
 from collections.abc import Iterator
 from datetime import datetime
 
+from cloudcoil.models.cert_manager.v1 import CertificateRequest
 from cryptography import x509
 from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -32,6 +33,17 @@ def certificate_index(user: User, name: str | None) -> int | None:
     """The index in the certificate name `<user name>-<index>`, or None if it is not a certificate of this User."""
     index = (name or "").removeprefix(f"{user.name}-")
     return int(index) if index != name and index.isascii() and index.isdigit() else None
+
+
+def has_condition(request: CertificateRequest, condition: str) -> bool:
+    """Whether this condition of the request is True."""
+    conditions = (request.status.conditions if request.status else None) or []
+    return any(c.type == condition and c.status == "True" for c in conditions)
+
+
+def is_approved(request: CertificateRequest) -> bool:
+    """Whether an admin or the approval of the User approved this request."""
+    return has_condition(request, "Approved")
 
 
 def check_csr(pem: bytes, common_name: str, uri: str) -> x509.CertificateSigningRequest:

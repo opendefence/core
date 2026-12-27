@@ -1,9 +1,13 @@
 """User certificate authentication, with the User list replaced by a fake."""
 
 import base64
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 from urllib.parse import quote
 
 import pytest
+from cloudcoil.apimachinery import ObjectMeta
+from cloudcoil.models.cert_manager.v1 import CertificateRequest, CertificateRequestStatus, Condition
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from fastapi import HTTPException
@@ -12,10 +16,12 @@ from fastapi.testclient import TestClient
 from lib_opendefence_core.models.v1alpha1 import Group, Role, User, UserCertificate, UserStatus
 from opendefence_core.api import dependencies
 from opendefence_core.api.app import app
+from opendefence_core.api.lib import certificate_requests
 from opendefence_core.api.lib.uids import compact
 from opendefence_core.certificates import certificate_identity
+from opendefence_core.naming import CLIENT_CERT_NAMESPACE, USER_LABEL
 from tests.factories import accept_certificate, make_client_certificate, make_user, uid
-from tests.fakes import FakeList
+from tests.fakes import FakeClient, FakeList
 
 
 def _header(*certificates: x509.Certificate) -> str:
@@ -163,27 +169,101 @@ def test_admin_routes_need_admin(groups: list[Group]) -> None:
         app.dependency_overrides.clear()
 
 
-def test_certificate_lists_mark_the_one_used_to_log_in(users: list[User]) -> None:
-    """A user reads their own list, and an admin the list of all users or of one."""
-    admin, other = make_user("user-alpha", effective_roles=["admin"]), make_user("user-bravo")
-    certificate = _certificate(admin)
-    accept_certificate(admin, certificate)
+def _logged_in(users: list[User], role: str) -> TestClient:
+    """A client logged in as user-alpha with user-alpha-1. The certificates of user-bravo are in every state."""
+    caller, other = make_user("user-alpha", effective_roles=[role]), make_user("user-bravo")
+    certificate = _certificate(caller)
+    accept_certificate(caller, certificate)
     fingerprint = certificate.fingerprint(hashes.SHA256()).hex()
-    assert admin.status is not None
-    admin.status.certificates = [
-        UserCertificate(name="user-alpha-0", state="Withdrawn", fingerprint="ab"),
-        UserCertificate(name="user-alpha-1", state="Issued", fingerprint=fingerprint),
+    assert caller.status is not None
+    caller.status.certificates = [
+        UserCertificate(name="user-alpha-0", state="Issued", serial="a0", fingerprint="ab"),
+        UserCertificate(name="user-alpha-1", state="Issued", serial="a1", fingerprint=fingerprint),
     ]
-    other.status = UserStatus(certificates=[UserCertificate(name="user-bravo-0", state="PendingApproval")])
-    users.extend([admin, other])
-    client = TestClient(app, headers={"X-Forwarded-Tls-Client-Cert": _header(certificate)})
+    other.status = UserStatus(
+        certificates=[
+            UserCertificate(name="user-bravo-0", state="Withdrawn", serial="b0"),
+            UserCertificate(name="user-bravo-1", state="Issued", serial="b1"),
+            UserCertificate(name="user-bravo-2", state="Issuing"),
+            UserCertificate(name="user-bravo-3", state="PendingApproval"),
+        ]
+    )
+    users.extend([caller, other])
+    return TestClient(app, headers={"X-Forwarded-Tls-Client-Cert": _header(certificate)})
 
-    def read(path: str) -> list[tuple[str, str, bool]]:
-        body = client.get(f"/api/v3/{path}").json()
-        return [(entry["name"], entry["state"], entry["current"]) for entry in body]
 
-    own = [("user-alpha-0", "Withdrawn", False), ("user-alpha-1", "Issued", True)]
-    others = [("user-bravo-0", "PendingApproval", False)]
+def test_certificate_lists(users: list[User]) -> None:
+    """A user reads their own list, and an admin the list of all users or of one."""
+    client = _logged_in(users, "admin")
+
+    def read(path: str) -> list[tuple[str, bool]]:
+        return [(entry["name"], entry["current"]) for entry in client.get(f"/api/v3/{path}").json()]
+
+    own = [("user-alpha-0", False), ("user-alpha-1", True)]
+    others = [(f"user-bravo-{index}", False) for index in range(4)]
     assert read("users/me/certificates") == own
     assert read("certificates") == own + others
     assert read(f"certificates?user={compact(uid('user-bravo'))}") == others
+
+
+@pytest.fixture
+def requests(monkeypatch: pytest.MonkeyPatch) -> FakeClient[CertificateRequest]:
+    """The request of each certificate that is not withdrawn. The one of user-bravo-3 waits for approval."""
+    approved = CertificateRequestStatus(conditions=[Condition(type="Approved", status="True")])
+    names = ["user-alpha-0", "user-alpha-1", "user-bravo-1", "user-bravo-2", "user-bravo-3"]
+    fake = FakeClient(
+        CertificateRequest(
+            metadata=ObjectMeta(
+                name=name,
+                namespace=CLIENT_CERT_NAMESPACE,
+                labels={USER_LABEL: name.rsplit("-", 1)[0]},
+                resource_version="1",
+            ),
+            status=None if name == "user-bravo-3" else approved,
+        )
+        for name in names
+    )
+    config = SimpleNamespace(async_client_for=AsyncMock(return_value=fake))
+    monkeypatch.setattr(certificate_requests, "context", SimpleNamespace(active_config=config))
+    monkeypatch.setattr(CertificateRequest, "async_list", fake.list)
+    return fake
+
+
+@pytest.mark.parametrize(
+    ("role", "name", "status"),
+    [
+        ("medic", "user-alpha-0", 204),
+        ("medic", "user-alpha-1", 409),  # The login
+        ("medic", "user-bravo-1", 404),
+        ("admin", "user-alpha-1", 409),  # The login
+        ("admin", "user-bravo-1", 204),
+        ("admin", "user-bravo-2", 409),  # Approved, not issued yet
+        ("admin", "user-bravo-3", 204),
+        ("admin", "user-bravo-4", 404),
+    ],
+)
+def test_withdraw(
+    users: list[User], requests: FakeClient[CertificateRequest], role: str, name: str, status: int
+) -> None:
+    """A user withdraws their own certificates and an admin any, but never the one they are logged in with."""
+    client = _logged_in(users, role)
+    assert client.post(f"/api/v3/certificates/{name}/withdraw").status_code == status
+    assert requests.deleted == ([(CLIENT_CERT_NAMESPACE, name)] if status == 204 else [])
+
+
+def test_withdraw_again_changes_nothing(users: list[User], requests: FakeClient[CertificateRequest]) -> None:
+    assert _logged_in(users, "admin").post("/api/v3/certificates/user-bravo-0/withdraw").status_code == 204
+    assert requests.deleted == []
+
+
+def test_withdraw_refuses_a_request_that_changed(
+    users: list[User], requests: FakeClient[CertificateRequest], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """For example, an admin approves it between the read and the delete."""
+    old = [request.model_copy(deep=True) for request in requests._objects.values()]
+    monkeypatch.setattr(CertificateRequest, "async_list", AsyncMock(return_value=FakeList(old)))
+    for request in requests._objects.values():
+        assert request.metadata is not None
+        request.metadata.resource_version = "2"
+    assert _logged_in(users, "admin").post("/api/v3/certificates/user-bravo-3/withdraw").status_code == 409
+    assert requests.deleted == []
