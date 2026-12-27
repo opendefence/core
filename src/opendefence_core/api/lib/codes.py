@@ -4,6 +4,7 @@ import secrets
 import string
 
 ALPHABET = string.ascii_uppercase + string.digits
+APPROVAL_CODE_LENGTH = 8
 
 
 def generate_code(length: int) -> str:

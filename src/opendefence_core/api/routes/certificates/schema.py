@@ -17,6 +17,18 @@ class CsrRequest(ApiModel):
     csr: str = Field(max_length=8192)
 
 
+class CsrResponse(ApiModel):
+    """The approval code of the CertificateRequest. Only the sender of the CSR gets it."""
+
+    approval_code: str = Field(description="Show it to an admin, unless this is the first certificate of the user.")
+
+
+class ApproveCertificateRequest(ApiModel):
+    """Approval code that the device of the user showed."""
+
+    approval_code: str = Field(min_length=1)
+
+
 class UserCertificateResponse(ApiModel):
     """One certificate of a user. The serial, fingerprint, issuer and dates are null until it is issued."""
 

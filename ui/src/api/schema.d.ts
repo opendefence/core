@@ -24,6 +24,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v3/certificates/{name}/approve": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Approve Certificate
+     * @description Approve one more certificate of an approved user, with the code that the new device shows.
+     */
+    post: operations["approve_certificate_api_v3_certificates__name__approve_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v3/certificates/{name}/withdraw": {
     parameters: {
       query?: never;
@@ -691,6 +711,14 @@ export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
     /**
+     * ApproveCertificateRequest
+     * @description Approval code that the device of the user showed.
+     */
+    ApproveCertificateRequest: {
+      /** Approvalcode */
+      approvalCode: string;
+    };
+    /**
      * ApproveUserRequest
      * @description Approval code the user showed.
      */
@@ -760,6 +788,17 @@ export interface components {
     CsrRequest: {
       /** Csr */
       csr: string;
+    };
+    /**
+     * CsrResponse
+     * @description The approval code of the CertificateRequest. Only the sender of the CSR gets it.
+     */
+    CsrResponse: {
+      /**
+       * Approvalcode
+       * @description Show it to an admin, unless this is the first certificate of the user.
+       */
+      approvalCode: string;
     };
     /**
      * EnrollRequest
@@ -1108,6 +1147,39 @@ export interface operations {
       };
     };
   };
+  approve_certificate_api_v3_certificates__name__approve_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ApproveCertificateRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   withdraw_certificate_api_v3_certificates__name__withdraw_post: {
     parameters: {
       query?: never;
@@ -1156,7 +1228,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": unknown;
+          "application/json": components["schemas"]["CsrResponse"];
         };
       };
       /** @description Request does not match the certificate identity. */

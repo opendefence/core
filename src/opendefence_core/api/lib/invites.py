@@ -19,10 +19,9 @@ from lib_opendefence_core.models.v1alpha1 import (
     User,
     UserSpec,
 )
-from opendefence_core.api.lib.codes import generate_code
+from opendefence_core.api.lib.codes import APPROVAL_CODE_LENGTH, generate_code
 from opendefence_core.api.lib.users import check_callsign
 
-APPROVAL_CODE_LENGTH = 8
 INVITE_CODE_LENGTH = 8
 ADMIN_CODE_LENGTH = 16
 UNLIMITED = -1

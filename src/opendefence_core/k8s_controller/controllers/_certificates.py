@@ -16,11 +16,7 @@ from typing import Final
 from cloudcoil.apimachinery import ObjectMeta
 from cloudcoil.controller import Context
 from cloudcoil.errors import ResourceConflict, ResourceNotFound
-from cloudcoil.models.cert_manager.v1 import (
-    CertificateRequest,
-    CertificateRequestStatus,
-    Condition,
-)
+from cloudcoil.models.cert_manager.v1 import CertificateRequest
 from cloudcoil.models.kubernetes.core.v1 import Secret
 from cloudcoil.patches import diff
 from cryptography import x509
@@ -39,6 +35,7 @@ from opendefence_core.certificates import (
     certificate_index,
     has_condition,
     is_approved,
+    set_approved,
     wants_certificate,
 )
 from opendefence_core.naming import CLIENT_CERT_NAMESPACE, USER_LABEL
@@ -132,16 +129,7 @@ async def _approve_first(
     if not wants_certificate(user) or not requests or not is_first:
         return
     request = requests[max(requests)]
-    status = request.status or CertificateRequestStatus()
-    approved = Condition(
-        type="Approved",
-        status="True",
-        reason="ApprovedByCore",
-        message="An admin approved this user certificate",
-        # cert-manager only signs whole seconds
-        last_transition_time=datetime.now(UTC).replace(microsecond=0),
-    )
-    request.status = status.model_copy(update={"conditions": [*(status.conditions or []), approved]})
+    set_approved(request, "Approved with the User")
     client = await ctx.client(CertificateRequest)
     await client.update_status(request)
 

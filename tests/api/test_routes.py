@@ -25,6 +25,7 @@ from opendefence_core.api.lib.users import CallsignTaken
 from opendefence_core.api.routes.enrollment import views as enrollment_views
 from opendefence_core.api.routes.health import views as health_views
 from opendefence_core.certificates import certificate_identity
+from opendefence_core.naming import APPROVAL_CODE_ANNOTATION
 from tests.factories import accept_certificate, make_client_certificate, make_invite, make_user, uid
 from tests.fakes import FakeList
 
@@ -245,8 +246,13 @@ def test_csr_creates_one_request(requests: dict[str, CertificateRequest], approv
     """A CSR becomes a CertificateRequest, also before approval; the same CSR again makes no second one."""
     user = _user(approved=approved)
     csr = _csr(user)
-    assert [_send_csr(user, csr), _send_csr(user, csr)] == [202, 202]
+    _as(user)
+    first, again = (client.post("/api/v3/certificates/csr", json={"csr": csr}) for _ in range(2))
+    assert (first.status_code, again.status_code) == (202, 202)
     [(name, created)] = requests.items()
+    assert created.metadata is not None and created.metadata.annotations is not None
+    code = created.metadata.annotations[APPROVAL_CODE_ANNOTATION]
+    assert len(code) == 8 and first.json() == again.json() == {"approvalCode": code}
     assert (name, created.status) == ("alpha1-0", None)
     assert created.spec is not None and base64.b64decode(created.spec.request).decode() == csr
 

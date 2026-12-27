@@ -8,8 +8,15 @@ from cloudcoil.models.cert_manager.v1 import CertificateRequest, CertificateRequ
 
 from lib_opendefence_core.models.v1alpha1 import User
 from opendefence_core.api.config import get_api_config
-from opendefence_core.certificates import certificate_index
-from opendefence_core.naming import CLIENT_CERT_NAMESPACE, CLIENT_ISSUER, USER_LABEL, user_certificate_name
+from opendefence_core.api.lib.codes import APPROVAL_CODE_LENGTH, generate_code
+from opendefence_core.certificates import certificate_index, set_approved
+from opendefence_core.naming import (
+    APPROVAL_CODE_ANNOTATION,
+    CLIENT_CERT_NAMESPACE,
+    CLIENT_ISSUER,
+    USER_LABEL,
+    user_certificate_name,
+)
 
 
 def new_request(user: User, csr: str, index: int) -> CertificateRequest:
@@ -22,6 +29,7 @@ def new_request(user: User, csr: str, index: int) -> CertificateRequest:
             name=user_certificate_name(user, index),
             namespace=CLIENT_CERT_NAMESPACE,
             labels={USER_LABEL: user.name or ""},
+            annotations={APPROVAL_CODE_ANNOTATION: generate_code(APPROVAL_CODE_LENGTH)},
         ),
         spec=CertificateRequestSpec(
             request=base64.b64encode(csr.encode()).decode(),
@@ -41,13 +49,26 @@ async def list_requests(user: User) -> dict[int, CertificateRequest]:
     return {index: request for index, request in found.items() if index is not None}
 
 
-async def create_request(user: User, csr: str) -> None:
-    """Create the request for this CSR, unless it exists. Raise ResourceConflict if another CSR took the name."""
+def approval_code(request: CertificateRequest) -> str:
+    """The code that an admin needs to approve the request."""
+    return ((request.metadata.annotations if request.metadata else None) or {}).get(APPROVAL_CODE_ANNOTATION, "")
+
+
+async def create_request(user: User, csr: str) -> CertificateRequest:
+    """The request for this CSR, created unless it exists. Raise ResourceConflict if another CSR took the name."""
     requests = await list_requests(user)
     new = new_request(user, csr, _next_index(user, requests))
-    if new.spec and any(request.spec and request.spec.request == new.spec.request for request in requests.values()):
-        return
+    for request in requests.values():
+        if request.spec and new.spec and request.spec.request == new.spec.request:
+            return request
     await new.async_create()
+    return new
+
+
+async def approve_request(request: CertificateRequest, admin: User) -> None:
+    """Approve the request for the admin. Raise ResourceConflict if it changed since it was read."""
+    set_approved(request, f"Approved by {admin.name}")
+    await request.async_update_status()
 
 
 async def withdraw_request(request: CertificateRequest) -> None:

@@ -109,7 +109,9 @@ cert-manager approves the OCSP responder certificate `core-api-ocsp` automatical
 
 The `Approved` condition of a CertificateRequest is the approval of that certificate.
 `approvedAt` approves only the first certificate of the User. The controller then sets `Approved`.
-For each later certificate, an admin sets `Approved` on its CertificateRequest.
+Each later certificate needs its own approval with `POST /api/v3/certificates/{name}/approve`.
+`POST /api/v3/certificates/csr` returns an approval code. The new device shows the code, and an admin sends it with the approval.
+Each CertificateRequest has its own code, so an admin cannot approve the request of a different device by mistake.
 Core accepts each approved and valid certificate of the User. A new certificate does not withdraw an old one.
 A User has at most one CertificateRequest that waits for approval. A new CSR replaces it.
 `POST /api/v3/certificates/{name}/withdraw` deletes the CertificateRequest, and the controller then withdraws the certificate.

@@ -2,9 +2,9 @@
 
 import json
 from collections.abc import Iterator
-from datetime import datetime
+from datetime import UTC, datetime
 
-from cloudcoil.models.cert_manager.v1 import CertificateRequest
+from cloudcoil.models.cert_manager.v1 import CertificateRequest, CertificateRequestStatus, Condition
 from cryptography import x509
 from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -44,6 +44,20 @@ def has_condition(request: CertificateRequest, condition: str) -> bool:
 def is_approved(request: CertificateRequest) -> bool:
     """Whether an admin or the approval of the User approved this request."""
     return has_condition(request, "Approved")
+
+
+def set_approved(request: CertificateRequest, message: str) -> None:
+    """Set Approved, so that cert-manager signs the request. The caller writes the status."""
+    status = request.status or CertificateRequestStatus()
+    approved = Condition(
+        type="Approved",
+        status="True",
+        reason="ApprovedByCore",
+        message=message,
+        # cert-manager only signs whole seconds
+        last_transition_time=datetime.now(UTC).replace(microsecond=0),
+    )
+    request.status = status.model_copy(update={"conditions": [*(status.conditions or []), approved]})
 
 
 def check_csr(pem: bytes, common_name: str, uri: str) -> x509.CertificateSigningRequest:

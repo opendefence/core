@@ -1,6 +1,7 @@
 """User certificate authentication, with the User list replaced by a fake."""
 
 import base64
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from urllib.parse import quote
@@ -18,8 +19,8 @@ from opendefence_core.api import dependencies
 from opendefence_core.api.app import app
 from opendefence_core.api.lib import certificate_requests
 from opendefence_core.api.lib.uids import compact
-from opendefence_core.certificates import certificate_identity
-from opendefence_core.naming import CLIENT_CERT_NAMESPACE, USER_LABEL
+from opendefence_core.certificates import certificate_identity, is_approved
+from opendefence_core.naming import APPROVAL_CODE_ANNOTATION, CLIENT_CERT_NAMESPACE, USER_LABEL
 from tests.factories import accept_certificate, make_client_certificate, make_user, uid
 from tests.fakes import FakeClient, FakeList
 
@@ -217,6 +218,7 @@ def requests(monkeypatch: pytest.MonkeyPatch) -> FakeClient[CertificateRequest]:
                 name=name,
                 namespace=CLIENT_CERT_NAMESPACE,
                 labels={USER_LABEL: name.rsplit("-", 1)[0]},
+                annotations={APPROVAL_CODE_ANNOTATION: f"CODE{name[-1]}"},
                 resource_version="1",
             ),
             status=None if name == "user-bravo-3" else approved,
@@ -225,7 +227,16 @@ def requests(monkeypatch: pytest.MonkeyPatch) -> FakeClient[CertificateRequest]:
     )
     config = SimpleNamespace(async_client_for=AsyncMock(return_value=fake))
     monkeypatch.setattr(certificate_requests, "context", SimpleNamespace(active_config=config))
-    monkeypatch.setattr(CertificateRequest, "async_list", fake.list)
+
+    async def async_list(namespace: str, label_selector: str) -> FakeList[CertificateRequest]:
+        found = await fake.list(namespace, label_selector=label_selector)
+        return FakeList([request.model_copy(deep=True) async for request in found])
+
+    async def async_update_status(self: CertificateRequest) -> CertificateRequest:
+        return await fake.update_status(self)
+
+    monkeypatch.setattr(CertificateRequest, "async_list", async_list)
+    monkeypatch.setattr(CertificateRequest, "async_update_status", async_update_status)
     return fake
 
 
@@ -267,3 +278,41 @@ def test_withdraw_refuses_a_request_that_changed(
         request.metadata.resource_version = "2"
     assert _logged_in(users, "admin").post("/api/v3/certificates/user-bravo-3/withdraw").status_code == 409
     assert requests.deleted == []
+
+
+@pytest.mark.parametrize(
+    ("role", "case"),
+    [
+        ("admin", ("user-bravo-3", "CODE3", 204)),
+        ("admin", ("user-bravo-3", "CODE2", 403)),  # The code of another request
+        ("admin", ("user-bravo-3", "\u00e4", 403)),
+        ("medic", ("user-bravo-3", "CODE3", 403)),
+        ("admin", ("user-bravo-0", "CODE0", 409)),  # Withdrawn
+        ("admin", ("user-bravo-4", "CODE4", 404)),
+        ("admin", ("user-bravo-2", "CODE2", 204)),  # Approved already
+    ],
+)
+async def test_approve(
+    users: list[User], requests: FakeClient[CertificateRequest], role: str, case: tuple[str, str, int]
+) -> None:
+    """Only an admin approves, and only the request whose device showed the code."""
+    name, code, status = case
+    client = _logged_in(users, role)
+    users[1].spec.approved_at = datetime.now(UTC)
+    response = client.post(f"/api/v3/certificates/{name}/approve", json={"approvalCode": code})
+    assert response.status_code == status
+    waiting = await requests.get("user-bravo-3", CLIENT_CERT_NAMESPACE)
+    assert is_approved(waiting) == (status == 204 and name == "user-bravo-3")
+
+
+@pytest.mark.parametrize("revoked", [False, True])
+async def test_approve_needs_an_active_user(
+    users: list[User], requests: FakeClient[CertificateRequest], revoked: bool
+) -> None:
+    """The approval of a certificate does not replace the approval of the user."""
+    client = _logged_in(users, "admin")
+    if revoked:
+        users[1].spec.approved_at = users[1].spec.revoked_at = datetime.now(UTC)
+    response = client.post("/api/v3/certificates/user-bravo-3/approve", json={"approvalCode": "CODE3"})
+    assert response.status_code == 409
+    assert not is_approved(await requests.get("user-bravo-3", CLIENT_CERT_NAMESPACE))
