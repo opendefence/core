@@ -1031,8 +1031,8 @@
       }
     },
     "errors": {
-      "notApproved": "Your account is not approved yet",
-      "notIssued": "The certificate was not issued in time. Reload to try again.",
+      "revoked": "Your account is revoked",
+      "notIssued": "There is no certificate to download. Ask an admin for help.",
       "failed": "Could not get the certificate"
     }
   },

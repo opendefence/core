@@ -5,11 +5,10 @@ import { exportPrivateKey, generateKeyPair } from "@/lib/certificate/keypair";
 import { createPfx } from "@/lib/certificate/pfx";
 
 const POLL_MS = 1000;
-// Giving up is terminal: the approval is spent and the key cannot be reused.
+// Giving up is terminal: the key is lost.
 const ATTEMPTS = 180;
 
-export type CertificateFailure =
-  "notApproved" | "approvalUsed" | "notIssued" | "failed";
+export type CertificateFailure = "revoked" | "notIssued" | "failed";
 
 export class CertificateError extends Error {
   reason: CertificateFailure;
@@ -41,9 +40,7 @@ async function submit(csr: string): Promise<void> {
     body: { csr },
   });
   if (!error) return;
-  if (response.status === 403) throw new CertificateError("notApproved");
-  // The key only ever lived in this page, so a spent approval is not ours.
-  if (response.status === 409) throw new CertificateError("approvalUsed");
+  if (response.status === 403) throw new CertificateError("revoked");
   throw new CertificateError("failed");
 }
 

@@ -1031,8 +1031,8 @@
       }
     },
     "errors": {
-      "notApproved": "Ditt konto är inte godkänt ännu",
-      "notIssued": "Certifikatet utfärdades inte i tid. Ladda om sidan.",
+      "revoked": "Ditt konto har återkallats",
+      "notIssued": "Det finns inget certifikat att ladda ner. Be en administratör om hjälp.",
       "failed": "Kunde inte hämta certifikatet"
     }
   },
