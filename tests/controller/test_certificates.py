@@ -321,6 +321,7 @@ async def test_one_shot_issuance_and_publication(monkeypatch: pytest.MonkeyPatch
     current = await _current(ctx)
     # cert-manager signs only an approved request, and only core approves for its issuer
     assert await _request_conditions(ctx) == ["Approved"]
+    assert "." not in (await _request(ctx)).model_dump_json(include={"status"})  # Whole seconds
     request = await _issued(ctx)
     await _reconcile(ctx)
     assert await _request_conditions(ctx) == ["Approved", "Ready"]  # Approved once

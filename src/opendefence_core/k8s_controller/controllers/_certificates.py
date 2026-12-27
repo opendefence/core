@@ -129,7 +129,8 @@ async def _approve_first(
         status="True",
         reason="ApprovedByCore",
         message="An admin approved this user certificate",
-        last_transition_time=datetime.now(UTC),
+        # cert-manager only signs whole seconds
+        last_transition_time=datetime.now(UTC).replace(microsecond=0),
     )
     request.status = status.model_copy(update={"conditions": [*(status.conditions or []), approved]})
     client = await ctx.client(CertificateRequest)
