@@ -1129,6 +1129,14 @@
     "remove": "Ta bort certifikat",
     "removeDescription": "Enheten som använder {{name}} kan inte längre logga in. Detta kan inte ångras.",
     "removed": "{{name}} har tagits bort",
+    "naming": {
+      "title": "Namnge certifikatet",
+      "description": "Namnet hjälper dig att känna igen certifikatet senare.",
+      "label": "Namn",
+      "invalid": "Namnet innehåller tecken som inte kan användas.",
+      "short": "Skriv minst {{min}} tecken.",
+      "continue": "Fortsätt"
+    },
     "states": {
       "PendingApproval": "Väntar på godkännande",
       "Issuing": "Utfärdas",

@@ -1,15 +1,17 @@
 "use client";
 
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { toast } from "sonner";
 import { CertificateError, useCertificate } from "@/api/certificates";
 import { useEnrollmentStatus } from "@/api/enrollment";
 import {
   clearEnrollment,
   readCertDownloaded,
+  readCertLabel,
   readToken,
   writeCertDownloaded,
+  writeCertLabel,
 } from "@/api/token";
 import { downloadBlob } from "@/lib/downloadBlob";
 import {
@@ -23,6 +25,7 @@ import { MtlsPasswordDisplay } from "@/components/mtls/MtlsPasswordDisplay";
 import { MtlsExplanationCard } from "@/components/mtls/MtlsExplanationCard";
 import { MtlsPageHeader } from "@/components/mtls/MtlsPageHeader";
 import { MtlsActionButtons } from "@/components/mtls/MtlsActionButtons";
+import { NameCertificateStep } from "@/components/mtls/NameCertificateStep";
 import { PlatformSelector } from "@/components/mtls/PlatformSelector";
 import { AndroidInstallFlow } from "@/components/mtls/AndroidInstallFlow";
 import { IosInstallFlow } from "@/components/mtls/IosInstallFlow";
@@ -95,24 +98,31 @@ function MtlsInstallPage() {
     [userId, certDownloaded],
   );
 
+  const [named, setNamed] = useState("");
+  const certName = named || readCertLabel(userId) || commonName || "";
+  // Only characters that every system keeps in a file name
+  const safeName = certName
+    .replace(/[^\p{L}\p{N}.-]+/gu, "_")
+    .replace(/^[_.]+|_+$/g, "");
+  const fileName = `${safeName || callsign}.pfx`;
+
   // Only after approval: a browser cannot store the key safely
-  const approved = status?.approved;
-  const requested = useRef(false);
-  useEffect(() => {
-    if (requested.current || certDownloaded) return;
-    if (!approved || !commonName || !uri || !pin) return;
-    requested.current = true;
+  const createCertificate = (label: string) => {
+    if (!uri) return;
+    writeCertLabel(userId, label);
+    setNamed(label);
     request(
-      { commonName, uri, pin },
+      { commonName: label, uri, pin },
       {
         onError: (error) => {
           const reason =
             error instanceof CertificateError ? error.reason : "failed";
           toast.error(t(`mtlsInstall.errors.${reason}`));
+          setNamed(""); // Back to the name step to try again
         },
       },
     );
-  }, [approved, certDownloaded, commonName, uri, pin, request, t]);
+  };
 
   // Nothing works without an approved enrollment
   useEffect(() => {
@@ -153,7 +163,7 @@ function MtlsInstallPage() {
     }
     downloadBlob(
       new Blob([bundle.pfx], { type: "application/x-pkcs12" }),
-      `${callsign}_${instance}.pfx`,
+      fileName,
     );
     writeCertDownloaded(userId);
     setDownloadCount((n) => n + 1);
@@ -164,6 +174,19 @@ function MtlsInstallPage() {
 
   const platformInstructions =
     PLATFORM_INSTRUCTIONS[osToShow] || PLATFORM_INSTRUCTIONS.Android;
+
+  if (!status?.approved) return null;
+
+  if (!certDownloaded && !named) {
+    // The API gives <instance>#<User name>
+    const suggestion = `${commonName?.split("#")[0]}#${callsign} (${getOperatingSystem()})`;
+    return (
+      <NameCertificateStep
+        suggestion={readCertLabel(userId) ?? suggestion}
+        onSubmit={createCertificate}
+      />
+    );
+  }
 
   if (guided && GUIDED_DESKTOP.includes(osToShow)) {
     return (
@@ -184,9 +207,9 @@ function MtlsInstallPage() {
             <div className="my-auto pb-10">
               {osToShow === "Linux" ? (
                 <LinuxInstallFlow
-                  certName={commonName ?? ""}
+                  certName={certName}
                   instance={instance}
-                  fileName={`${callsign}_${instance}.pfx`}
+                  fileName={fileName}
                   mtlsUrl={mtlsUrl}
                   onDownload={handleDownloadKey}
                   isDownloading={isPending}
@@ -202,9 +225,9 @@ function MtlsInstallPage() {
                 />
               ) : osToShow === "Windows" ? (
                 <WinInstallFlow
-                  certName={commonName ?? ""}
+                  certName={certName}
                   instance={instance}
-                  fileName={`${callsign}_${instance}.pfx`}
+                  fileName={fileName}
                   mtlsUrl={mtlsUrl}
                   onDownload={handleDownloadKey}
                   isDownloading={isPending}
@@ -220,9 +243,9 @@ function MtlsInstallPage() {
                 />
               ) : (
                 <MacInstallFlow
-                  certName={commonName ?? ""}
+                  certName={certName}
                   instance={instance}
-                  fileName={`${callsign}_${instance}.pfx`}
+                  fileName={fileName}
                   mtlsUrl={mtlsUrl}
                   onDownload={handleDownloadKey}
                   isDownloading={isPending}
@@ -263,7 +286,7 @@ function MtlsInstallPage() {
 
             {osToShow === "iOS" ? (
               <IosInstallFlow
-                certName={commonName ?? ""}
+                certName={certName}
                 mtlsUrl={mtlsUrl}
                 onDownload={handleDownloadKey}
                 isDownloading={isPending}
@@ -279,7 +302,7 @@ function MtlsInstallPage() {
               />
             ) : (
               <AndroidInstallFlow
-                fileName={`${callsign}_${instance}.pfx`}
+                fileName={fileName}
                 mtlsUrl={mtlsUrl}
                 onDownload={handleDownloadKey}
                 isDownloading={isPending}

@@ -1128,6 +1128,14 @@
     "remove": "Poista varmenne",
     "removeDescription": "Laite, joka käyttää varmennetta {{name}}, ei voi enää kirjautua. Tätä ei voi perua.",
     "removed": "{{name}} poistettu",
+    "naming": {
+      "title": "Anna varmenteelle nimi",
+      "description": "Nimen avulla tunnistat varmenteen myöhemmin.",
+      "label": "Nimi",
+      "invalid": "Nimessä on merkkejä, joita ei voi käyttää.",
+      "short": "Kirjoita vähintään {{min}} merkkiä.",
+      "continue": "Jatka"
+    },
     "states": {
       "PendingApproval": "Odottaa hyväksyntää",
       "Issuing": "Luodaan",
