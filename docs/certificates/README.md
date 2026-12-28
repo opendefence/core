@@ -36,8 +36,10 @@ The controller then approves the CertificateRequest at once.
 | `POST /api/v3/certificates/ocsp`     | `200`       | DER OCSP response                             |
 | `GET /api/v3/certificates/ocsp/...`  | `200`       | DER OCSP response                             |
 
-The body is `{"csr": "<PEM>"}`. A valid CSR has an ECDSA P-256 key, a valid signature, the subject
-`CN=<certificateCommonName>`, and one extension: a subjectAltName with the URI `<certificateUri>`.
+The body is `{"csr": "<PEM>"}`. A valid CSR has an ECDSA P-256 key, a valid signature, a subject with only a CN,
+and one extension: a subjectAltName with the URI `<certificateUri>`.
+The CN is a label that the client chooses. It has 1 to 64 printable characters.
+The default is `certificateCommonName`.
 The limit is 8192 characters.
 
 ## User certificate authentication
@@ -139,15 +141,15 @@ The reason of the `CertificateReady` condition of a User shows the state of the 
 
 ## Identity
 
-The name of the User resource identifies the User (ADR 0002). The certificate does not contain the UID.
+The name of the User resource identifies the User. The certificate does not contain the UID.
 The URI SAN is `urn:opendefence:user:<User name>`. Integrations use it as the identity.
-The CN is `<CORE_INSTANCE>#<User name>`, for example `local-dev#user-0042`. The CN is only a label.
+The CN is only a label. The default is `<CORE_INSTANCE>#<User name>`, for example `local-dev#user-0042`.
 Callsign changes keep the certificate. The client keeps its user certificate on the device.
 A restore gives the User a new UID, but the name stays.
 The controller builds the list of certificates again from the stored Secrets.
 Whether the instance accepts an old certificate after a restore is not decided yet.
 
-The CN must have at most 64 characters. `CORE_INSTANCE` thus has at most 53 characters.
+The default CN must have at most 64 characters. `CORE_INSTANCE` thus has at most 53 characters.
 The admission webhook rejects a new User whose name is not `user-` and 4 digits.
 
 ## Certificate records
@@ -161,8 +163,8 @@ After cert-manager issues the certificate, the controller writes the Secret in `
 The Secret has the type `Opaque`, the label `platform.opendefence.fi/user: <User name>`, and the key `tls.crt`.
 `tls.crt` contains only the certificate PEM. The Secret has no private key and no owner. It is immutable.
 
-`status.certificates` of the User lists all the certificates of the User: `name`, `state`, `serial`, `fingerprint`, `issuer`, `notBefore`, and `notAfter`.
-A certificate that is not issued yet has only the `name` and the `state`. The list also contains the withdrawn certificates.
+`status.certificates` of the User lists all the certificates of the User: `name`, `label`, `state`, `serial`, `fingerprint`, `issuer`, `notBefore`, and `notAfter`.
+A certificate that is not issued yet has only the `name`, the `label`, and the `state`. The list also contains the withdrawn certificates.
 The `state` is `PendingApproval`, `Issuing`, `Issued`, `InvalidCertificate`, `Expired`, or `Withdrawn`.
 The controller builds the list from the CertificateRequests and the Secrets with the label of the User.
 A restore drops the status, and the controller then builds the list again.

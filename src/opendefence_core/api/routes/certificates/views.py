@@ -111,7 +111,7 @@ async def submit_csr(request: CsrRequest, user: JWTUser) -> CsrResponse:
     if user.spec.revoked_at is not None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="User is revoked.")
     try:
-        check_csr(request.csr.encode(), *certificate_identity(user))
+        check_csr(request.csr.encode(), certificate_identity(user)[1])
     except ValueError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     try:

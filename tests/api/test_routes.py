@@ -219,8 +219,8 @@ def _ready(user: User) -> User:
     accept_certificate(user, make_client_certificate(*certificate_identity(user), serial=0xA2))
     user.status = UserStatus(
         certificates=[
-            UserCertificate(name="alpha1-1", state="Issued", serial="a1"),
-            UserCertificate(name="alpha1-2", state="Issued", serial="a2"),
+            UserCertificate(name="alpha1-1", label="phone", state="Issued", serial="a1"),
+            UserCertificate(name="alpha1-2", label="phone", state="Issued", serial="a2"),
         ]
     )
     return user

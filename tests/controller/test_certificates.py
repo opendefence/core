@@ -29,6 +29,7 @@ from opendefence_core.api.lib.certificate_requests import new_request
 from opendefence_core.certificates import (
     accepted_entry,
     certificate_identity,
+    certificate_label,
     check_csr,
     wants_certificate,
 )
@@ -51,11 +52,13 @@ def _csr(
     common_name: str = CN,
     sans: list[x509.GeneralName] | None = None,
     extra: x509.ExtensionType | None = None,
+    unit: str | None = None,
 ) -> bytes:
     """PEM CSR as a browser would build it, with overridable parts."""
-    builder = x509.CertificateSigningRequestBuilder().subject_name(
-        x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, common_name)])
-    )
+    names = [x509.NameAttribute(NameOID.COMMON_NAME, common_name)]
+    if unit:
+        names.append(x509.NameAttribute(NameOID.ORGANIZATIONAL_UNIT_NAME, unit))
+    builder = x509.CertificateSigningRequestBuilder().subject_name(x509.Name(names))
     builder = builder.add_extension(
         x509.SubjectAlternativeName(sans if sans is not None else [x509.UniformResourceIdentifier(URI)]),
         critical=False,
@@ -256,8 +259,11 @@ def test_wants_certificate() -> None:
     assert not wants_certificate(make_user(approved_at=now, revoked_at=now))
 
 
-def test_check_csr_accepts_exact_identity() -> None:
-    csr = check_csr(_csr(), CN, URI)
+@pytest.mark.parametrize("label", [CN, "työpuhelin 2", "x" * 64])
+def test_check_csr_accepts_any_label(label: str) -> None:
+    """The client chooses the CN."""
+    csr = check_csr(_csr(common_name=label), URI)
+    assert certificate_label(csr) == label
     assert isinstance(csr.public_key(), ec.EllipticCurvePublicKey)
 
 
@@ -289,7 +295,9 @@ def _unknown_oid(oid: str) -> Callable[[], bytes]:
         (_unknown_oid("06072a8648ce3d0201"), "P-256"),  # id-ecPublicKey  # pragma: allowlist secret
         (_unknown_oid("06082a8648ce3d030107"), "P-256"),  # secp256r1  # pragma: allowlist secret
         (_bad_signature, "signature"),
-        (lambda: _csr(common_name="alpha"), "subject"),
+        (lambda: _csr(common_name=" "), "subject"),
+        (lambda: _csr(common_name="a\u202eb"), "subject"),
+        (lambda: _csr(common_name=CN, unit="ops"), "subject"),
         (lambda: _csr(sans=[x509.UniformResourceIdentifier("urn:opendefence:user:bravo2")]), "subjectAltName"),
         (
             lambda: _csr(sans=[x509.UniformResourceIdentifier(URI), x509.DNSName("example.org")]),
@@ -304,7 +312,9 @@ def _unknown_oid(oid: str) -> Callable[[], bytes]:
         "unknown-key",
         "unknown-curve",
         "bad-signature",
-        "wrong-cn",
+        "blank-label",
+        "invisible-character",
+        "second-name",
         "wrong-uri",
         "extra-san",
         "extra-extension",
@@ -312,7 +322,7 @@ def _unknown_oid(oid: str) -> Callable[[], bytes]:
 )
 def test_check_csr_rejects(pem: bytes | Callable[[], bytes], message: str) -> None:
     with pytest.raises(ValueError, match=message):
-        check_csr(pem if isinstance(pem, bytes) else pem(), CN, URI)
+        check_csr(pem if isinstance(pem, bytes) else pem(), URI)
 
 
 async def test_one_shot_issuance_and_publication(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -354,8 +364,9 @@ async def test_one_shot_issuance_and_publication(monkeypatch: pytest.MonkeyPatch
     assert secret.data is not None and list(secret.data) == ["tls.crt"]
     assert base64.b64decode(secret.data["tls.crt"]) == leaf.public_bytes(serialization.Encoding.PEM)
     [listed] = ctx.status["certificates"]
-    assert (listed.name, listed.serial, listed.fingerprint, listed.issuer) == (
+    assert (listed.name, listed.label, listed.serial, listed.fingerprint, listed.issuer) == (
         "alpha1-0",
+        CN,
         credential["serial"],
         credential["fingerprintSha256"],
         "CN=test-ca",
@@ -407,8 +418,8 @@ async def test_request_of_a_pending_user_waits_for_approval() -> None:
     assert await _reconcile(ctx) == "PendingApproval"
     waiting = await _request(ctx)
     assert (waiting.name, waiting.status) == ("alpha1-0", None)
-    assert ctx.status["certificates"] == [UserCertificate(name="alpha1-0", state="PendingApproval")]
-    assert not (waiting.metadata and waiting.metadata.owner_references)  # A restore changes the UID (ADR 0003)
+    assert ctx.status["certificates"] == [UserCertificate(name="alpha1-0", label=CN, state="PendingApproval")]
+    assert not (waiting.metadata and waiting.metadata.owner_references)  # A restore changes the UID
     # A new CSR replaces the request that waits
     await _send(ctx)
     await _reconcile(ctx)

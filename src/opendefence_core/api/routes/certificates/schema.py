@@ -12,7 +12,7 @@ PEM_MEDIA_TYPE = "application/x-pem-file"
 
 
 class CsrRequest(ApiModel):
-    """PEM PKCS#10 request for the identity in the caller's enrollment status."""
+    """PEM PKCS#10 request with the caller's URI. The CN is the label."""
 
     csr: str = Field(max_length=8192)
 
@@ -33,6 +33,7 @@ class UserCertificateResponse(ApiModel):
     """One certificate of a user. The serial, fingerprint, issuer and dates are null until it is issued."""
 
     name: str
+    label: str
     user: UserSummary
     state: UserCertificateState
     current: bool = Field(description="Whether the caller is logged in with this certificate.")

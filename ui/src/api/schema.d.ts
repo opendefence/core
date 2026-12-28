@@ -783,7 +783,7 @@ export interface components {
     };
     /**
      * CsrRequest
-     * @description PEM PKCS#10 request for the identity in the caller's enrollment status.
+     * @description PEM PKCS#10 request with the caller's URI. The CN is the label.
      */
     CsrRequest: {
       /** Csr */
@@ -1038,6 +1038,8 @@ export interface components {
     UserCertificateResponse: {
       /** Name */
       name: string;
+      /** Label */
+      label: string;
       user: components["schemas"]["UserSummary"];
       state: components["schemas"]["UserCertificateState"];
       /**

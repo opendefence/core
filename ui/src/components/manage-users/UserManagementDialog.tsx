@@ -185,6 +185,7 @@ export function UserManagementDialog({
     },
   ];
   const section = sections.find(({ id }) => id === view);
+  const title = user && `${user.callsign} (${user.name})`;
 
   return (
     <>
@@ -214,7 +215,7 @@ export function UserManagementDialog({
                   <ChevronLeft />
                 </Button>
               )}
-              {section?.title ?? user?.callsign}
+              {section?.title ?? title}
               {!section && user && (
                 <Badge variant="outline" data-testid="user-dialog-state">
                   {t(`manageUsers.states.${user.state}`)}
@@ -222,7 +223,7 @@ export function UserManagementDialog({
               )}
             </DialogTitle>
             <DialogDescription className={section ? "" : "sr-only"}>
-              {user?.callsign}
+              {title}
             </DialogDescription>
           </DialogHeader>
           {section ? (

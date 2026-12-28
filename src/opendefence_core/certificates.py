@@ -16,6 +16,9 @@ from opendefence_core.config import get_core_config
 USER_URI_PREFIX = "urn:opendefence:user:"
 """The URI SAN of a user certificate is this prefix and the User name (ADR 0002)."""
 
+MAX_LABEL = 64
+"""Longest CN in X.509."""
+
 
 def wants_certificate(user: User) -> bool:
     """Whether this user is approved and not revoked."""
@@ -23,10 +26,16 @@ def wants_certificate(user: User) -> bool:
 
 
 def certificate_identity(user: User) -> tuple[str, str]:
-    """The CN and the URI SAN of a user certificate: only the User name identifies the User (ADR 0002)."""
+    """The default label and the URI SAN of a user certificate."""
     if not user.name:
         raise ValueError("User has no name")
     return f"{get_core_config().instance}#{user.name}", f"{USER_URI_PREFIX}{user.name}"
+
+
+def certificate_label(item: x509.Certificate | x509.CertificateSigningRequest) -> str:
+    """The CN. The client chose it, so it never identifies the User."""
+    names = item.subject.get_attributes_for_oid(NameOID.COMMON_NAME)
+    return str(names[0].value) if names else ""
 
 
 def certificate_index(user: User, name: str | None) -> int | None:
@@ -60,11 +69,12 @@ def set_approved(request: CertificateRequest, message: str) -> None:
     request.status = status.model_copy(update={"conditions": [*(status.conditions or []), approved]})
 
 
-def check_csr(pem: bytes, common_name: str, uri: str) -> x509.CertificateSigningRequest:
-    """Accept only a self-signed P-256 request for exactly this identity, with no other extensions."""
+def check_csr(pem: bytes, uri: str) -> x509.CertificateSigningRequest:
+    """Accept only a self-signed P-256 request with a label and this URI."""
     try:
         csr = x509.load_pem_x509_csr(pem)
         extensions = list(csr.extensions)
+        label = certificate_label(csr)
     except (ValueError, x509.DuplicateExtension) as exc:
         raise ValueError("Certificate request is not a valid PEM PKCS#10 request") from exc
     try:
@@ -75,8 +85,8 @@ def check_csr(pem: bytes, common_name: str, uri: str) -> x509.CertificateSigning
         raise ValueError("Certificate request key must be ECDSA P-256")
     if not csr.is_signature_valid:
         raise ValueError("Certificate request signature is not valid")
-    if csr.subject != x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, common_name)]):
-        raise ValueError(f"Certificate request subject must be CN={common_name}")
+    if len(csr.subject) != 1 or not 0 < len(label.strip()) == len(label) <= MAX_LABEL or not label.isprintable():
+        raise ValueError(f"Certificate request subject must be only a CN of 1 to {MAX_LABEL} printable characters")
     wanted = x509.SubjectAlternativeName([x509.UniformResourceIdentifier(uri)])
     if [extension.value for extension in extensions] != [wanted]:
         raise ValueError(f"Certificate request must contain only the subjectAltName URI {uri}")

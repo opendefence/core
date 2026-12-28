@@ -46,7 +46,7 @@ export function CertificateCount({ userId }: { userId: string }) {
 /** The certificates of one user, or of the caller when no user is given. */
 export function CertificateList({ userId }: { userId?: string }) {
   const { t } = useTranslation();
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<UserCertificate | null>(null);
   const { data: certificates, isError } = useUserCertificates(userId);
   const withdraw = useWithdrawCertificate({
     onSuccess: (_, name) => toast.success(t("certificates.removed", { name })),
@@ -62,8 +62,9 @@ export function CertificateList({ userId }: { userId?: string }) {
     ) : null;
   }
 
-  const note = ({ current, state, notAfter }: UserCertificate) =>
+  const note = ({ name, current, state, notAfter }: UserCertificate) =>
     [
+      `(${name}),`,
       t(`certificates.states.${state}`),
       state === "Issued" &&
         notAfter &&
@@ -78,13 +79,15 @@ export function CertificateList({ userId }: { userId?: string }) {
     <RemovableList
       entries={shown.map((certificate) => ({
         id: certificate.name,
-        label: certificate.name,
+        label: certificate.label,
         note: note(certificate),
         fixed: !canWithdraw(certificate),
       }))}
       empty={t("certificates.none")}
       removeLabel={t("certificates.remove")}
-      onRemove={setChosen}
+      onRemove={(name) =>
+        setChosen(shown.find((entry) => entry.name === name) ?? null)
+      }
       disabled={withdraw.isPending}
       testid={testid}
     />
@@ -114,8 +117,10 @@ export function CertificateList({ userId }: { userId?: string }) {
         open={chosen !== null}
         onOpenChange={(open) => !open && setChosen(null)}
         title={t("certificates.remove")}
-        description={t("certificates.removeDescription", { name: chosen })}
-        onConfirm={() => chosen && withdraw.mutate(chosen)}
+        description={t("certificates.removeDescription", {
+          name: chosen && `${chosen.label} (${chosen.name})`,
+        })}
+        onConfirm={() => chosen && withdraw.mutate(chosen.name)}
         isLoading={withdraw.isPending}
         testId="certificate-remove"
       />
