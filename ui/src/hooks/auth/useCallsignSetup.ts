@@ -24,7 +24,7 @@ export function useCallsignSetup({ code }: UseCallsignSetupOptions) {
       {
         onSuccess: (status) => {
           writeUserId(status.id);
-          navigate({ to: "/waiting-room" });
+          navigate({ to: status.approved ? "/mtls-install" : "/waiting-room" });
         },
         onError: (error) => {
           const status = error instanceof EnrollError ? error.status : 0;
