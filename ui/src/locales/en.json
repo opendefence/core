@@ -1029,6 +1029,7 @@
     },
     "errors": {
       "revoked": "Your account is revoked",
+      "rejected": "The request was rejected or replaced. Start again.",
       "notIssued": "There is no certificate to download. Ask an admin for help.",
       "failed": "Could not get the certificate"
     }

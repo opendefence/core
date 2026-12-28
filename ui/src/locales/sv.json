@@ -1029,6 +1029,7 @@
     },
     "errors": {
       "revoked": "Ditt konto har återkallats",
+      "rejected": "Begäran avvisades eller gäller inte längre. Börja om.",
       "notIssued": "Det finns inget certifikat att ladda ner. Be en administratör om hjälp.",
       "failed": "Kunde inte hämta certifikatet"
     }

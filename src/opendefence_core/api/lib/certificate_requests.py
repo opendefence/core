@@ -51,6 +51,11 @@ async def create_request(user: User, csr: str) -> CertificateRequest:
     return await new.async_create()
 
 
+async def find_request(user: User, name: str) -> CertificateRequest | None:
+    """The user's CertificateRequest with this name, unless it is gone."""
+    return next((request for request in (await list_requests(user)).values() if request.name == name), None)
+
+
 async def approve_request(request: CertificateRequest, admin: User) -> None:
     """Approve the request for the admin. Raise ResourceConflict if it changed since it was read."""
     set_approved(request, f"Approved by {admin.name}")

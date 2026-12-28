@@ -18,8 +18,9 @@ class CsrRequest(ApiModel):
 
 
 class CsrResponse(ApiModel):
-    """The approval code of the CertificateRequest. Only the sender of the CSR gets it."""
+    """The CertificateRequest for the CSR. Only the sender gets the approval code."""
 
+    name: str = Field(description="Name of the certificate. Use it to download the chain.")
     approval_code: str = Field(description="Show it to an admin, unless this is the first certificate of the user.")
 
 
@@ -66,5 +67,6 @@ CSR_RESPONSES: dict[int | str, dict[str, Any]] = {
 PEM_RESPONSES: dict[int | str, dict[str, Any]] = {
     200: {"content": {PEM_MEDIA_TYPE: {}}, "description": "Certificate chain, leaf first."},
     401: {"model": ErrorResponse, "description": "Not authenticated."},
+    404: {"model": ErrorResponse, "description": "CSR rejected or replaced."},
     409: {"model": ErrorResponse, "description": "Certificate not issued yet."},
 }
