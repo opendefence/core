@@ -1529,13 +1529,6 @@ spec:
                 x-kubernetes-list-map-keys:
                 - name
                 x-kubernetes-list-type: map
-              approvalCode:
-                type: string
-                default: null
-                description: Code shown to the enrolling user; an admin checks it
-                  before approving the user.
-                title: Approvalcode
-                nullable: true
               approvedAt:
                 format: date-time
                 type: string

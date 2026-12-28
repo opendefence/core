@@ -830,7 +830,7 @@ export interface components {
       /** Callsign */
       callsign: string;
       /** Approvalcode */
-      approvalCode: string | null;
+      approvalCode: string;
       /** Approved */
       approved: boolean;
       /** Certificatecommonname */

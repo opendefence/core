@@ -1,9 +1,7 @@
 """REST API building blocks: JWTs and invite redemption rules."""
 
-import os
 import re
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 import jwt as pyjwt
 import pytest
@@ -14,34 +12,13 @@ from lib_opendefence_core.models.v1alpha1 import Invite, InviteSpec, User
 from opendefence_core.api.config import get_api_config
 from opendefence_core.api.lib import invites, uids
 from opendefence_core.api.lib import jwt as api_jwt
-from opendefence_core.api.lib.codes import ALPHABET, generate_code
-from tests.factories import make_invite, make_user, uid
+from opendefence_core.api.lib.codes import ALPHABET, approval_code, generate_code
+from tests.factories import make_invite, make_user, uid, write_key
 from tests.fakes import FakeList
 
 # The pair the identifier contract gives as its example.
 CANONICAL_UID = "550e8400-e29b-41d4-a716-446655440000"
 COMPACT_UID = "VQ6EAOKbQdSnFkRmVUQAAA"
-
-
-def _write_key(path: Path, key: ec.EllipticCurvePrivateKey) -> None:
-    """Write the key as the Secret mount would, with a newer mtime than any earlier key."""
-    previous = path.stat().st_mtime_ns if path.exists() else 0
-    path.write_bytes(
-        key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
-    )
-    mtime = max(path.stat().st_mtime_ns, previous + 1_000_000_000)
-    os.utime(path, ns=(mtime, mtime))
-
-
-@pytest.fixture
-def jwt_key(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ec.EllipticCurvePrivateKey:
-    """A fresh ES256 signing key in place of the mounted Secret."""
-    key = ec.generate_private_key(ec.SECP256R1())
-    path = tmp_path / "tls.key"
-    _write_key(path, key)
-    monkeypatch.setattr(get_api_config(), "jwt_key_path", path)
-    monkeypatch.setattr(api_jwt, "_signing_key", api_jwt.SigningKey())
-    return key
 
 
 def _invite(
@@ -113,6 +90,17 @@ async def test_by_uid_scans_the_kind(monkeypatch: pytest.MonkeyPatch) -> None:
     assert await uids.by_uid(User, uid("nobody")) is None
 
 
+def test_approval_code(jwt_key: ec.EllipticCurvePrivateKey) -> None:
+    """The code stays the same for a user, and depends on the user and on the key."""
+    _ = jwt_key
+    code = approval_code(make_user("user-1"))
+    assert len(code) == 8 and set(code) <= set(ALPHABET)
+    assert code == approval_code(make_user("user-1", callsign="renamed"))
+    assert code != approval_code(make_user("user-2"))
+    write_key(get_api_config().jwt_key_path, ec.generate_private_key(ec.SECP256R1()))
+    assert code != approval_code(make_user("user-1"))
+
+
 def test_jwt_round_trip(jwt_key: ec.EllipticCurvePrivateKey) -> None:
     """Issued tokens decode with the user's name, and carry no uid: the name is the identity."""
     _ = jwt_key
@@ -149,7 +137,7 @@ def test_jwt_key_reloads_after_rotation(jwt_key: ec.EllipticCurvePrivateKey) -> 
     _ = jwt_key
     earlier = api_jwt.issue(make_user()).access_token
     rotated = ec.generate_private_key(ec.SECP256R1())
-    _write_key(get_api_config().jwt_key_path, rotated)
+    write_key(get_api_config().jwt_key_path, rotated)
 
     later = api_jwt.issue(make_user()).access_token
 
@@ -161,7 +149,7 @@ def test_jwt_key_reloads_after_rotation(jwt_key: ec.EllipticCurvePrivateKey) -> 
 def test_jwt_key_rewritten_unchanged_keeps_no_previous(jwt_key: ec.EllipticCurvePrivateKey) -> None:
     """Rewriting the same key, as on a renewal without rotation, leaves nothing to fall back to."""
     api_jwt.issue(make_user())
-    _write_key(get_api_config().jwt_key_path, jwt_key)
+    write_key(get_api_config().jwt_key_path, jwt_key)
     api_jwt.issue(make_user())
     assert api_jwt._signing_key.previous is None
 
@@ -194,13 +182,11 @@ def test_invite_redeemable(invite: Invite, redeemable: bool) -> None:
 
 
 def test_new_user_from_invite() -> None:
-    """Users inherit the invite's refs and get an approval code."""
+    """Users inherit the invite's refs."""
     user = invites._new_user(_invite(), "bravo2")
     assert user.spec.callsign == "bravo2"
     assert [ref.name for ref in user.spec.assigned_groups] == ["team"]
     assert [ref.name for ref in user.spec.assigned_roles] == ["user"]
-    assert user.spec.approval_code is not None
-    assert len(user.spec.approval_code) == invites.APPROVAL_CODE_LENGTH
     assert user.spec.approved_at is None
 
 

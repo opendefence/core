@@ -14,9 +14,6 @@ CLIENT_CERT_NAMESPACE = "opendefence-client-certs"
 USER_LABEL = "platform.opendefence.fi/user"
 """Label with the User name on each CertificateRequest and Secret of a user certificate."""
 
-APPROVAL_CODE_ANNOTATION = "platform.opendefence.fi/approval-code"
-"""Annotation with the code that an admin needs to approve the CertificateRequest."""
-
 CLIENT_ISSUER = "core-client-issuer"
 """ClusterIssuer for user certificates: base's client CA, with core's OCSP URL."""
 

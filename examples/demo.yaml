@@ -48,7 +48,6 @@ spec:
     - name: admin
   assignedGroups:
     - name: group-admin
-  approvalCode: let-him-in
   approvedAt: "2026-09-12T12:00:00Z"
 ---
 apiVersion: platform.opendefence.fi/v1alpha1
@@ -61,7 +60,6 @@ spec:
     - name: group-admin
   assignedGroups:
     - name: group-admin
-  approvalCode: let-him-in
   approvedAt: "2026-09-12T12:00:00Z"
 ---
 apiVersion: platform.opendefence.fi/v1alpha1

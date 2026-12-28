@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from lib_opendefence_core.models.v1alpha1 import Group, Role, User
 from opendefence_core.api.app import app
 from opendefence_core.api.dependencies import admin_user, mtls_user
+from opendefence_core.api.lib.codes import approval_code
 from opendefence_core.api.lib.uids import compact
 from opendefence_core.api.lib.users import state_of
 from tests.factories import accept_certificate, make_client_certificate, make_group, make_role, make_user, uid
@@ -34,8 +35,9 @@ def group_ref(name: str, parent: str | None = None) -> dict[str, str | None]:
 
 
 @pytest.fixture
-def users(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[User]]:
+def users(monkeypatch: pytest.MonkeyPatch, jwt_key: object) -> Iterator[list[User]]:
     """One user in each state, authenticated as the active one. Names differ from callsigns."""
+    _ = jwt_key
     now = datetime.now(UTC)
     active = make_user(
         "user-1",
@@ -49,7 +51,7 @@ def users(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[User]]:
     accept_certificate(active, make_client_certificate("alpha1", "urn:uuid:1"))
     hierarchy = [make_group("battalion", roles=["comms"]), make_group("squad", parent="battalion", roles=["medic"])]
     store = [
-        make_user("user-2", callsign="bravo2", approval_code="ABCD1234"),
+        make_user("user-2", callsign="bravo2"),
         active,
         make_user("user-3", callsign="charl3", approved_at=now, revoked_at=now),
     ]
@@ -292,7 +294,8 @@ def test_approve_and_revoke(users: list[User]) -> None:
     """Approving and revoking move the user between states."""
     _ = users
     target = user_id("user-2")
-    approved = client.post(f"/api/v3/users/{target}/approve", json={"approvalCode": "ABCD1234"})
+    code = approval_code(users[0])
+    approved = client.post(f"/api/v3/users/{target}/approve", json={"approvalCode": code})
     assert approved.json()["state"] == "pending"
     assert approved.json()["approved"] is True
     assert client.post(f"/api/v3/users/{target}/revoke").json()["state"] == "revoked"
@@ -306,11 +309,10 @@ def test_approve_rejects_a_wrong_approval_code(users: list[User]) -> None:
     assert client.get(f"/api/v3/users/{target}").json()["state"] == "pending"
 
 
-def test_approve_rejects_a_user_that_holds_no_code(users: list[User]) -> None:
-    """A user holding no code cannot be approved."""
-    _ = users
-    target = user_id("user-3")
-    assert client.post(f"/api/v3/users/{target}/approve", json={"approvalCode": "ABCD1234"}).status_code == 403
+def test_approve_rejects_the_code_of_another_user(users: list[User]) -> None:
+    """A code approves only the user who shows it."""
+    code = approval_code(users[1])
+    assert client.post(f"/api/v3/users/{user_id('user-2')}/approve", json={"approvalCode": code}).status_code == 403
 
 
 def test_cannot_revoke_yourself(users: list[User]) -> None:

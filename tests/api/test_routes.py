@@ -18,6 +18,7 @@ from fastapi.testclient import TestClient
 from lib_opendefence_core.models.v1alpha1 import Invite, User, UserCertificate, UserStatus
 from opendefence_core.api.app import app
 from opendefence_core.api.dependencies import jwt_user
+from opendefence_core.api.lib.codes import approval_code
 from opendefence_core.api.lib.invites import InviteNotRedeemable
 from opendefence_core.api.lib.jwt import Token
 from opendefence_core.api.lib.uids import compact
@@ -25,7 +26,6 @@ from opendefence_core.api.lib.users import CallsignTaken
 from opendefence_core.api.routes.enrollment import views as enrollment_views
 from opendefence_core.api.routes.health import views as health_views
 from opendefence_core.certificates import certificate_identity
-from opendefence_core.naming import APPROVAL_CODE_ANNOTATION
 from tests.factories import accept_certificate, make_client_certificate, make_invite, make_user, uid
 from tests.fakes import FakeList
 
@@ -33,9 +33,7 @@ client = TestClient(app)
 
 
 def _user(callsign: str = "alpha1", approved: bool = False) -> User:
-    return make_user(
-        callsign, callsign=callsign, approval_code="ABCD1234", approved_at=datetime.now(UTC) if approved else None
-    )
+    return make_user(callsign, callsign=callsign, approved_at=datetime.now(UTC) if approved else None)
 
 
 def _token() -> Token:
@@ -43,8 +41,9 @@ def _token() -> Token:
 
 
 @pytest.fixture
-def as_user() -> Iterator[None]:
+def as_user(jwt_key: object) -> Iterator[None]:
     """Authenticate requests as alpha1."""
+    _ = jwt_key
     app.dependency_overrides[jwt_user] = lambda: _user(approved=True)
     yield
     app.dependency_overrides.clear()
@@ -97,6 +96,7 @@ def test_check(monkeypatch: pytest.MonkeyPatch, invite: Invite | None, valid: bo
     assert response.json() == {"valid": valid}
 
 
+@pytest.mark.usefixtures("jwt_key")
 def test_enroll(monkeypatch: pytest.MonkeyPatch) -> None:
     """Enrolling returns the pending status and a token."""
 
@@ -117,7 +117,7 @@ def test_enroll(monkeypatch: pytest.MonkeyPatch) -> None:
         "id": compact(uid("bravo2")),
         "name": "bravo2",
         "callsign": "bravo2",
-        "approvalCode": "ABCD1234",
+        "approvalCode": approval_code(_user("bravo2")),
         "approved": False,
         # The client makes its signing request before approval
         "certificateCommonName": "local-dev#bravo2",
@@ -195,8 +195,11 @@ def requests(monkeypatch: pytest.MonkeyPatch, as_user: None) -> dict[str, Certif
         assert (namespace, label_selector) == ("opendefence-client-certs", "platform.opendefence.fi/user=alpha1")
         return FakeList(list(store.values()))
 
-    async def async_create(self: CertificateRequest) -> None:
+    async def async_create(self: CertificateRequest) -> CertificateRequest:
+        assert self.metadata is not None
+        self.metadata.uid = uid(self.name or "")
         store[self.name or ""] = self
+        return self
 
     monkeypatch.setattr(CertificateRequest, "async_list", async_list)
     monkeypatch.setattr(CertificateRequest, "async_create", async_create)
@@ -250,9 +253,7 @@ def test_csr_creates_one_request(requests: dict[str, CertificateRequest], approv
     first, again = (client.post("/api/v3/certificates/csr", json={"csr": csr}) for _ in range(2))
     assert (first.status_code, again.status_code) == (202, 202)
     [(name, created)] = requests.items()
-    assert created.metadata is not None and created.metadata.annotations is not None
-    code = created.metadata.annotations[APPROVAL_CODE_ANNOTATION]
-    assert len(code) == 8 and first.json() == again.json() == {"approvalCode": code}
+    assert first.json() == again.json() and first.json()["approvalCode"] == approval_code(created)
     assert (name, created.status) == ("alpha1-0", None)
     assert created.spec is not None and base64.b64decode(created.spec.request).decode() == csr
 

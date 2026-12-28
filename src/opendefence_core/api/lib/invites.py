@@ -19,7 +19,7 @@ from lib_opendefence_core.models.v1alpha1 import (
     User,
     UserSpec,
 )
-from opendefence_core.api.lib.codes import APPROVAL_CODE_LENGTH, generate_code
+from opendefence_core.api.lib.codes import generate_code
 from opendefence_core.api.lib.users import check_callsign
 
 INVITE_CODE_LENGTH = 8
@@ -125,7 +125,6 @@ def _new_user(invite: Invite, callsign: str) -> User:
             callsign=callsign,
             assigned_roles=invite.spec.assigned_roles,
             assigned_groups=invite.spec.assigned_groups,
-            approval_code=generate_code(APPROVAL_CODE_LENGTH),
             approved_at=datetime.now(UTC) if invite.spec.auto_approve else None,
         ),
     )

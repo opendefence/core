@@ -14,12 +14,12 @@ from lib_opendefence_core.logging import get_logger
 from lib_opendefence_core.models.v1alpha1 import User, UserCertificate
 from opendefence_core.api.dependencies import AdminUser, JWTUser, LoginFingerprint, MTLSUser, admin_user, is_admin
 from opendefence_core.api.lib.certificate_requests import (
-    approval_code,
     approve_request,
     create_request,
     list_requests,
     withdraw_request,
 )
+from opendefence_core.api.lib.codes import approval_code
 from opendefence_core.api.lib.uids import ObjectId
 from opendefence_core.api.lib.users import list_users
 from opendefence_core.api.lookups import user_or_404

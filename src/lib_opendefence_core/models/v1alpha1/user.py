@@ -47,11 +47,6 @@ class UserSpec(BaseModel):
         alias="assignedGroups",
         description="References to groups the user belongs to.",
     )
-    approval_code: str | None = Field(
-        default=None,
-        alias="approvalCode",
-        description="Code shown to the enrolling user; an admin checks it before approving the user.",
-    )
     approved_at: Annotated[datetime | None, PrinterColumn(name="Approved")] = Field(
         default=None,
         alias="approvedAt",

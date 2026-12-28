@@ -18,9 +18,10 @@ from lib_opendefence_core.models.v1alpha1 import Group, Role, User, UserCertific
 from opendefence_core.api import dependencies
 from opendefence_core.api.app import app
 from opendefence_core.api.lib import certificate_requests
+from opendefence_core.api.lib.codes import approval_code
 from opendefence_core.api.lib.uids import compact
 from opendefence_core.certificates import certificate_identity, is_approved
-from opendefence_core.naming import APPROVAL_CODE_ANNOTATION, CLIENT_CERT_NAMESPACE, USER_LABEL
+from opendefence_core.naming import CLIENT_CERT_NAMESPACE, USER_LABEL
 from tests.factories import accept_certificate, make_client_certificate, make_user, uid
 from tests.fakes import FakeClient, FakeList
 
@@ -208,8 +209,9 @@ def test_certificate_lists(users: list[User]) -> None:
 
 
 @pytest.fixture
-def requests(monkeypatch: pytest.MonkeyPatch) -> FakeClient[CertificateRequest]:
+def requests(monkeypatch: pytest.MonkeyPatch, jwt_key: object) -> FakeClient[CertificateRequest]:
     """The request of each certificate that is not withdrawn. The one of user-bravo-3 waits for approval."""
+    _ = jwt_key
     approved = CertificateRequestStatus(conditions=[Condition(type="Approved", status="True")])
     names = ["user-alpha-0", "user-alpha-1", "user-bravo-1", "user-bravo-2", "user-bravo-3"]
     fake = FakeClient(
@@ -218,7 +220,7 @@ def requests(monkeypatch: pytest.MonkeyPatch) -> FakeClient[CertificateRequest]:
                 name=name,
                 namespace=CLIENT_CERT_NAMESPACE,
                 labels={USER_LABEL: name.rsplit("-", 1)[0]},
-                annotations={APPROVAL_CODE_ANNOTATION: f"CODE{name[-1]}"},
+                uid=uid(name),
                 resource_version="1",
             ),
             status=None if name == "user-bravo-3" else approved,
@@ -280,25 +282,31 @@ def test_withdraw_refuses_a_request_that_changed(
     assert requests.deleted == []
 
 
+def _code(name: str) -> str:
+    """The code that the device of this request shows."""
+    return approval_code(CertificateRequest(metadata=ObjectMeta(uid=uid(name))))
+
+
 @pytest.mark.parametrize(
     ("role", "case"),
     [
-        ("admin", ("user-bravo-3", "CODE3", 204)),
-        ("admin", ("user-bravo-3", "CODE2", 403)),  # The code of another request
-        ("admin", ("user-bravo-3", "\u00e4", 403)),
-        ("medic", ("user-bravo-3", "CODE3", 403)),
-        ("admin", ("user-bravo-0", "CODE0", 409)),  # Withdrawn
-        ("admin", ("user-bravo-4", "CODE4", 404)),
-        ("admin", ("user-bravo-2", "CODE2", 204)),  # Approved already
+        ("admin", ("user-bravo-3", "user-bravo-3", 204)),
+        ("admin", ("user-bravo-3", "user-bravo-2", 403)),  # The code of another request
+        ("admin", ("user-bravo-3", None, 403)),
+        ("medic", ("user-bravo-3", "user-bravo-3", 403)),
+        ("admin", ("user-bravo-0", "user-bravo-0", 409)),  # Withdrawn
+        ("admin", ("user-bravo-4", "user-bravo-4", 404)),
+        ("admin", ("user-bravo-2", "user-bravo-2", 204)),  # Approved already
     ],
 )
 async def test_approve(
-    users: list[User], requests: FakeClient[CertificateRequest], role: str, case: tuple[str, str, int]
+    users: list[User], requests: FakeClient[CertificateRequest], role: str, case: tuple[str, str | None, int]
 ) -> None:
     """Only an admin approves, and only the request whose device showed the code."""
-    name, code, status = case
+    name, shown, status = case
     client = _logged_in(users, role)
     users[1].spec.approved_at = datetime.now(UTC)
+    code = _code(shown) if shown else "\u00e4"
     response = client.post(f"/api/v3/certificates/{name}/approve", json={"approvalCode": code})
     assert response.status_code == status
     waiting = await requests.get("user-bravo-3", CLIENT_CERT_NAMESPACE)
@@ -313,6 +321,7 @@ async def test_approve_needs_an_active_user(
     client = _logged_in(users, "admin")
     if revoked:
         users[1].spec.approved_at = users[1].spec.revoked_at = datetime.now(UTC)
-    response = client.post("/api/v3/certificates/user-bravo-3/approve", json={"approvalCode": "CODE3"})
+    code = _code("user-bravo-3")
+    response = client.post("/api/v3/certificates/user-bravo-3/approve", json={"approvalCode": code})
     assert response.status_code == 409
     assert not is_approved(await requests.get("user-bravo-3", CLIENT_CERT_NAMESPACE))
