@@ -18,6 +18,7 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked
       - name: Pre-commit hooks
+        if: github.event_name == 'pull_request'
         run: uv run --locked prek run --all-files
       - name: Tests, including the stale manifest check
         run: uv run --locked pytest
