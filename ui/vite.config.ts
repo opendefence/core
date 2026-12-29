@@ -218,25 +218,66 @@ function manifestPlugin(env: Record<string, string>): Plugin {
   };
 }
 
+// The static files that the public pages show: the guide images, and the icons and logos of the theme
+function publicStaticPlugin(env: Record<string, string>): Plugin {
+  const theme = `themes/${env.VITE_THEME || "default"}`;
+  return {
+    name: "public-static",
+    closeBundle() {
+      const from = path.resolve(import.meta.dirname, "./public");
+      const to = path.resolve(import.meta.dirname, "./dist-public");
+      for (const name of ["favicon.ico", "guide", `${theme}/icons`]) {
+        fs.cpSync(path.join(from, name), path.join(to, name), {
+          recursive: true,
+        });
+      }
+      // The logos lie directly in assets. The folders below hold app screenshots.
+      const assets = path.join(from, theme, "assets");
+      for (const entry of fs.readdirSync(assets, { withFileTypes: true })) {
+        if (!entry.isFile()) continue;
+        fs.mkdirSync(path.join(to, theme, "assets"), { recursive: true });
+        fs.cpSync(
+          path.join(assets, entry.name),
+          path.join(to, theme, "assets", entry.name),
+        );
+      }
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
+  // `vite build --mode public` builds the pages of the public domain alone
+  const isPublic = mode === "public";
   return {
     plugins: [
-      manifestPlugin(env),
+      !isPublic && manifestPlugin(env),
+      !isPublic &&
+        tanstackRouter({
+          target: "react",
+          autoCodeSplitting: true,
+        }),
       tanstackRouter({
         target: "react",
         autoCodeSplitting: true,
+        routesDirectory: "./src/public-routes",
+        generatedRouteTree: "./src/publicRouteTree.gen.ts",
       }),
-      federation({
-        name: "core",
-        shared,
-      }),
+      !isPublic &&
+        federation({
+          name: "core",
+          shared,
+        }),
       react(),
       tailwindcss(),
       themePlugin(env),
+      isPublic && publicStaticPlugin(env),
     ],
+    // The public build copies only the static files that it shows
+    publicDir: isPublic ? false : "public",
     build: {
       target: "chrome89",
+      ...(isPublic && { outDir: "dist-public" }),
     },
     resolve: {
       alias: {

@@ -50,10 +50,8 @@ function HomePage() {
     );
   }
 
-  if (!userTypeLoading && !callsign) {
-    navigate({ to: "/login" });
-    return null;
-  }
+  // The root layout sends a visitor without a user away
+  if (!userTypeLoading && !callsign) return null;
 
   const handleIntegrationClick = (integration: Integration) => {
     if (!isValidUser) return;

@@ -1,7 +1,6 @@
 "use client";
 
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { TriangleAlert } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -9,7 +8,7 @@ import { LoginForm } from "@/components/auth/LoginForm";
 import { EnrollmentLayout } from "@/components/enrollment/EnrollmentLayout";
 import { useEnrollmentResume } from "@/hooks/auth/useEnrollmentResume";
 import { useInstance } from "@/api/health";
-import { baseUrl, appUrl, isAppOrigin } from "@/lib/origins";
+import { appUrl } from "@/lib/origins";
 
 interface LoginSearch {
   code?: string;
@@ -38,13 +37,6 @@ function LoginPage() {
   const { domain } = useInstance();
   const { code: urlCode, reason } = Route.useSearch();
   const resuming = useEnrollmentResume();
-
-  // Reaching login on the mTLS origin means the certificate did not work
-  useEffect(() => {
-    if (isAppOrigin() && domain) {
-      window.location.href = `${baseUrl(domain)}error?code=mtls_fail`;
-    }
-  }, [domain]);
 
   if (resuming) {
     return (
