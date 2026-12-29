@@ -63,6 +63,9 @@ spec:
             - name: oidc-client-key
               mountPath: /var/run/secrets/opendefence/oidc-client
               readOnly: true
+            - name: oidc-signing-key
+              mountPath: /var/run/secrets/opendefence/oidc-signing
+              readOnly: true
             - name: tmp
               mountPath: /tmp
       volumes:
@@ -88,5 +91,11 @@ spec:
             items:
               - key: password
                 path: key
+        - name: oidc-signing-key
+          secret:
+            secretName: core-oidc-signing # pragma: allowlist secret
+            items:
+              - key: tls.key
+                path: tls.key
         - name: tmp
           emptyDir: {}

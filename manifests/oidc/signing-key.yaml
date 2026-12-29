@@ -1,0 +1,18 @@
+# RS256 signing key for ID tokens. Only tls.key is used; cert-manager just generates and stores the key pair.
+# The key is never rotated: the JWKS holds one key, and OIDC clients cache it.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: core-oidc-signing
+  namespace: opendefence-system
+spec:
+  secretName: core-oidc-signing # pragma: allowlist secret
+  commonName: core-oidc-signing
+  privateKey:
+    algorithm: RSA
+    size: 2048
+    rotationPolicy: Never
+  issuerRef:
+    name: internal-root-issuer
+    kind: ClusterIssuer
+    group: cert-manager.io

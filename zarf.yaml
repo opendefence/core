@@ -57,13 +57,19 @@ components:
           - manifests/traefik-middlewares/strip-identity-headers.yaml
           - manifests/traefik-middlewares/pass-client-cert.yaml
           - manifests/traefik-middlewares/deny.yaml
-  # The controller and the API both mount this key
+  # Keys of the OpenID Provider, made before the Deployments that mount them
   - name: oidc
     required: true
     manifests:
       - name: oidc
         files:
           - manifests/oidc/client-key.yaml
+          - manifests/oidc/signing-key.yaml
+    healthChecks:
+      - apiVersion: cert-manager.io/v1
+        kind: Certificate
+        name: core-oidc-signing
+        namespace: opendefence-system
     actions:
       onDeploy:
         after:

@@ -8,6 +8,7 @@ from typing import Any
 
 import yaml
 
+from opendefence_core.api.config import Config as ApiConfig
 from opendefence_core.config import Config
 from opendefence_core.k8s_controller.render import CONTROLLER_PATH, CRDS_PATH, IMAGE, render
 from opendefence_core.naming import CLIENT_CERT_NAMESPACE, CONTROLLER_NAME, CONTROLLER_TLS_SECRET, SYSTEM_NAMESPACE
@@ -155,15 +156,21 @@ def test_api_runs_the_controller_image() -> None:
     assert re.findall(r"image: (\S+)", deployment) == [IMAGE]
 
 
-def test_deployments_mount_the_oidc_client_key_where_core_reads_it() -> None:
-    """The controller and the API mount the OIDC client key at the default of CORE_OIDC_CLIENT_KEY_PATH."""
+def _mounted_file(deployment: dict[str, Any], name: str) -> Path:
+    """The path in the container of the one file of the Secret volume with this name."""
+    pod = deployment["spec"]["template"]["spec"]
+    [mount] = [mount for mount in pod["containers"][0]["volumeMounts"] if mount["name"] == name]
+    [volume] = [volume for volume in pod["volumes"] if volume["name"] == name]
+    [item] = volume["secret"]["items"]
+    return Path(mount["mountPath"]) / item["path"]
+
+
+def test_deployments_mount_the_oidc_keys_where_core_reads_them() -> None:
+    """Each mounted OIDC key is at the default of its setting: CORE_OIDC_CLIENT_KEY_PATH, CORE_API_OIDC_SIGNING_KEY_PATH."""
     api = yaml.safe_load((ROOT / "manifests" / "api" / "deployment.yaml").read_text())
     for deployment in (_one(_kustomized(), "Deployment"), api):
-        pod = deployment["spec"]["template"]["spec"]
-        [mount] = [mount for mount in pod["containers"][0]["volumeMounts"] if mount["name"] == "oidc-client-key"]
-        [volume] = [volume for volume in pod["volumes"] if volume["name"] == "oidc-client-key"]
-        [item] = volume["secret"]["items"]
-        assert Path(mount["mountPath"]) / item["path"] == Config.model_fields["oidc_client_key_path"].default
+        assert _mounted_file(deployment, "oidc-client-key") == Config.model_fields["oidc_client_key_path"].default
+    assert _mounted_file(api, "oidc-signing-key") == ApiConfig.model_fields["oidc_signing_key_path"].default
 
 
 def test_domain_value_fits_the_certificate_common_name() -> None:
