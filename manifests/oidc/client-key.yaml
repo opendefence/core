@@ -1,0 +1,29 @@
+# Key that every OIDC client secret is derived from. A new key changes them all,
+# so it is generated once and the Secret is immutable.
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: core-oidc-clients
+  namespace: opendefence-system
+spec:
+  # More than 256 bits; so many characters need repeats
+  length: 64
+  allowRepeat: true
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: core-oidc-clients
+  namespace: opendefence-system
+spec:
+  refreshInterval: "0"
+  target:
+    # Not generated again after a delete, so an operator can restore an old key
+    creationPolicy: Orphan
+    immutable: true
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: core-oidc-clients

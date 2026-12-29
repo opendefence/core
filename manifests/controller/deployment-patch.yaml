@@ -48,9 +48,18 @@ spec:
             capabilities:
               drop: [ALL]
           volumeMounts:
+            - name: oidc-client-key
+              mountPath: /var/run/secrets/opendefence/oidc-client
+              readOnly: true
             # The root filesystem is read-only, but cloudcoil needs a temporary directory
             - name: tmp
               mountPath: /tmp
       volumes:
+        - name: oidc-client-key
+          secret:
+            secretName: core-oidc-clients # pragma: allowlist secret
+            items:
+              - key: password
+                path: key
         - name: tmp
           emptyDir: {}

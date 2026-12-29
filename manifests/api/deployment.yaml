@@ -60,6 +60,9 @@ spec:
             - name: ocsp-signer
               mountPath: /var/run/secrets/opendefence/ocsp
               readOnly: true
+            - name: oidc-client-key
+              mountPath: /var/run/secrets/opendefence/oidc-client
+              readOnly: true
             - name: tmp
               mountPath: /tmp
       volumes:
@@ -79,5 +82,11 @@ spec:
                 path: tls.key
               - key: ca.crt
                 path: ca.crt
+        - name: oidc-client-key
+          secret:
+            secretName: core-oidc-clients # pragma: allowlist secret
+            items:
+              - key: password
+                path: key
         - name: tmp
           emptyDir: {}

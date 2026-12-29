@@ -70,7 +70,7 @@ def test_controller_deployment_is_hardened() -> None:
     assert container["args"] == ["controller", "run"]
     assert pod["securityContext"]["runAsNonRoot"] is True
     assert container["securityContext"]["readOnlyRootFilesystem"] is True
-    assert {mount["name"] for mount in container["volumeMounts"]} == {"webhook-tls", "tmp"}
+    assert {mount["name"] for mount in container["volumeMounts"]} == {"webhook-tls", "oidc-client-key", "tmp"}
     volumes = {volume["name"]: volume for volume in pod["volumes"]}
     assert volumes["webhook-tls"]["secret"]["secretName"] == CONTROLLER_TLS_SECRET
 

@@ -57,6 +57,21 @@ components:
           - manifests/traefik-middlewares/strip-identity-headers.yaml
           - manifests/traefik-middlewares/pass-client-cert.yaml
           - manifests/traefik-middlewares/deny.yaml
+  # The controller and the API both mount this key
+  - name: oidc
+    required: true
+    manifests:
+      - name: oidc
+        files:
+          - manifests/oidc/client-key.yaml
+    actions:
+      onDeploy:
+        after:
+          - wait:
+              cluster:
+                kind: secret
+                name: core-oidc-clients
+                namespace: opendefence-system
   - name: controller
     required: true
     manifests:
