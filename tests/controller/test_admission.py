@@ -368,7 +368,7 @@ async def test_validate_role_delete_allows_role_nothing_names() -> None:
     )
 
 
-@pytest.mark.parametrize("name", ["admin", "group-admin"])
+@pytest.mark.parametrize("name", ["admin", "group-admin", "role-admin"])
 async def test_validate_role_delete_rejects_a_core_role(name: str) -> None:
     """A core Role cannot be deleted, even when nothing names it."""
     with pytest.raises(AdmissionDenied) as raised:

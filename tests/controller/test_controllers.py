@@ -337,7 +337,7 @@ async def test_create_core_roles_keeps_an_existing_role(monkeypatch: pytest.Monk
 
     monkeypatch.setattr(Role, "async_create", create)
     await create_core_roles()
-    assert created == [("group-admin", "Group admin")]
+    assert created == [("group-admin", "Group admin"), ("role-admin", "Role admin")]
 
 
 async def test_reconcile_role_marks_resolved() -> None:

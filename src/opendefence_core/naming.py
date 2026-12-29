@@ -29,7 +29,10 @@ ADMIN_ROLE = "admin"
 GROUP_ADMIN_ROLE = "group-admin"
 """Role that makes a User manage each Group."""
 
-CORE_ROLES = {ADMIN_ROLE: "Admin", GROUP_ADMIN_ROLE: "Group admin"}
+ROLE_ADMIN_ROLE = "role-admin"
+"""Role that makes a User manage each Role (ADR 0008). It gives no permissions yet."""
+
+CORE_ROLES = {ADMIN_ROLE: "Admin", GROUP_ADMIN_ROLE: "Group admin", ROLE_ADMIN_ROLE: "Role admin"}
 """Display name of each Role that the controller creates and keeps."""
 
 TRAEFIK_NAMESPACE = "traefik-system"
