@@ -1,6 +1,6 @@
 # Agent guide
 
-This repository holds OpenDefence core: a cloudcoil controller and a FastAPI REST API in one Python package (`src/opendefence_core`), the `platform.opendefence.fi/v1alpha1` CRDs, and the Zarf package `core` that deploys them on top of [opendefence/base](https://github.com/opendefence/base). Read [README.md](README.md) for the lifecycle commands, the API, and the integration contract. Tool versions are in `mise.toml`; Python dependencies are in `pyproject.toml` and `uv.lock`.
+This repository holds OpenDefence core: a cloudcoil controller and a FastAPI REST API in one Python package (`src/opendefence_core`), the `platform.opendefence.fi/v1alpha1` CRDs, and the Zarf package `core` that deploys them on top of [opendefence/base](https://github.com/opendefence/base). Read [docs/development.md](docs/development.md) for the development commands and [docs/integrations.md](docs/integrations.md) for the integration contract. Tool versions are in `mise.toml`; Python dependencies are in `pyproject.toml` and `uv.lock`.
 
 ## Structure
 
