@@ -1,6 +1,6 @@
 [project]
 name = "lib-opendefence-core"
-version = "0.18.0+261229"
+version = "0.19.0+261229"
 description = "OpenDefence Kubernetes resource models"
 authors = [{name = "Niilo Vuokila", email = "niilo@opendefence.fi"}]
 license = "MPL-2.0"
