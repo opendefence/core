@@ -65,5 +65,14 @@ spec:
         path: /integrations/tak/ui/callback
 ```
 
-Core writes the client secret into `secretName` in your namespace. Each redirect path must be at or
-below one of your `httpRoutes` on the same domain. Core accepts no other redirect URI.
+Core writes the Secret `secretName` into your namespace. Do not create a Secret with that name
+yourself: core does not write into a Secret that it did not make.
+
+| Key            | Value                                                    |
+| -------------- | -------------------------------------------------------- |
+| `issuer`       | The OpenID Provider URL: `https://<domain>/api/v3/oidc`. |
+| `clientId`     | The name of the integration.                             |
+| `clientSecret` | The OIDC client secret.                                  |
+
+Each redirect path must be at or below one of your `httpRoutes` on the same domain. Core accepts no
+other redirect URI.

@@ -233,7 +233,7 @@ async def _open_ports(integration: Integration, ctx: Context[Integration]) -> No
 
 
 async def _write_oidc_secret(integration: Integration, ctx: Context[Integration]) -> None:
-    """Write the Secret that an OIDC client reads its issuer, client id and client secret from."""
+    """Write the Secret that an OIDC client reads its issuer, client id and OIDC client secret from."""
     if integration.spec.oidc is None or not integration.name:
         return
     values = {

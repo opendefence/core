@@ -10,7 +10,7 @@ The language of OpenDefence core: the users, groups, roles, and integrations of 
 The running system that integrations are installed on. It is base and core at minimum. Integrations are not part of it.
 
 **Base**:
-The part of the platform below core. It supplies the cluster services that core uses: certificate authorities, ingress, and the service mesh.
+The part of the platform below core. It supplies the cluster services that core uses: certificate authorities, ingress, the service mesh, and the generation of secrets.
 
 **Core**:
 The part of the platform that owns the platform resources. The software, the namespace, and the data of an Integration are outside core.
@@ -141,8 +141,11 @@ _Avoid_: Identity provider, IdP, SSO server
 An Integration that uses the OpenID Provider. It sets `spec.oidc` in its Integration resource.
 _Avoid_: Relying party, app
 
-**Client secret**:
+**OIDC client secret**:
 The secret that an OIDC client shows to the OpenID Provider. Core writes it into a Secret in the namespace of the Integration.
+
+**OIDC client key**:
+The key that core computes each OIDC client secret from. An instance has one OIDC client key.
 
 **Sign-in**:
 The process that tells an OIDC client who a User is. The User shows their user certificate to the OpenID Provider.

@@ -25,7 +25,7 @@ def test_client_secret_is_the_keyed_hash_of_the_client_id(oidc_client_key: Path)
 
 
 def test_client_secret_needs_a_key(oidc_client_key: Path) -> None:
-    """An empty key file is refused: its client secrets would be public."""
+    """An empty key file is refused: its OIDC client secrets would be public."""
     oidc_client_key.write_bytes(b"")
     with pytest.raises(ValueError, match="empty"):
         oidc.client_secret("tak")

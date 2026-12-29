@@ -156,7 +156,7 @@ def test_api_runs_the_controller_image() -> None:
 
 
 def test_deployments_mount_the_oidc_client_key_where_core_reads_it() -> None:
-    """The controller and the API mount the client key at the default of CORE_OIDC_CLIENT_KEY_PATH."""
+    """The controller and the API mount the OIDC client key at the default of CORE_OIDC_CLIENT_KEY_PATH."""
     api = yaml.safe_load((ROOT / "manifests" / "api" / "deployment.yaml").read_text())
     for deployment in (_one(_kustomized(), "Deployment"), api):
         pod = deployment["spec"]["template"]["spec"]

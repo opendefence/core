@@ -11,9 +11,9 @@ def issuer() -> str:
 
 
 def client_secret(client_id: str) -> str:
-    """The client secret of an OIDC client: the HMAC-SHA256 of its client id under the client key (ADR 0009)."""
+    """The OIDC client secret for a client id: its HMAC-SHA256 under the OIDC client key (ADR 0009)."""
     key = get_core_config().oidc_client_key_path.read_bytes()
-    # An empty key would make each client secret public
+    # An empty key would make each OIDC client secret public
     if not key:
         raise ValueError("The OIDC client key is empty")
     return hmac.new(key, client_id.encode(), "sha256").hexdigest()
