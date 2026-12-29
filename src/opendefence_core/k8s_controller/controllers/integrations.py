@@ -1,13 +1,14 @@
-"""Integration controller: write Integration roles, routes and port Services, and delete the ones no longer listed."""
+"""Integration controller: write Integration roles, routes, port Services and the OIDC Secret, and delete the ones no longer listed."""
 
 import re
+from base64 import b64encode
 from contextlib import suppress
 
 from cloudcoil.admission import AdmissionDenied, AdmissionRequest
 from cloudcoil.apimachinery import ObjectMeta
 from cloudcoil.controller import Context, Controller, ResourceKey, Wait
 from cloudcoil.errors import ResourceNotFound
-from cloudcoil.models.kubernetes.core.v1 import Service
+from cloudcoil.models.kubernetes.core.v1 import Secret, Service
 from cloudcoil.resources import Resource
 
 from lib_opendefence_core.models.v1alpha1 import (
@@ -17,6 +18,7 @@ from lib_opendefence_core.models.v1alpha1 import (
     RoleSpec,
 )
 from lib_opendefence_core.models.v1alpha1.integration import IntegrationHttpRoute
+from opendefence_core import oidc
 from opendefence_core.config import get_core_config
 from opendefence_core.k8s_controller.config import get_controller_config
 from opendefence_core.k8s_controller.controllers._events import recorder
@@ -230,10 +232,29 @@ async def _open_ports(integration: Integration, ctx: Context[Integration]) -> No
     ctx.condition(PORTS_READY_CONDITION, True, reason="Opened")
 
 
+async def _write_oidc_secret(integration: Integration, ctx: Context[Integration]) -> None:
+    """Write the Secret that an OIDC client reads its issuer, client id and client secret from."""
+    if integration.spec.oidc is None or not integration.name:
+        return
+    values = {
+        "issuer": oidc.issuer(),
+        "clientId": integration.name,
+        "clientSecret": oidc.client_secret(integration.name),
+    }
+    await ctx.ensure(
+        Secret(
+            metadata=ObjectMeta(name=integration.spec.oidc.secret_name, namespace=integration.name),
+            type="Opaque",
+            # The API server stores stringData as data, so stringData would patch the Secret on each reconcile
+            data={key: b64encode(value.encode()).decode() for key, value in values.items()},
+        )
+    )
+
+
 @integrations.reconcile()
 @reported
 async def reconcile_integration(integration: Integration, ctx: Context[Integration]) -> None:
-    """Write the Integration's Integration roles, routes and ports, and delete the owned ones that the spec no longer lists."""
+    """Write the Integration's Integration roles, routes, OIDC Secret and ports, and delete the owned ones that the spec no longer lists."""
     await _delete_unwanted(ctx, Role, integration, {role.name for role in integration.spec.add_roles})
     for role in integration.spec.add_roles:
         await ctx.ensure(
@@ -249,6 +270,8 @@ async def reconcile_integration(integration: Integration, ctx: Context[Integrati
     # Routes go before the Middlewares that they name
     for kind in (IngressRoute, Middleware):
         await _delete_unwanted(ctx, kind, integration, {item.name for item in resources if isinstance(item, kind)})
+    # Before the ports, because a sign-in must work while a port waits for its backend
+    await _write_oidc_secret(integration, ctx)
     await _open_ports(integration, ctx)
     mark_resolved(ctx)
 

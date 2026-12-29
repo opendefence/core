@@ -113,7 +113,7 @@ def test_certificate_settings_are_overridable(tmp_path: Path) -> None:
 
 
 def test_controller_rbac() -> None:
-    """Leases for leader election, read-only Syncs, and no access to private keys."""
+    """Leases for leader election, read-only Syncs, and no bulk read of Secrets."""
     documents = _documents(CONTROLLER_PATH)
     cluster_role = _one(documents, "ClusterRole")
     assert cluster_role["metadata"]["name"] == f"{CONTROLLER_NAME}.{SYSTEM_NAMESPACE}"
@@ -122,7 +122,8 @@ def test_controller_rbac() -> None:
         assert rules[(plural,)] == ["get", "list", "watch"]
         assert (f"{plural}/status",) not in rules
     assert ("certificates",) not in rules
-    assert ("secrets",) not in rules
+    # The OIDC Secret of each Integration. Without list and watch, the controller must know a Secret's name to read it
+    assert rules[("secrets",)] == ["create", "get", "patch"]
     assert "delete" in rules[("certificaterequests",)]
     # The certificate Secrets hold only public certificates; the controller can only create and list them
     client_certs = _one(documents, "Role", CLIENT_CERT_NAMESPACE)

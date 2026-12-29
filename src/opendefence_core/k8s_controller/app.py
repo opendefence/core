@@ -32,6 +32,8 @@ app = Application(
         RBACRule(
             Secret, verbs=("create", "list"), plural="secrets", scope="Namespaced", namespace=CLIENT_CERT_NAMESPACE
         ),
+        # The OIDC Secret of an Integration, in its namespace. Without list and watch: no bulk read of Secrets
+        RBACRule(Secret, verbs=("get", "create", "patch"), plural="secrets", scope="Namespaced", all_namespaces=True),
         RBACRule(IngressRoute, verbs=("delete",), plural="ingressroutes", scope="Namespaced", all_namespaces=True),
         RBACRule(Middleware, verbs=("delete",), plural="middlewares", scope="Namespaced", all_namespaces=True),
         RBACRule(Service, verbs=("delete",), plural="services", scope="Namespaced", all_namespaces=True),

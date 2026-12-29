@@ -1,13 +1,15 @@
 """Reference helpers, reconcile handlers, and watch mappers."""
 
+from base64 import b64decode
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any, cast
 from unittest.mock import Mock, PropertyMock
 
 import pytest
 from cloudcoil.controller import Context, Controller, Request, ResourceKey, TerminalError, Wait, get_condition
 from cloudcoil.errors import ResourceConflict
-from cloudcoil.models.kubernetes.core.v1 import Service
+from cloudcoil.models.kubernetes.core.v1 import Secret, Service
 from cloudcoil.resources import Resource
 
 from lib_opendefence_core.models.v1alpha1 import (
@@ -28,8 +30,10 @@ from lib_opendefence_core.models.v1alpha1 import (
 )
 from lib_opendefence_core.models.v1alpha1.integration import (
     IntegrationHttpRoute,
+    IntegrationOidc,
     IntegrationPort,
 )
+from opendefence_core import oidc
 from opendefence_core.k8s_controller.config import get_controller_config
 from opendefence_core.k8s_controller.controllers import groups, integrations, invites, roles, users
 from opendefence_core.k8s_controller.controllers._refs import referrers_of, resolve_refs
@@ -670,6 +674,28 @@ async def test_reconcile_integration_waits_for_a_port_backend() -> None:
         await reconcile_integration(integration, cast(Context[Integration], ctx))
     assert ctx.conditions[-2][:3] == (PORTS_READY_CONDITION, False, "BackendNotFound")
     assert ctx.ensured == []
+
+
+async def test_reconcile_integration_writes_the_oidc_secret(oidc_client_key: Path) -> None:
+    """An OIDC client gets a Secret in its namespace, also while a port waits for its backend."""
+    _ = oidc_client_key
+    integration = make_integration("tak")
+    client = {"secretName": "tak-oidc", "redirectUris": [{"domain": "App", "path": "/cb"}]}  # pragma: allowlist secret
+    integration.spec.oidc = IntegrationOidc.model_validate(client)
+    integration.spec.network.ingress.ports = [
+        IntegrationPort(name="feed", protocol="UDP", public_port=5000, service="relay", port=4000)
+    ]
+    ctx = FakeContext()
+    with pytest.raises(Wait):
+        await reconcile_integration(integration, cast(Context[Integration], ctx))
+    [secret] = ctx.ensured
+    assert isinstance(secret, Secret)
+    assert (secret.namespace, secret.name) == ("tak", "tak-oidc")
+    assert {key: b64decode(value).decode() for key, value in (secret.data or {}).items()} == {
+        "issuer": "https://local-dev.opendefence.fi/api/v3/oidc",
+        "clientId": "tak",
+        "clientSecret": oidc.client_secret("tak"),
+    }
 
 
 def test_backend_changed_requeues_the_integration(monkeypatch: pytest.MonkeyPatch) -> None:
