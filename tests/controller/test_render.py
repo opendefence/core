@@ -8,6 +8,7 @@ from typing import Any
 
 import yaml
 
+from opendefence_core.config import Config
 from opendefence_core.k8s_controller.render import CONTROLLER_PATH, CRDS_PATH, IMAGE, render
 from opendefence_core.naming import CLIENT_CERT_NAMESPACE, CONTROLLER_NAME, CONTROLLER_TLS_SECRET, SYSTEM_NAMESPACE
 
@@ -151,6 +152,17 @@ def test_api_runs_the_controller_image() -> None:
     """The API Deployment pins the same image as the controller; bump-my-version updates both."""
     deployment = (ROOT / "manifests" / "api" / "deployment.yaml").read_text()
     assert re.findall(r"image: (\S+)", deployment) == [IMAGE]
+
+
+def test_deployments_mount_the_oidc_client_key_where_core_reads_it() -> None:
+    """The controller and the API mount the client key at the default of CORE_OIDC_CLIENT_KEY_PATH."""
+    api = yaml.safe_load((ROOT / "manifests" / "api" / "deployment.yaml").read_text())
+    for deployment in (_one(_kustomized(), "Deployment"), api):
+        pod = deployment["spec"]["template"]["spec"]
+        [mount] = [mount for mount in pod["containers"][0]["volumeMounts"] if mount["name"] == "oidc-client-key"]
+        [volume] = [volume for volume in pod["volumes"] if volume["name"] == "oidc-client-key"]
+        [item] = volume["secret"]["items"]
+        assert Path(mount["mountPath"]) / item["path"] == Config.model_fields["oidc_client_key_path"].default
 
 
 def test_domain_value_fits_the_certificate_common_name() -> None:
