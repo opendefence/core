@@ -5,6 +5,7 @@ from typing import Annotated
 
 import jwt
 from cloudcoil.errors import ResourceNotFound
+from cryptography.hazmat.primitives import hashes
 from fastapi import Depends, Header, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
@@ -59,14 +60,27 @@ async def mtls_user(header: ClientCertificateHeader = None) -> User:
 MTLSUser = Annotated[User, Depends(mtls_user)]
 
 
+async def login_fingerprint(_: MTLSUser, header: ClientCertificateHeader = None) -> str:
+    """SHA-256 of the user certificate that the caller is logged in with. mtls_user accepted it already."""
+    return leaf_certificate(header or "").fingerprint(hashes.SHA256()).hex()
+
+
+LoginFingerprint = Annotated[str, Depends(login_fingerprint)]
+
+
 def _holds(user: User, *roles: str) -> bool:
     """Whether the user holds one of the roles, directly or through a group."""
     return user.status is not None and any(role.name in roles for role in user.status.effective_roles)
 
 
+def is_admin(user: User) -> bool:
+    """Whether the user holds the admin role, directly or through a group."""
+    return _holds(user, ADMIN_ROLE)
+
+
 async def admin_user(user: MTLSUser) -> User:
     """Certificate user who holds the admin role, directly or through a group; 403 otherwise."""
-    if not _holds(user, ADMIN_ROLE):
+    if not is_admin(user):
         raise HTTPException(status.HTTP_403_FORBIDDEN)
     return user
 
@@ -92,7 +106,7 @@ def require_admin_for_admin_roles(user: User, group: Group, groups: Mapping[str,
 
     A manager or group-admin must not give these Roles to anybody, themselves included, or take them away.
     """
-    if given_roles(group, groups) & {ADMIN_ROLE, GROUP_ADMIN_ROLE} and not _holds(user, ADMIN_ROLE):
+    if given_roles(group, groups) & {ADMIN_ROLE, GROUP_ADMIN_ROLE} and not is_admin(user):
         raise HTTPException(
             status.HTTP_403_FORBIDDEN, detail="Only an admin can change a Group that gives admin or group-admin"
         )

@@ -197,6 +197,11 @@ async def _accepted(ctx: FakeContext) -> list[str]:
     return [entry.name for entry in ctx.status["certificates"] if entry.serial in serials]
 
 
+def _states(ctx: FakeContext) -> dict[str, str]:
+    """State of each listed certificate."""
+    return {entry.name: entry.state for entry in ctx.status["certificates"]}
+
+
 async def _approve(ctx: FakeContext) -> None:
     """An admin approves the newest request."""
     request = await _request(ctx)
@@ -379,7 +384,7 @@ async def test_each_later_certificate_needs_its_own_approval() -> None:
     await _send(ctx)
     assert await _reconcile(ctx) == "PendingApproval"
     assert (await _request(ctx)).status is None
-    assert [entry.name for entry in ctx.status["certificates"]] == ["alpha1-0", "alpha1-1"]
+    assert _states(ctx) == {"alpha1-0": "Issued", "alpha1-1": "PendingApproval"}
     assert await _accepted(ctx) == ["alpha1-0"]
     await _approve(ctx)
     assert await _reconcile(ctx) == "Issuing"
@@ -387,6 +392,11 @@ async def test_each_later_certificate_needs_its_own_approval() -> None:
     assert await _reconcile(ctx) == "Issued"
     assert _names(ctx, Secret) == ["alpha1-0", "alpha1-1"]
     assert await _accepted(ctx) == ["alpha1-0", "alpha1-1"]
+    # The API withdraws one certificate by deleting its request
+    await ctx.clients[CertificateRequest].delete("alpha1-0", namespace=CLIENT_CERT_NAMESPACE)
+    await _reconcile(ctx)
+    assert _states(ctx) == {"alpha1-0": "Withdrawn", "alpha1-1": "Issued"}
+    assert await _accepted(ctx) == ["alpha1-1"]
 
 
 async def test_request_of_a_pending_user_waits_for_approval() -> None:
@@ -397,7 +407,7 @@ async def test_request_of_a_pending_user_waits_for_approval() -> None:
     assert await _reconcile(ctx) == "PendingApproval"
     waiting = await _request(ctx)
     assert (waiting.name, waiting.status) == ("alpha1-0", None)
-    assert ctx.status["certificates"] == [UserCertificate(name="alpha1-0")]
+    assert ctx.status["certificates"] == [UserCertificate(name="alpha1-0", state="PendingApproval")]
     assert not (waiting.metadata and waiting.metadata.owner_references)  # A restore changes the UID (ADR 0003)
     # A new CSR replaces the request that waits
     await _send(ctx)
@@ -445,7 +455,7 @@ async def test_revocation_withdraws_every_certificate() -> None:
     (await _current(ctx)).spec.revoked_at = datetime.now(UTC)
     await _reconcile(ctx)
     assert _names(ctx, CertificateRequest) == []
-    assert [entry.name for entry in ctx.status["certificates"]] == ["alpha1-0"]
+    assert _states(ctx) == {"alpha1-0": "Withdrawn"}
     assert await _accepted(ctx) == []
     assert ctx.conditions[-1][2] == "Revoked"
 
@@ -456,6 +466,7 @@ async def test_the_user_approval_is_not_used_again_after_a_restore() -> None:
     await _issue(ctx)
     await ctx.clients[CertificateRequest].delete("alpha1-0", namespace=CLIENT_CERT_NAMESPACE)
     assert await _reconcile(ctx) == "AwaitingRequest"
+    assert _states(ctx) == {"alpha1-0": "Withdrawn"}
     assert await _accepted(ctx) == []
     await _send(ctx)
     await _reconcile(ctx)
@@ -469,7 +480,7 @@ async def test_expiry_does_not_renew() -> None:
     await _issued(ctx, expired=True)
     await _reconcile(ctx)
     assert await _accepted(ctx) == []
-    assert ctx.conditions[-1][2] == "CertificateOutsideValidity"
+    assert ctx.conditions[-1][2] == "Expired"
 
 
 async def test_same_key_different_certificates_have_distinct_accepted_fingerprints() -> None:
@@ -636,6 +647,7 @@ async def test_a_planted_secret_with_another_certificate_is_refused() -> None:
     await _issue(ctx)
     ctx.clients[Secret] = FakeClient([_secret("alpha1-0", _leaf(0xBAD))])
     await _reconcile(ctx)
+    assert _states(ctx) == {"alpha1-0": "InvalidCertificate"}
     assert ctx.conditions[-1][2:] == ("InvalidCertificate", "Secret alpha1-0 holds another certificate")
     assert await _accepted(ctx) == []
 

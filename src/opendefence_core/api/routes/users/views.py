@@ -5,7 +5,8 @@ from secrets import compare_digest
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from lib_opendefence_core.models.v1alpha1 import Group, Role
-from opendefence_core.api.dependencies import AdminUser, MTLSUser, admin_user, mtls_user
+from opendefence_core.api.dependencies import AdminUser, LoginFingerprint, MTLSUser, admin_user, mtls_user
+from opendefence_core.api.lib.codes import approval_code
 from opendefence_core.api.lib.roles import assign_role, unassign_role
 from opendefence_core.api.lib.uids import ObjectId, by_name
 from opendefence_core.api.lib.users import (
@@ -18,6 +19,7 @@ from opendefence_core.api.lib.users import (
     revoke,
 )
 from opendefence_core.api.lookups import role_or_404, user_or_404
+from opendefence_core.api.routes.certificates.schema import UserCertificateResponse
 from opendefence_core.api.routes.users.schema import ApproveUserRequest, RenameUserRequest, UserResponse
 from opendefence_core.api.schema import GroupRef, RoleRef
 
@@ -29,6 +31,12 @@ admin_router = APIRouter(prefix="/users", dependencies=[Depends(admin_user)])
 async def read_me(user: MTLSUser) -> UserResponse:
     """The calling user, identified by their user certificate."""
     return UserResponse.from_resource(user, await by_name(Role))
+
+
+@mtls_router.get("/me/certificates")
+async def read_my_certificates(user: MTLSUser, login: LoginFingerprint) -> list[UserCertificateResponse]:
+    """Every certificate of the calling user, also the withdrawn ones."""
+    return UserCertificateResponse.list_of(user, login)
 
 
 @admin_router.get("")
@@ -101,8 +109,7 @@ async def read_user_groups(user_id: ObjectId, effective: bool = False) -> list[G
 async def approve_user(user_id: ObjectId, request: ApproveUserRequest) -> UserResponse:
     """Approve the user"""
     user = await user_or_404(user_id)
-    held = user.spec.approval_code
-    if held is None or not compare_digest(held, request.approval_code):
+    if not compare_digest(approval_code(user).encode(), request.approval_code.encode()):
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Invalid approval code for this user.")
     return UserResponse.from_resource(await approve(user), await by_name(Role))
 

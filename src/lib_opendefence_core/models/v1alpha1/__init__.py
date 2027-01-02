@@ -37,6 +37,7 @@ from lib_opendefence_core.models.v1alpha1.user import (
     CERTIFICATE_READY_CONDITION,
     User,
     UserCertificate,
+    UserCertificateState,
     UserSpec,
     UserStatus,
 )
@@ -75,6 +76,7 @@ __all__ = [
     "SyncStatus",
     "User",
     "UserCertificate",
+    "UserCertificateState",
     "UserSpec",
     "UserStatus",
     "UserSync",

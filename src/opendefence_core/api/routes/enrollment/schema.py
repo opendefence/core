@@ -5,6 +5,7 @@ from typing import Self
 from pydantic import Field
 
 from lib_opendefence_core.models.v1alpha1.user import CALLSIGN_PATTERN, User
+from opendefence_core.api.lib.codes import approval_code
 from opendefence_core.api.lib.jwt import Token
 from opendefence_core.api.lib.uids import id_of
 from opendefence_core.api.schema import ApiModel
@@ -36,7 +37,7 @@ class EnrollmentStatus(ApiModel):
     id: str
     name: str | None
     callsign: str
-    approval_code: str | None
+    approval_code: str
     approved: bool
     certificate_common_name: str | None = None
     certificate_uri: str | None = None
@@ -49,7 +50,7 @@ class EnrollmentStatus(ApiModel):
             id=id_of(user),
             name=user.name,
             callsign=user.spec.callsign,
-            approval_code=user.spec.approval_code,
+            approval_code=approval_code(user),
             approved=user.spec.approved_at is not None,
             certificate_common_name=common_name,
             certificate_uri=uri,

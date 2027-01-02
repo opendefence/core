@@ -2,12 +2,13 @@
 
 import base64
 
+from cloudcoil._context import context
 from cloudcoil.apimachinery import ObjectMeta
 from cloudcoil.models.cert_manager.v1 import CertificateRequest, CertificateRequestSpec, IssuerRef
 
 from lib_opendefence_core.models.v1alpha1 import User
 from opendefence_core.api.config import get_api_config
-from opendefence_core.certificates import certificate_index
+from opendefence_core.certificates import certificate_index, set_approved
 from opendefence_core.naming import CLIENT_CERT_NAMESPACE, CLIENT_ISSUER, USER_LABEL, user_certificate_name
 
 
@@ -40,13 +41,26 @@ async def list_requests(user: User) -> dict[int, CertificateRequest]:
     return {index: request for index, request in found.items() if index is not None}
 
 
-async def create_request(user: User, csr: str) -> None:
-    """Create the request for this CSR, unless it exists. Raise ResourceConflict if another CSR took the name."""
+async def create_request(user: User, csr: str) -> CertificateRequest:
+    """The request for this CSR, created unless it exists. Raise ResourceConflict if another CSR took the name."""
     requests = await list_requests(user)
     new = new_request(user, csr, _next_index(user, requests))
-    if new.spec and any(request.spec and request.spec.request == new.spec.request for request in requests.values()):
-        return
-    await new.async_create()
+    for request in requests.values():
+        if request.spec and new.spec and request.spec.request == new.spec.request:
+            return request
+    return await new.async_create()
+
+
+async def approve_request(request: CertificateRequest, admin: User) -> None:
+    """Approve the request for the admin. Raise ResourceConflict if it changed since it was read."""
+    set_approved(request, f"Approved by {admin.name}")
+    await request.async_update_status()
+
+
+async def withdraw_request(request: CertificateRequest) -> None:
+    """Delete the request, so that the controller withdraws its certificate. Fail if it changed since it was read."""
+    client = await context.active_config.async_client_for(CertificateRequest)
+    await client.delete(request.name or "", request.namespace, resource_version=request.resource_version)
 
 
 def _next_index(user: User, requests: dict[int, CertificateRequest]) -> int:

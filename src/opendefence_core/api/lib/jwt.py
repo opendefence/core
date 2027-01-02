@@ -54,9 +54,9 @@ class SigningKey:
 _signing_key = SigningKey()
 
 
-def load_key() -> None:
-    """Load the signing key now, raising if it is missing or unusable."""
-    _signing_key.current()
+def load_key() -> EllipticCurvePrivateKey:
+    """The signing key, raising if it is missing or unusable."""
+    return _signing_key.current()
 
 
 def _load(path: Path) -> EllipticCurvePrivateKey:

@@ -97,7 +97,7 @@ export function useUserManagement({
   const bulkRemove = useRevokeUser();
 
   const admins = users?.filter(isAdmin) || [];
-  const fighters = users?.filter((user) => !isAdmin(user)) || [];
+  const nonAdmins = users?.filter((user) => !isAdmin(user)) || [];
 
   const live = users?.find((user) => user.id === selectedUser?.id);
   const shownUser = userDialogOpen ? (live ?? selectedUser) : selectedUser;
@@ -211,6 +211,11 @@ export function useUserManagement({
     }
   };
 
+  const changeUserDialogOpen = (open: boolean) => {
+    setSelectedUser(shownUser); // Shown while the dialog fades out
+    setUserDialogOpen(open);
+  };
+
   const openUser = (user: User) => {
     setSelectedUser(user);
     setUserDialogOpen(true);
@@ -225,7 +230,7 @@ export function useUserManagement({
     // Data
     users,
     admins,
-    fighters,
+    nonAdmins,
     isLoading,
 
     // Selection state
@@ -233,7 +238,7 @@ export function useUserManagement({
     openUser,
     refetch,
     userDialogOpen,
-    setUserDialogOpen,
+    setUserDialogOpen: changeUserDialogOpen,
     selectedUsers,
     bulkMode,
     bulkAction,

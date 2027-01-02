@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { ChevronDown, Globe } from "lucide-react";
+import { ChevronDown, ChevronUp, Globe } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { useUserType } from "@/hooks/auth/useUserType";
@@ -15,12 +15,21 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { User, UserSearch as UserStar } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useLanguage } from "@/hooks/useLanguage";
 import { useIntegrations } from "@/api/integrations";
+import { CertificateList } from "@/components/certificates/CertificateList";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { SidebarIntegrationLink } from "@/components/SidebarIntegrationLink";
 
 interface SidebarProps {
@@ -45,6 +54,7 @@ export function Sidebar({ isOpen, onClose, isMobile }: SidebarProps) {
     ? currentPath.split("/")[2]
     : null;
 
+  const [certificatesOpen, setCertificatesOpen] = useState(false);
   const [deployappsOpen, setDeployappsOpen] = useState(isIntegrationPage);
 
   useEffect(() => {
@@ -244,12 +254,12 @@ export function Sidebar({ isOpen, onClose, isMobile }: SidebarProps) {
           </div>
 
           <DropdownMenu>
-            <DropdownMenuTrigger asChild disabled={true}>
+            <DropdownMenuTrigger asChild disabled={userType === null}>
               <button
                 data-testid="sidebar-user-info"
                 data-user-callsign={callsign || ""}
                 data-user-type={userType || ""}
-                className="w-full flex items-center gap-3 px-2 rounded-lg transition-colors py-2"
+                className="w-full flex items-center gap-3 px-2 rounded-lg transition-colors py-2 border border-sidebar-accent/50 bg-sidebar-accent/30 hover:bg-sidebar-accent/80"
               >
                 <div className="w-9 h-9 bg-sidebar-accent rounded-full flex items-center justify-center shrink-0">
                   <svg
@@ -282,13 +292,32 @@ export function Sidebar({ isOpen, onClose, isMobile }: SidebarProps) {
                 ) : (
                   <User className="w-4 h-4 text-blue-400" />
                 )}
+                <ChevronUp className="w-4 h-4" />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="end"
-              className="w-56"
-            ></DropdownMenuContent>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuItem
+                data-testid="sidebar-my-certificates"
+                onSelect={() => setCertificatesOpen(true)}
+              >
+                {t("certificates.mine")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
           </DropdownMenu>
+          <Dialog open={certificatesOpen} onOpenChange={setCertificatesOpen}>
+            <DialogContent
+              data-testid="my-certificates"
+              className="sm:max-w-md"
+            >
+              <DialogHeader>
+                <DialogTitle>{t("certificates.mine")}</DialogTitle>
+                <DialogDescription>
+                  {t("certificates.mineDescription")}
+                </DialogDescription>
+              </DialogHeader>
+              <CertificateList />
+            </DialogContent>
+          </Dialog>
         </div>
       </nav>
     </aside>

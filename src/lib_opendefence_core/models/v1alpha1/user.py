@@ -1,7 +1,7 @@
 """User custom resource."""
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from cloudcoil.crd import ListType, PrinterColumn, custom_resource
 from cloudcoil.pydantic import BaseModel
@@ -47,11 +47,6 @@ class UserSpec(BaseModel):
         alias="assignedGroups",
         description="References to groups the user belongs to.",
     )
-    approval_code: str | None = Field(
-        default=None,
-        alias="approvalCode",
-        description="Code shown to the enrolling user; an admin checks it before approving the user.",
-    )
     approved_at: Annotated[datetime | None, PrinterColumn(name="Approved")] = Field(
         default=None,
         alias="approvedAt",
@@ -59,8 +54,13 @@ class UserSpec(BaseModel):
     )
 
 
+type UserCertificateState = Literal[
+    "PendingApproval", "Issuing", "Issued", "InvalidCertificate", "Expired", "Withdrawn"
+]
+
+
 class UserCertificate(BaseModel):
-    """One user certificate. Only the name is set until core issues it."""
+    """One user certificate. Only the name and the state are set until core issues it."""
 
     name: str = Field(
         min_length=1,
@@ -69,6 +69,7 @@ class UserCertificate(BaseModel):
             "the user name and an index that starts at 0."
         ),
     )
+    state: UserCertificateState = Field(description="State of the certificate. Core accepts only an Issued one.")
     serial: str | None = Field(default=None, description="Serial number of the certificate, in lowercase hexadecimal.")
     fingerprint: str | None = Field(
         default=None, description="SHA-256 of the DER certificate, in lowercase hexadecimal."

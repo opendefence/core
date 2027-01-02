@@ -1,14 +1,16 @@
 """Builders for platform resources in tests."""
 
 import json
+import os
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from uuid import NAMESPACE_DNS, uuid5
 
 from cloudcoil.apimachinery import ObjectMeta, OwnerReference
 from cloudcoil.models.kubernetes.core.v1 import Service
 from cryptography import x509
-from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
@@ -73,7 +75,6 @@ def make_user(
     groups: Iterable[str] = (),
     effective_roles: Iterable[str] = (),
     effective_groups: Iterable[str] = (),
-    approval_code: str | None = None,
     approved_at: datetime | None = None,
     revoked_at: datetime | None = None,
 ) -> User:
@@ -90,7 +91,6 @@ def make_user(
             callsign=callsign,
             assigned_roles=refs(roles),
             assigned_groups=refs(groups),
-            approval_code=approval_code,
             approved_at=approved_at,
             revoked_at=revoked_at,
         ),
@@ -285,3 +285,13 @@ def make_service(
             },
         }
     )
+
+
+def write_key(path: Path, key: ec.EllipticCurvePrivateKey) -> None:
+    """Write the key as the Secret mount would, with a newer mtime than any earlier key."""
+    previous = path.stat().st_mtime_ns if path.exists() else 0
+    path.write_bytes(
+        key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
+    )
+    mtime = max(path.stat().st_mtime_ns, previous + 1_000_000_000)
+    os.utime(path, ns=(mtime, mtime))

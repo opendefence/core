@@ -21,7 +21,6 @@
     "confirm": "Vahvista",
     "confirming": "Vahvistetaan...",
     "processing": "Käsitellään...",
-    "managing": "Hallitaan",
     "step": "Vaihe",
     "of": "/",
     "back": "Takaisin",
@@ -355,7 +354,7 @@
       "alternative": "Vaihtoehtoisesti paina yllä olevaa Kopioi kutsulinkki -painiketta,",
       "copyButtonHint": "ja liitä & lähetä linkki käyttäjälle.",
       "print": "Tulosta ja kiinnitä PDF-juliste.",
-      "printHint": "jotta sotilaat voivat skannata sen onboardingin aikana.",
+      "printHint": "jotta käyttäjät voivat skannata sen onboardingin aikana.",
       "callsign": "QR-koodilla tai linkillä käyttäjä voi asettaa kutsutunnuksensa.",
       "waiting": "Tämän jälkeen käyttäjä siirtyy odotushuoneeseen.",
       "approve": "Hyväksy käyttäjä jollakin alla olevista menetelmistä.",
@@ -401,15 +400,15 @@
     "title": "Hallitse käyttäjiä",
     "forbidden": "403 Kielletty: Ylläpito-oikeudet vaaditaan",
     "admins": "Ylläpitäjät",
-    "fighters": "Taistelijat",
+    "users": "Käyttäjät",
     "noAdmins": "Ei ylläpitäjiä.",
-    "noFighters": "Ei taistelijoita.",
+    "noUsers": "Ei käyttäjiä.",
     "you": "Sinä",
     "walkthrough": {
       "title": "Käyttäjähallinnan opas",
       "description": "Pikakäyttöopas tiimin hallintaan",
       "promotingTitle": "Ylennä/alennä käyttäjiä",
-      "promotingDesc": "Klikkaa käyttäjää ylentääksesi taistelijan ylläpitäjäksi tai alentaaksesi ylläpitäjän taistelijaksi.",
+      "promotingDesc": "Klikkaa käyttäjää ylentääksesi hänet ylläpitäjäksi tai poistaaksesi häneltä ylläpito-oikeudet.",
       "removingTitle": "Poista käyttäjiä",
       "removingDesc": "Käyttäjän poistaminen estää hänen pääsynsä Deploy Appiin ja kaikkiin siihen liitettyihin palveluihin.",
       "notesTitle": "Huomioitavaa",
@@ -418,12 +417,10 @@
       "gotIt": "Selvä!"
     },
     "userDialog": {
-      "title": "Hallinnoi käyttäjää",
       "goBack": "Takaisin",
-      "remove": "Poista",
-      "promote": "Ylennä",
-      "demote": "Alenna",
-      "state": "Tila:",
+      "remove": "Poista käyttäjä",
+      "promote": "Ylennä ylläpitäjäksi",
+      "demote": "Poista ylläpito-oikeudet",
       "roles": "Roolit",
       "noRoles": "Ei vielä rooleja.",
       "addRole": "Anna rooli",
@@ -449,18 +446,18 @@
       },
       "demote": {
         "title": "Alenna käyttäjä",
-        "description": "Haluatko varmasti alentaa käyttäjän {{callsign}} ylläpitäjästä taistelijaksi?"
+        "description": "Haluatko varmasti poistaa käyttäjän {{callsign}} ylläpito-oikeudet?"
       },
       "remove": {
         "title": "Poista käyttäjä",
-        "description": "Toimintoa ei voi peruuttaa. Haluatko varmasti poistaa käyttäjän {{callsign}}?"
+        "description": "Kaikki käyttäjän {{callsign}} varmenteet lakkaavat toimimasta, eikä hän voi enää kirjautua sisään. Tätä ei voi perua."
       }
     },
     "messages": {
       "noCandidateFound": "Kutsutunnusta ei löytynyt. Kirjaudu sisään.",
       "promoted": "{{callsign}} ylennettiin ylläpitäjäksi!",
       "promoteFailed": "Ylennys epäonnistui: {{error}}",
-      "demoted": "{{callsign}} alennettiin taistelijaksi!",
+      "demoted": "{{callsign}} ei ole enää ylläpitäjä!",
       "demoteFailed": "Alentaminen epäonnistui: {{error}}",
       "removed": "{{callsign}} poistettu järjestelmästä",
       "removeFailed": "Poisto epäonnistui: {{error}}",
@@ -476,7 +473,7 @@
       "title": "Vahvista massatoiminto",
       "promoteDescription": "Olet ylentämässä {{count}} käyttäjää ylläpitäjiksi. Jatketaanko?",
       "demoteDescription": "Olet alentamassa {{count}} käyttäjää. Jatketaanko?",
-      "removeDescription": "Olet poistamassa {{count}} käyttäjää. Tätä ei voi perua. Jatketaanko?"
+      "removeDescription": "Olet poistamassa {{count}} käyttäjää. Kaikki heidän varmenteensa lakkaavat toimimasta. Tätä ei voi perua. Jatketaanko?"
     },
     "selected": "{{count}} valittu",
     "promote": "Ylennä",
@@ -1116,5 +1113,27 @@
   },
   "guides": {
     "disableAutoOpen": "Älä näytä minulle ohjeita automaattisesti"
+  },
+  "certificates": {
+    "title": "Varmenteet",
+    "mine": "Omat varmenteet",
+    "mineDescription": "Jokainen laite kirjautuu omalla varmenteellaan.",
+    "none": "Ei voimassa olevia varmenteita.",
+    "old": "Poistetut ja vanhentuneet",
+    "valid": "{{count}} voimassa",
+    "failed": "Varmenteita ei voitu ladata.",
+    "current": "käytät tätä",
+    "until": "{{date}} asti",
+    "remove": "Poista varmenne",
+    "removeDescription": "Laite, joka käyttää varmennetta {{name}}, ei voi enää kirjautua. Tätä ei voi perua.",
+    "removed": "{{name}} poistettu",
+    "states": {
+      "PendingApproval": "Odottaa hyväksyntää",
+      "Issuing": "Luodaan",
+      "Issued": "Voimassa",
+      "InvalidCertificate": "Virheellinen",
+      "Expired": "Vanhentunut",
+      "Withdrawn": "Poistettu"
+    }
   }
 }

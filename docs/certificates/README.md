@@ -109,9 +109,14 @@ cert-manager approves the OCSP responder certificate `core-api-ocsp` automatical
 
 The `Approved` condition of a CertificateRequest is the approval of that certificate.
 `approvedAt` approves only the first certificate of the User. The controller then sets `Approved`.
-For each later certificate, an admin sets `Approved` on its CertificateRequest.
+Each later certificate needs its own approval with `POST /api/v3/certificates/{name}/approve`.
+`POST /api/v3/certificates/csr` returns an approval code. The new device shows the code, and an admin sends it with the approval.
+Each CertificateRequest has its own code, so an admin cannot approve the request of a different device by mistake.
 Core accepts each approved and valid certificate of the User. A new certificate does not withdraw an old one.
 A User has at most one CertificateRequest that waits for approval. A new CSR replaces it.
+`POST /api/v3/certificates/{name}/withdraw` deletes the CertificateRequest, and the controller then withdraws the certificate.
+A User can withdraw their own certificates, and an admin those of any User. The API refuses the certificate that the caller is logged in with.
+A client that caches the OCSP answer can accept a withdrawn certificate for 10 more minutes.
 Revoking a User withdraws all the certificates and deletes all the CertificateRequests of the User.
 The Secrets stay.
 A CertificateRequest has no owner. Only its name and the label `platform.opendefence.fi/user` link it to the User.
@@ -122,15 +127,15 @@ Approval is permanent: the admission webhook refuses an update that removes or c
 
 The reason of the `CertificateReady` condition of a User shows the state of the newest certificate:
 
-| Status                       | Meaning                                                            |
-| ---------------------------- | ------------------------------------------------------------------ |
-| `AwaitingRequest`            | No CertificateRequest exists. The controller waits for a CSR.      |
-| `PendingApproval`            | The CertificateRequest waits for approval.                         |
-| `Revoked`                    | The User is revoked.                                               |
-| `Issuing`                    | The request is approved. cert-manager has not signed it yet.       |
-| `Issued`                     | The certificate is verified and accepted.                          |
-| `InvalidCertificate`         | The signed certificate failed verification. The message tells why. |
-| `CertificateOutsideValidity` | The certificate is expired or not yet valid.                       |
+| Status               | Meaning                                                            |
+| -------------------- | ------------------------------------------------------------------ |
+| `AwaitingRequest`    | No CertificateRequest exists. The controller waits for a CSR.      |
+| `PendingApproval`    | The CertificateRequest waits for approval.                         |
+| `Revoked`            | The User is revoked.                                               |
+| `Issuing`            | The request is approved. cert-manager has not signed it yet.       |
+| `Issued`             | The certificate is verified and accepted.                          |
+| `InvalidCertificate` | The signed certificate failed verification. The message tells why. |
+| `Expired`            | The certificate is expired or not yet valid.                       |
 
 ## Identity
 
@@ -156,8 +161,9 @@ After cert-manager issues the certificate, the controller writes the Secret in `
 The Secret has the type `Opaque`, the label `platform.opendefence.fi/user: <User name>`, and the key `tls.crt`.
 `tls.crt` contains only the certificate PEM. The Secret has no private key and no owner. It is immutable.
 
-`status.certificates` of the User lists all the certificates of the User: `name`, `serial`, `fingerprint`, `issuer`, `notBefore`, and `notAfter`.
-A certificate that is not issued yet has only the `name`. The list also contains the withdrawn certificates.
+`status.certificates` of the User lists all the certificates of the User: `name`, `state`, `serial`, `fingerprint`, `issuer`, `notBefore`, and `notAfter`.
+A certificate that is not issued yet has only the `name` and the `state`. The list also contains the withdrawn certificates.
+The `state` is `PendingApproval`, `Issuing`, `Issued`, `InvalidCertificate`, `Expired`, or `Withdrawn`.
 The controller builds the list from the CertificateRequests and the Secrets with the label of the User.
 A restore drops the status, and the controller then builds the list again.
 The OCSP responder and the API do not use the list to accept a certificate.

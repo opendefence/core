@@ -25,9 +25,10 @@ class ApproveUserRequest(ApiModel):
 
 
 class UserResponse(ApiModel):
-    """User, as the platform shows them. The resource name stays internal."""
+    """User, as the platform shows them. `name` is for display, `id` addresses them."""
 
     id: str
+    name: str
     callsign: str
     state: UserState
     approved: bool
@@ -39,6 +40,7 @@ class UserResponse(ApiModel):
         """Response for the User resource, naming the roles it holds by id."""
         return cls(
             id=id_of(user),
+            name=user.name or "",
             callsign=user.spec.callsign,
             state=state_of(user),
             approved=user.spec.approved_at is not None,
