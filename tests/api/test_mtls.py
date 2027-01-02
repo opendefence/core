@@ -179,15 +179,15 @@ def _logged_in(users: list[User], role: str) -> TestClient:
     fingerprint = certificate.fingerprint(hashes.SHA256()).hex()
     assert caller.status is not None
     caller.status.certificates = [
-        UserCertificate(name="user-alpha-0", state="Issued", serial="a0", fingerprint="ab"),
-        UserCertificate(name="user-alpha-1", state="Issued", serial="a1", fingerprint=fingerprint),
+        UserCertificate(name="user-alpha-0", label="phone", state="Issued", serial="a0", fingerprint="ab"),
+        UserCertificate(name="user-alpha-1", label="phone", state="Issued", serial="a1", fingerprint=fingerprint),
     ]
     other.status = UserStatus(
         certificates=[
-            UserCertificate(name="user-bravo-0", state="Withdrawn", serial="b0"),
-            UserCertificate(name="user-bravo-1", state="Issued", serial="b1"),
-            UserCertificate(name="user-bravo-2", state="Issuing"),
-            UserCertificate(name="user-bravo-3", state="PendingApproval"),
+            UserCertificate(name="user-bravo-0", label="phone", state="Withdrawn", serial="b0"),
+            UserCertificate(name="user-bravo-1", label="phone", state="Issued", serial="b1"),
+            UserCertificate(name="user-bravo-2", label="phone", state="Issuing"),
+            UserCertificate(name="user-bravo-3", label="phone", state="PendingApproval"),
         ]
     )
     users.extend([caller, other])

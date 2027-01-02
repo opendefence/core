@@ -9,13 +9,14 @@ The client generates the key pair, and the server never holds a private key.
 
 1. `POST /api/v3/enrollment` redeems an invite and returns a JWT, `certificateCommonName`, and `certificateUri`.
 2. The client sends a CSR for that identity with `POST /api/v3/certificates/csr`.
-3. The API creates the CertificateRequest `<resource-name>-<index>` in `opendefence-client-certs`.
+3. The API creates a CertificateRequest in `opendefence-client-certs` and returns its `name`.
+   The name is `<User name>-<index>`, for example `user-0042-0`.
    The CertificateRequest is not approved, so cert-manager does not sign it.
 4. An admin checks the approval code and sets `approvedAt`.
 5. The controller sets the `Approved` condition of the CertificateRequest.
    cert-manager signs it with `core-client-issuer`.
-   The controller then writes the certificate to the Secret `<resource-name>-<index>`.
-6. `GET /api/v3/certificates/chain.pem` returns the leaf certificate and the CA.
+   The controller then writes the certificate to a Secret with the same name.
+6. `GET /api/v3/certificates/{name}/chain.pem` returns the leaf certificate and the CA.
 7. `GET https://app.<domain>/api/v3/users/me` with the user certificate returns the caller.
 
 A client that can store the private key safely sends the CSR before the approval. Other clients, such as the web UI, send it after.
@@ -23,21 +24,24 @@ The controller then approves the CertificateRequest at once.
 
 ## API
 
-| Route                                | Status code | Meaning                                       |
-| ------------------------------------ | ----------- | --------------------------------------------- |
-| `POST /api/v3/certificates/csr`      | `202`       | CertificateRequest created, not signed yet    |
-|                                      | `400`       | Invalid CSR                                   |
-|                                      | `401`       | No valid JWT                                  |
-|                                      | `403`       | Revoked                                       |
-|                                      | `409`       | Another CSR was sent at the same time (retry) |
-| `GET /api/v3/certificates/chain.pem` | `200`       | PEM chain                                     |
-|                                      | `401`       | No valid JWT                                  |
-|                                      | `409`       | Not ready                                     |
-| `POST /api/v3/certificates/ocsp`     | `200`       | DER OCSP response                             |
-| `GET /api/v3/certificates/ocsp/...`  | `200`       | DER OCSP response                             |
+| Route                                       | Status code | Meaning                                       |
+| ------------------------------------------- | ----------- | --------------------------------------------- |
+| `POST /api/v3/certificates/csr`             | `202`       | CertificateRequest created, not signed yet    |
+|                                             | `400`       | Invalid CSR                                   |
+|                                             | `401`       | No valid JWT                                  |
+|                                             | `403`       | Revoked                                       |
+|                                             | `409`       | Another CSR was sent at the same time (retry) |
+| `GET /api/v3/certificates/{name}/chain.pem` | `200`       | PEM chain                                     |
+|                                             | `401`       | No valid JWT                                  |
+|                                             | `404`       | CSR rejected or replaced                      |
+|                                             | `409`       | Not ready                                     |
+| `POST /api/v3/certificates/ocsp`            | `200`       | DER OCSP response                             |
+| `GET /api/v3/certificates/ocsp/...`         | `200`       | DER OCSP response                             |
 
-The body is `{"csr": "<PEM>"}`. A valid CSR has an ECDSA P-256 key, a valid signature, the subject
-`CN=<certificateCommonName>`, and one extension: a subjectAltName with the URI `<certificateUri>`.
+The body is `{"csr": "<PEM>"}`. A valid CSR has an ECDSA P-256 key, a valid signature, a subject with only a CN,
+and one extension: a subjectAltName with the URI `<certificateUri>`.
+The CN is a label that the client chooses. It has 1 to 64 printable characters.
+The default is `certificateCommonName`.
 The limit is 8192 characters.
 
 ## User certificate authentication
@@ -110,7 +114,7 @@ cert-manager approves the OCSP responder certificate `core-api-ocsp` automatical
 The `Approved` condition of a CertificateRequest is the approval of that certificate.
 `approvedAt` approves only the first certificate of the User. The controller then sets `Approved`.
 Each later certificate needs its own approval with `POST /api/v3/certificates/{name}/approve`.
-`POST /api/v3/certificates/csr` returns an approval code. The new device shows the code, and an admin sends it with the approval.
+`POST /api/v3/certificates/csr` returns the name of the certificate and an approval code. The new device shows the code, and an admin sends it with the approval.
 Each CertificateRequest has its own code, so an admin cannot approve the request of a different device by mistake.
 Core accepts each approved and valid certificate of the User. A new certificate does not withdraw an old one.
 A User has at most one CertificateRequest that waits for approval. A new CSR replaces it.
@@ -139,15 +143,15 @@ The reason of the `CertificateReady` condition of a User shows the state of the 
 
 ## Identity
 
-The name of the User resource identifies the User (ADR 0002). The certificate does not contain the UID.
+The name of the User resource identifies the User. The certificate does not contain the UID.
 The URI SAN is `urn:opendefence:user:<User name>`. Integrations use it as the identity.
-The CN is `<CORE_INSTANCE>#<User name>`, for example `local-dev#user-0042`. The CN is only a label.
+The CN is only a label. The default is `<CORE_INSTANCE>#<User name>`, for example `local-dev#user-0042`.
 Callsign changes keep the certificate. The client keeps its user certificate on the device.
 A restore gives the User a new UID, but the name stays.
 The controller builds the list of certificates again from the stored Secrets.
 Whether the instance accepts an old certificate after a restore is not decided yet.
 
-The CN must have at most 64 characters. `CORE_INSTANCE` thus has at most 53 characters.
+The default CN must have at most 64 characters. `CORE_INSTANCE` thus has at most 53 characters.
 The admission webhook rejects a new User whose name is not `user-` and 4 digits.
 
 ## Certificate records
@@ -161,8 +165,8 @@ After cert-manager issues the certificate, the controller writes the Secret in `
 The Secret has the type `Opaque`, the label `platform.opendefence.fi/user: <User name>`, and the key `tls.crt`.
 `tls.crt` contains only the certificate PEM. The Secret has no private key and no owner. It is immutable.
 
-`status.certificates` of the User lists all the certificates of the User: `name`, `state`, `serial`, `fingerprint`, `issuer`, `notBefore`, and `notAfter`.
-A certificate that is not issued yet has only the `name` and the `state`. The list also contains the withdrawn certificates.
+`status.certificates` of the User lists all the certificates of the User: `name`, `label`, `state`, `serial`, `fingerprint`, `issuer`, `notBefore`, and `notAfter`.
+A certificate that is not issued yet has only the `name`, the `label`, and the `state`. The list also contains the withdrawn certificates.
 The `state` is `PendingApproval`, `Issuing`, `Issued`, `InvalidCertificate`, `Expired`, or `Withdrawn`.
 The controller builds the list from the CertificateRequests and the Secrets with the label of the User.
 A restore drops the status, and the controller then builds the list again.

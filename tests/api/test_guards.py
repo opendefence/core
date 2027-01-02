@@ -44,6 +44,13 @@ def _expected(method: str, path: str) -> set[Callable[..., object]]:
     return {admin_user, mtls_user}
 
 
+def _matcher(path: str) -> str:
+    """How Traefik matches the path: a prefix if a parameter ends it, a regular expression if one is inside it."""
+    start, _, rest = path.partition("{")
+    end = rest.partition("}")[2]
+    return f"^{start}[^/]+{re.escape(end)}$" if end else start
+
+
 def test_every_route_has_its_guard() -> None:
     """Public routes have no guard, JWT routes only the JWT, and the rest the certificate, a manager, or admin."""
     routes = [
@@ -61,8 +68,7 @@ def test_every_route_has_its_guard() -> None:
 def test_main_domain_serves_only_public_and_jwt_routes() -> None:
     """The <domain> IngressRoute lists exactly the public and JWT paths, plus the API docs."""
     served = set(re.findall(r"Path(?:Prefix|Regexp)?\(`([^`]+)`\)", MAIN_DOMAIN_ROUTE.read_text()))
-    # A path parameter is served by a PathPrefix that ends where the parameter starts
-    routes = {path.split("{", 1)[0] for _, path in PUBLIC_ROUTES | JWT_ROUTES}
+    routes = {_matcher(path) for _, path in PUBLIC_ROUTES | JWT_ROUTES}
     assert served == routes | {"/api/docs", "/api/openapi.json"}
 
 

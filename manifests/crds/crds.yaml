@@ -1663,8 +1663,8 @@ spec:
                   and the withdrawn ones. The controller builds the list from the
                   CertificateRequests and the certificate Secrets.
                 items:
-                  description: One user certificate. Only the name and the state are
-                    set until core issues it.
+                  description: One user certificate. The serial and the fields after
+                    it are set once core issues it.
                   properties:
                     name:
                       description: 'Name of the Secret and the CertificateRequest
@@ -1672,6 +1672,10 @@ spec:
                         and an index that starts at 0.'
                       minLength: 1
                       title: Name
+                      type: string
+                    label:
+                      description: 'Label that the client chose: the CN of the certificate.'
+                      title: Label
                       type: string
                     state:
                       enum:
@@ -1720,6 +1724,7 @@ spec:
                       nullable: true
                   required:
                   - name
+                  - label
                   - state
                   title: UserCertificate
                   type: object

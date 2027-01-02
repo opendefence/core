@@ -16,7 +16,7 @@ from opendefence_core.api.dependencies import AdminUser, JWTUser, LoginFingerpri
 from opendefence_core.api.lib.certificate_requests import (
     approve_request,
     create_request,
-    list_requests,
+    find_request,
     withdraw_request,
 )
 from opendefence_core.api.lib.codes import approval_code
@@ -61,8 +61,7 @@ async def _certificate_or_404(
     certificate = next((entry for entry in listed if entry.name == name), None)
     if owner is None or certificate is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND)
-    request = next((item for item in (await list_requests(owner)).values() if item.name == name), None)
-    return owner, certificate, request
+    return owner, certificate, await find_request(owner, name)
 
 
 @router.post("/{name}/approve", status_code=status.HTTP_204_NO_CONTENT)
@@ -111,7 +110,7 @@ async def submit_csr(request: CsrRequest, user: JWTUser) -> CsrResponse:
     if user.spec.revoked_at is not None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="User is revoked.")
     try:
-        check_csr(request.csr.encode(), *certificate_identity(user))
+        check_csr(request.csr.encode(), certificate_identity(user)[1])
     except ValueError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     try:
@@ -119,20 +118,21 @@ async def submit_csr(request: CsrRequest, user: JWTUser) -> CsrResponse:
     except ResourceConflict as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Another CSR was sent at the same time; retry.") from exc
     logger.audit("User %s submitted a CSR", user.name)
-    return CsrResponse(approval_code=approval_code(created))
+    return CsrResponse(name=created.name or "", approval_code=approval_code(created))
 
 
-@router.get("/chain.pem", response_class=Response, responses=PEM_RESPONSES)
-async def get_certificate(user: JWTUser) -> Response:
-    """Download the chain of the caller's newest certificate once the controller has accepted it."""
+@router.get("/{name}/chain.pem", response_class=Response, responses=PEM_RESPONSES)
+async def get_certificate(name: str, user: JWTUser) -> Response:
+    """Download the chain of the caller's certificate with this name, once the controller has accepted it."""
+    issued = await find_request(user, name)
+    if issued is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="The CSR was rejected or replaced.")
     not_issued = HTTPException(status.HTTP_409_CONFLICT, detail="Certificate not issued yet.")
     if not wants_certificate(user) or user.status is None:
         raise not_issued
-    requests = await list_requests(user)
-    issued = requests[max(requests)] if requests else None
-    if issued is None or issued.status is None or not issued.status.certificate:
+    if issued.status is None or not issued.status.certificate:
         raise not_issued
-    serial = next((entry.serial for entry in user.status.certificates if entry.name == issued.name), None)
+    serial = next((entry.serial for entry in user.status.certificates if entry.name == name), None)
     if serial is None or not accepted_entry(user, int(serial, 16), datetime.now(UTC)):
         raise not_issued
     chain = base64.b64decode(issued.status.certificate) + base64.b64decode(issued.status.ca or "")

@@ -219,8 +219,8 @@ def _ready(user: User) -> User:
     accept_certificate(user, make_client_certificate(*certificate_identity(user), serial=0xA2))
     user.status = UserStatus(
         certificates=[
-            UserCertificate(name="alpha1-1", state="Issued", serial="a1"),
-            UserCertificate(name="alpha1-2", state="Issued", serial="a2"),
+            UserCertificate(name="alpha1-1", label="phone", state="Issued", serial="a1"),
+            UserCertificate(name="alpha1-2", label="phone", state="Issued", serial="a2"),
         ]
     )
     return user
@@ -256,6 +256,7 @@ def test_csr_creates_one_request(requests: dict[str, CertificateRequest], approv
     assert first.json() == again.json() and first.json()["approvalCode"] == approval_code(created)
     assert (name, created.status) == ("alpha1-0", None)
     assert created.spec is not None and base64.b64decode(created.spec.request).decode() == csr
+    assert first.json()["name"] == name
 
 
 def test_csr_takes_the_next_free_name(requests: dict[str, CertificateRequest]) -> None:
@@ -274,33 +275,32 @@ def test_csr_race_is_a_conflict(monkeypatch: pytest.MonkeyPatch) -> None:
     assert _send_csr(user, _csr(user)) == 409
 
 
-@pytest.mark.parametrize("state", ["no-status", "revoked", "missing", "unsigned", "not-accepted", "newer-waits"])
+@pytest.mark.parametrize("state", ["no-status", "revoked", "unsigned", "not-accepted"])
 def test_pem_not_issued(requests: dict[str, CertificateRequest], state: str) -> None:
-    """Only the newest certificate is served, and only once the controller accepted it."""
+    """A certificate is served only once the controller accepted it."""
     user = _user(approved=True)
     if state != "no-status":
         _ready(user)
     if state == "revoked":
         user.spec.revoked_at = datetime.now(UTC)
-    if state != "missing":
-        requests["alpha1-2"] = _issued("alpha1-2")
+    requests["alpha1-2"] = _issued("alpha1-2")
     if state == "unsigned":
         requests["alpha1-2"].status = None
     if state == "not-accepted":
         assert user.metadata is not None
         user.metadata.annotations = {}
-    if state == "newer-waits":
-        requests["alpha1-3"] = CertificateRequest(metadata=ObjectMeta(name="alpha1-3"))
     _as(user)
-    assert client.get("/api/v3/certificates/chain.pem").status_code == 409
+    assert client.get("/api/v3/certificates/alpha1-2/chain.pem").status_code == 409
 
 
 def test_pem_download(requests: dict[str, CertificateRequest]) -> None:
-    """The chain of the newest certificate is served leaf first."""
+    """The chain is served leaf first. A missing name, or one of another User, is a 404."""
     _as(_ready(_user(approved=True)))
-    for name in ("alpha1-1", "alpha1-2"):
+    for name in ("alpha1-1", "alpha1-2", "bravo2-0"):
         requests[name] = _issued(name)
-    response = client.get("/api/v3/certificates/chain.pem")
+    response = client.get("/api/v3/certificates/alpha1-2/chain.pem")
     assert response.status_code == 200
     assert response.content == b"alpha1-2\nca\n"
     assert response.headers["content-type"] == "application/x-pem-file"
+    for name in ("alpha1-3", "bravo2-0"):
+        assert client.get(f"/api/v3/certificates/{name}/chain.pem").status_code == 404

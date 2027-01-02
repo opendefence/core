@@ -60,7 +60,7 @@ type UserCertificateState = Literal[
 
 
 class UserCertificate(BaseModel):
-    """One user certificate. Only the name and the state are set until core issues it."""
+    """One user certificate. The serial and the fields after it are set once core issues it."""
 
     name: str = Field(
         min_length=1,
@@ -69,6 +69,7 @@ class UserCertificate(BaseModel):
             "the user name and an index that starts at 0."
         ),
     )
+    label: str = Field(description="Label that the client chose: the CN of the certificate.")
     state: UserCertificateState = Field(description="State of the certificate. Core accepts only an Issued one.")
     serial: str | None = Field(default=None, description="Serial number of the certificate, in lowercase hexadecimal.")
     fingerprint: str | None = Field(

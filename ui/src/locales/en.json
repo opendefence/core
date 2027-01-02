@@ -1029,6 +1029,7 @@
     },
     "errors": {
       "revoked": "Your account is revoked",
+      "rejected": "The request was rejected or replaced. Start again.",
       "notIssued": "There is no certificate to download. Ask an admin for help.",
       "failed": "Could not get the certificate"
     }
@@ -1127,6 +1128,14 @@
     "remove": "Remove certificate",
     "removeDescription": "The device that uses {{name}} can no longer log in. This cannot be undone.",
     "removed": "{{name}} removed",
+    "naming": {
+      "title": "Name your certificate",
+      "description": "The name helps you recognize this certificate later.",
+      "label": "Name",
+      "invalid": "The name has characters that cannot be used.",
+      "short": "Enter at least {{min}} characters.",
+      "continue": "Continue"
+    },
     "states": {
       "PendingApproval": "Waiting for approval",
       "Issuing": "Being issued",

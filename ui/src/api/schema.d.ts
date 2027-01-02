@@ -86,7 +86,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/v3/certificates/chain.pem": {
+  "/api/v3/certificates/{name}/chain.pem": {
     parameters: {
       query?: never;
       header?: never;
@@ -95,9 +95,9 @@ export interface paths {
     };
     /**
      * Get Certificate
-     * @description Download the chain of the caller's newest certificate once the controller has accepted it.
+     * @description Download the chain of the caller's certificate with this name, once the controller has accepted it.
      */
-    get: operations["get_certificate_api_v3_certificates_chain_pem_get"];
+    get: operations["get_certificate_api_v3_certificates__name__chain_pem_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -783,7 +783,7 @@ export interface components {
     };
     /**
      * CsrRequest
-     * @description PEM PKCS#10 request for the identity in the caller's enrollment status.
+     * @description PEM PKCS#10 request with the caller's URI. The CN is the label.
      */
     CsrRequest: {
       /** Csr */
@@ -791,9 +791,14 @@ export interface components {
     };
     /**
      * CsrResponse
-     * @description The approval code of the CertificateRequest. Only the sender of the CSR gets it.
+     * @description The CertificateRequest for the CSR. Only the sender gets the approval code.
      */
     CsrResponse: {
+      /**
+       * Name
+       * @description Name of the certificate. Use it to download the chain.
+       */
+      name: string;
       /**
        * Approvalcode
        * @description Show it to an admin, unless this is the first certificate of the user.
@@ -1038,6 +1043,8 @@ export interface components {
     UserCertificateResponse: {
       /** Name */
       name: string;
+      /** Label */
+      label: string;
       user: components["schemas"]["UserSummary"];
       state: components["schemas"]["UserCertificateState"];
       /**
@@ -1280,11 +1287,13 @@ export interface operations {
       };
     };
   };
-  get_certificate_api_v3_certificates_chain_pem_get: {
+  get_certificate_api_v3_certificates__name__chain_pem_get: {
     parameters: {
       query?: never;
       header?: never;
-      path?: never;
+      path: {
+        name: string;
+      };
       cookie?: never;
     };
     requestBody?: never;
@@ -1307,6 +1316,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"];
         };
       };
+      /** @description CSR rejected or replaced. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
       /** @description Certificate not issued yet. */
       409: {
         headers: {
@@ -1314,6 +1332,15 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };

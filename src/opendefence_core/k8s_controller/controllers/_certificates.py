@@ -33,6 +33,7 @@ from lib_opendefence_core.models.v1alpha1 import (
 from opendefence_core.certificates import (
     certificate_identity,
     certificate_index,
+    certificate_label,
     has_condition,
     is_approved,
     set_approved,
@@ -169,6 +170,15 @@ def _progress(user: User, request: CertificateRequest) -> UserCertificateState:
     return ISSUED_REASON
 
 
+def _label(request: CertificateRequest) -> str:
+    """The label in the CSR, empty if unreadable."""
+    try:
+        csr = base64.b64decode(request.spec.request if request.spec else "", validate=True)
+        return certificate_label(x509.load_pem_x509_csr(csr))
+    except ValueError:
+        return ""
+
+
 def _leaf(request: CertificateRequest) -> x509.Certificate:
     """The issued certificate, without its chain."""
     chain = (request.status.certificate if request.status else None) or ""
@@ -244,7 +254,7 @@ def _certificates(
     states: dict[int, UserCertificateState], requests: dict[int, CertificateRequest], secrets: dict[int, Secret]
 ) -> list[UserCertificate]:
     """Every certificate of the user, from its Secret once issued. One without a request is withdrawn."""
-    listed = {i: UserCertificate(name=r.name or "", state=states[i]) for i, r in requests.items()}
+    listed = {i: UserCertificate(name=r.name or "", label=_label(r), state=states[i]) for i, r in requests.items()}
     for index, secret in secrets.items():
         try:
             leaf = x509.load_pem_x509_certificate(base64.b64decode((secret.data or {})["tls.crt"], validate=True))
@@ -252,6 +262,7 @@ def _certificates(
             continue
         listed[index] = UserCertificate(
             name=secret.name or "",
+            label=certificate_label(leaf),
             state=states.get(index, "Withdrawn"),
             serial=format(leaf.serial_number, "x"),
             fingerprint=leaf.fingerprint(hashes.SHA256()).hex(),

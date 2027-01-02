@@ -65,7 +65,7 @@ PUBLIC_ROUTES = {
 JWT_ROUTES = {
     ("GET", "/api/v3/enrollment"),
     ("POST", "/api/v3/certificates/csr"),
-    ("GET", "/api/v3/certificates/chain.pem"),
+    ("GET", "/api/v3/certificates/{name}/chain.pem"),
 }
 
 
