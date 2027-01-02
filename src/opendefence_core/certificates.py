@@ -12,11 +12,8 @@ from cryptography.x509.oid import NameOID
 from lib_opendefence_core.models.v1alpha1 import ACCEPTED_CREDENTIALS_ANNOTATION, User
 from opendefence_core.config import get_core_config
 
-APPROVAL_ANNOTATION = "platform.opendefence.fi/certificate-approval"
 USER_URI_PREFIX = "urn:opendefence:user:"
 """The URI SAN of a user certificate is this prefix and the User name (ADR 0002)."""
-MAX_COMMON_NAME = 64
-"""RFC 5280 upper bound of the CN."""
 
 
 def wants_certificate(user: User) -> bool:
@@ -24,26 +21,17 @@ def wants_certificate(user: User) -> bool:
     return user.spec.approved_at is not None and user.spec.revoked_at is None
 
 
-def certificate_approval(user: User) -> datetime:
-    """Use enrollment once; only a fresh certificate approval can advance issuance."""
-    if user.spec.approved_at is None:
-        raise ValueError(f"User {user.name} is not approved")
-    consumed = (user.metadata.annotations or {}).get(APPROVAL_ANNOTATION) if user.metadata else None
-    baseline = datetime.fromisoformat(consumed) if consumed else user.spec.approved_at
-    return max(baseline, user.spec.certificate_approved_at or baseline)
-
-
-def approval_used(user: User) -> bool:
-    """Whether the current approval has already authorized an issuance."""
-    consumed = (user.metadata.annotations or {}).get(APPROVAL_ANNOTATION) if user.metadata else None
-    return consumed is not None and certificate_approval(user) <= datetime.fromisoformat(consumed)
-
-
 def certificate_identity(user: User) -> tuple[str, str]:
     """The CN and the URI SAN of a user certificate: only the User name identifies the User (ADR 0002)."""
     if not user.name:
         raise ValueError("User has no name")
     return f"{get_core_config().instance}#{user.name}", f"{USER_URI_PREFIX}{user.name}"
+
+
+def certificate_index(user: User, name: str | None) -> int | None:
+    """The index in the certificate name `<user name>-<index>`, or None if it is not a certificate of this User."""
+    index = (name or "").removeprefix(f"{user.name}-")
+    return int(index) if index != name and index.isascii() and index.isdigit() else None
 
 
 def check_csr(pem: bytes, common_name: str, uri: str) -> x509.CertificateSigningRequest:

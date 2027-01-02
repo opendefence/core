@@ -34,14 +34,14 @@ metadata:
 spec:
   displayName: Group admin
   assignedManagers:
-    - name: user-1
+    - name: user-0001
   assignedRoles:
     - name: role-admin
 ---
 apiVersion: platform.opendefence.fi/v1alpha1
 kind: User
 metadata:
-  name: user-1
+  name: user-0001
 spec:
   callsign: bob
   assignedRoles:
@@ -54,7 +54,7 @@ spec:
 apiVersion: platform.opendefence.fi/v1alpha1
 kind: User
 metadata:
-  name: user-2
+  name: user-0002
 spec:
   callsign: charlie
   assignedRoles:
@@ -114,8 +114,8 @@ spec:
 apiVersion: platform.opendefence.fi/v1alpha1
 kind: UserSync
 metadata:
-  name: user-1
+  name: user-0001
   namespace: tak
 spec:
   userRef:
-    name: user-1
+    name: user-0001

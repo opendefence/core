@@ -27,12 +27,17 @@ rules:
   resources:
   - certificaterequests
   verbs:
-  - create
-  - delete
   - get
   - list
-  - patch
   - watch
+- apiGroups:
+  - cert-manager.io
+  resources:
+  - signers
+  verbs:
+  - approve
+  resourceNames:
+  - clusterissuers.cert-manager.io/core-client-issuer
 - apiGroups:
   - platform.opendefence.fi
   resources:
@@ -183,6 +188,18 @@ rules:
   verbs:
   - create
   - list
+- apiGroups:
+  - cert-manager.io
+  resources:
+  - certificaterequests
+  verbs:
+  - delete
+- apiGroups:
+  - cert-manager.io
+  resources:
+  - certificaterequests/status
+  verbs:
+  - update
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -271,7 +288,7 @@ spec:
       serviceAccountName: core-controller
       containers:
       - name: operator
-        image: ghcr.io/opendefence/core:0.16.4-261229
+        image: ghcr.io/opendefence/core:0.17.0-261229
         args:
         - run
         env:

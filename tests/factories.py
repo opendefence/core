@@ -75,7 +75,6 @@ def make_user(
     effective_groups: Iterable[str] = (),
     approval_code: str | None = None,
     approved_at: datetime | None = None,
-    certificate_approved_at: datetime | None = None,
     revoked_at: datetime | None = None,
 ) -> User:
     """User with a stable UUID and resource version.
@@ -93,7 +92,6 @@ def make_user(
             assigned_groups=refs(groups),
             approval_code=approval_code,
             approved_at=approved_at,
-            certificate_approved_at=certificate_approved_at,
             revoked_at=revoked_at,
         ),
         status=UserStatus(

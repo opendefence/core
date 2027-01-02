@@ -13,8 +13,8 @@ class Config(BaseSettings):
 
     # The public domain, from the package's domain value
     domain: str = Field(min_length=1)
-    # First DNS label of the domain, e.g. local-dev; 53 + "#" + a generated User name (user-xxxxx)
-    # is the 64-character CN limit of a user certificate
+    # First DNS label of the domain, e.g. local-dev; 53 + "#" + the User name (user-XXXX)
+    # fits the 64-character CN limit of a user certificate
     instance: str = Field(min_length=1, max_length=53)
 
 

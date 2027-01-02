@@ -1,12 +1,13 @@
 """User controller: publish effective roles and groups, and issue the user certificate."""
 
+import re
+
 from cloudcoil.admission import AdmissionDenied, AdmissionRequest
 from cloudcoil.controller import Context, Controller, ResourceKey
 from cloudcoil.models.cert_manager.v1 import CertificateRequest
 
 from lib_opendefence_core.models.v1alpha1 import Group, ObjectRef, Role, User, UserSync
 from lib_opendefence_core.models.v1alpha1.user import normalize_callsign
-from opendefence_core.certificates import MAX_COMMON_NAME, certificate_identity
 from opendefence_core.k8s_controller.controllers._certificates import reconcile_certificate
 from opendefence_core.k8s_controller.controllers._events import recorder
 from opendefence_core.k8s_controller.controllers._refs import (
@@ -19,13 +20,16 @@ from opendefence_core.k8s_controller.controllers._refs import (
     resolve_refs,
 )
 from opendefence_core.k8s_controller.controllers._syncs import observe_syncs, report_integrations_synced, requeue_named
+from opendefence_core.naming import USER_LABEL
 
-users = Controller(User, name="users", owns=(CertificateRequest,), events=recorder("users"))
+USER_NAME = re.compile(r"user-[0-9]{4}")
+
+users = Controller(User, name="users", events=recorder("users"))
 
 
 @users.validate(operations=("CREATE", "UPDATE"))
 async def validate_user(request: AdmissionRequest[User]) -> None:
-    """Reject a new name that makes the user certificate CN `<instance>#<name>` too long, and a taken callsign.
+    """Reject a new name that is not user-XXXX, and a taken callsign.
 
     Callsigns are compared without regard to case. Users are named independently of
     their callsign, so Kubernetes no longer keeps callsigns unique.
@@ -33,14 +37,8 @@ async def validate_user(request: AdmissionRequest[User]) -> None:
     obj = request.resource
     if obj is None:
         return
-    if request.old_resource is None and obj.name:
-        common_name, _ = certificate_identity(obj)
-        if len(common_name) > MAX_COMMON_NAME:
-            raise AdmissionDenied(
-                f"User name {obj.name} is too long: the certificate CN {common_name} has more than "
-                f"{MAX_COMMON_NAME} characters",
-                reason="NameTooLong",
-            )
+    if request.old_resource is None and not USER_NAME.fullmatch(obj.name or ""):
+        raise AdmissionDenied(f"User name {obj.name} must be user- and 4 digits", reason="InvalidName")
     callsign = normalize_callsign(obj.spec.callsign)
     old = request.old_resource
     if old is not None and normalize_callsign(old.spec.callsign) == callsign:
@@ -100,6 +98,13 @@ async def reconcile_user(user: User, ctx: Context[User]) -> None:
     roles = resolve_refs(ctx, Role, [ObjectRef(name=name) for name in effective_roles(user, by_name)])
     mark_resolved(ctx)
     ctx.set_status(effective_roles=roles, effective_groups=groups)
+
+
+@users.watch(CertificateRequest)
+def certificate_request_changed(request: CertificateRequest) -> list[ResourceKey]:
+    """Requeue the User that the label of this request names. The request has no owner."""
+    name = ((request.metadata.labels if request.metadata else None) or {}).get(USER_LABEL)
+    return [ResourceKey(name)] if name else []
 
 
 @users.watch(Role)

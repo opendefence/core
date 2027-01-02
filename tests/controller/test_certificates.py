@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 from typing import cast
 
 import pytest
-from cloudcoil.apimachinery import ObjectMeta
+from cloudcoil.apimachinery import ObjectMeta, Time
 from cloudcoil.controller import Context, Wait
 from cloudcoil.errors import ResourceConflict
 from cloudcoil.models.cert_manager.v1 import CertificateRequest, CertificateRequestStatus, Condition
@@ -18,21 +18,23 @@ from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from cryptography.x509.oid import NameOID
 from pydantic import ValidationError
 
-from lib_opendefence_core.models.v1alpha1 import ACCEPTED_CREDENTIALS_ANNOTATION, CERTIFICATE_READY_CONDITION, User
+from lib_opendefence_core.models.v1alpha1 import (
+    ACCEPTED_CREDENTIALS_ANNOTATION,
+    CERTIFICATE_READY_CONDITION,
+    User,
+    UserCertificate,
+)
+from opendefence_core.api import config as api_config
+from opendefence_core.api.lib.certificate_requests import new_request
 from opendefence_core.certificates import (
-    APPROVAL_ANNOTATION,
     accepted_entry,
     certificate_identity,
     check_csr,
     wants_certificate,
 )
 from opendefence_core.config import Config
-from opendefence_core.k8s_controller import config as controller_config
 from opendefence_core.k8s_controller.controllers._certificates import (
-    EMPTY_CREDENTIALS,
     accepted_credential,
-    new_request,
-    public_key_fingerprint,
     reconcile_certificate,
 )
 from opendefence_core.k8s_controller.controllers.users import reconcile_user
@@ -71,14 +73,18 @@ def _request_for(user: User) -> str:
 
 
 def _approved() -> User:
-    """Approved user that has already sent a valid CSR."""
-    user = make_user(approved_at=datetime.now(UTC))
-    user.spec.certificate_signing_request = _request_for(user)
-    return user
+    return make_user(approved_at=datetime.now(UTC))
 
 
 def _context(user: User) -> FakeContext:
     return FakeContext(clients={User: FakeClient([user])}, parent=user)
+
+
+async def _sent(user: User) -> FakeContext:
+    """Context of a user that has sent a valid CSR."""
+    ctx = _context(user)
+    await _send(ctx)
+    return ctx
 
 
 async def _current(ctx: FakeContext) -> User:
@@ -86,25 +92,35 @@ async def _current(ctx: FakeContext) -> User:
     return await ctx.get(User, ctx.parent.name or "")
 
 
-async def _reconcile(ctx: FakeContext) -> None:
+async def _reconcile(ctx: FakeContext) -> str:
+    """Reconcile once and return the reason of CertificateReady."""
     await reconcile_certificate(await _current(ctx), cast(Context[User], ctx))
+    return ctx.conditions[-1][2]
 
 
-async def _send(ctx: FakeContext, csr: str | None = None) -> None:
-    """Store a CSR on the User, as the API does."""
+async def _send(ctx: FakeContext) -> None:
+    """Create the next CertificateRequest, as the API does."""
     user = await _current(ctx)
-    user.spec.certificate_signing_request = csr or _request_for(user)
+    taken = [*_names(ctx, CertificateRequest), *_names(ctx, Secret)]
+    index = max((int(name.rsplit("-", 1)[1]) for name in taken), default=-1) + 1
+    await (await ctx.client(CertificateRequest)).create(new_request(user, _request_for(user), index))
 
 
 def _names(ctx: FakeContext, resource: type[CertificateRequest | Secret]) -> list[str]:
     """Names of the stored resources of this kind, by index."""
-    names = [obj.name or "" for obj in ctx.clients[resource]._objects.values()]
+    names = [obj.name or "" for obj in ctx.clients.setdefault(resource, FakeClient())._objects.values()]
     return sorted(names, key=lambda name: int(name.rsplit("-", 1)[1]))
 
 
 async def _request(ctx: FakeContext) -> CertificateRequest:
     """The newest CertificateRequest of the user."""
     return await ctx.get(CertificateRequest, _names(ctx, CertificateRequest)[-1], namespace=CLIENT_CERT_NAMESPACE)
+
+
+async def _request_conditions(ctx: FakeContext) -> list[str]:
+    """Condition types of the newest CertificateRequest."""
+    status = (await _request(ctx)).status
+    return [condition.type for condition in (status.conditions if status else None) or []]
 
 
 def _secret(name: str, certificate: x509.Certificate, user: str = "alpha1") -> Secret:
@@ -146,10 +162,11 @@ async def _issued(ctx: FakeContext, *, expired: bool = False) -> CertificateRequ
         .add_extension(csr.extensions.get_extension_for_class(x509.SubjectAlternativeName).value, critical=False)
         .sign(ca_key, hashes.SHA256())
     )
+    approved = request.status.conditions if request.status else None
     request.status = CertificateRequestStatus(
         certificate=base64.b64encode(leaf.public_bytes(serialization.Encoding.PEM)).decode(),
         ca=base64.b64encode(ca.public_bytes(serialization.Encoding.PEM)).decode(),
-        conditions=[Condition(type="Ready", status="True")],
+        conditions=[*(approved or []), Condition(type="Ready", status="True")],
     )
     return request
 
@@ -168,17 +185,22 @@ def _instance(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
     monkeypatch.setattr("opendefence_core.certificates.get_core_config", lambda: config)
 
 
-def _duration(monkeypatch: pytest.MonkeyPatch, duration: str) -> None:
-    """Use another certificate duration for this test."""
-    config = controller_config.Config(user_certificate_duration=duration)
-    monkeypatch.setattr(
-        "opendefence_core.k8s_controller.controllers._certificates.get_controller_config", lambda: config
-    )
-
-
 def _annotations(user: User) -> dict[str, str]:
     assert user.metadata is not None
     return user.metadata.annotations or {}
+
+
+async def _accepted(ctx: FakeContext) -> list[str]:
+    """Names of the listed certificates that are accepted now."""
+    record = json.loads(_annotations(await _current(ctx)).get(ACCEPTED_CREDENTIALS_ANNOTATION, '{"accepted":[]}'))
+    serials = [entry["serial"] for entry in record["accepted"]]
+    return [entry.name for entry in ctx.status["certificates"] if entry.serial in serials]
+
+
+async def _approve(ctx: FakeContext) -> None:
+    """An admin approves the newest request."""
+    request = await _request(ctx)
+    request.status = CertificateRequestStatus(conditions=[Condition(type="Approved", status="True")])
 
 
 def test_identity_and_configuration(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -200,7 +222,8 @@ def test_identity_and_configuration(monkeypatch: pytest.MonkeyPatch) -> None:
     user.metadata.uid = "00000000-0000-0000-0000-000000000001"  # A restore gives a new UID
     assert certificate_identity(user) == (common_name, uri)
     _instance(monkeypatch, "another-instance")
-    _duration(monkeypatch, "1440h")
+    monkeypatch.setenv("CORE_API_USER_CERTIFICATE_DURATION", "1440h")
+    monkeypatch.setattr("opendefence_core.api.lib.certificate_requests.get_api_config", api_config.Config)
     changed = new_request(user, csr, 1)
     assert changed.spec is not None and changed.spec.duration == "1440h"
     assert certificate_identity(user)[0] == "another-instance#alpha1"
@@ -208,9 +231,9 @@ def test_identity_and_configuration(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.mark.parametrize("duration", ["0h", "-1h", "4months", "", "1s"])
 def test_invalid_duration(duration: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("CORE_CONTROLLER_USER_CERTIFICATE_DURATION", duration)
+    monkeypatch.setenv("CORE_API_USER_CERTIFICATE_DURATION", duration)
     with pytest.raises(ValidationError, match="user_certificate_duration"):
-        controller_config.Config()
+        api_config.Config()
 
 
 def test_instance_name_fits_the_common_name(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -218,7 +241,7 @@ def test_instance_name_fits_the_common_name(monkeypatch: pytest.MonkeyPatch) -> 
     with pytest.raises(ValidationError, match="at most 53"):
         Config(domain="example.org", instance="x" * 54)
     _instance(monkeypatch, "x" * 53)
-    assert len(certificate_identity(make_user("user-abcde"))[0]) == 64
+    assert len(certificate_identity(make_user("user-1234"))[0]) <= 64
 
 
 def test_wants_certificate() -> None:
@@ -226,7 +249,6 @@ def test_wants_certificate() -> None:
     assert wants_certificate(make_user(approved_at=now))
     assert not wants_certificate(make_user())
     assert not wants_certificate(make_user(approved_at=now, revoked_at=now))
-    assert not wants_certificate(make_user(certificate_approved_at=now))
 
 
 def test_check_csr_accepts_exact_identity() -> None:
@@ -293,15 +315,16 @@ async def test_one_shot_issuance_and_publication(monkeypatch: pytest.MonkeyPatch
     user = _approved()
     assert user.metadata is not None
     user.metadata.annotations = {"example.org/keep": "yes"}
-    ctx = _context(user)
+    ctx = await _sent(user)
     await _reconcile(ctx)
     assert ctx.conditions[-1] == (CERTIFICATE_READY_CONDITION, False, "Issuing", "")
     current = await _current(ctx)
-    assert current.spec.certificate_signing_request is None
-    assert APPROVAL_ANNOTATION in _annotations(current)
-    assert [type(item) for item in ctx.ensured] == [CertificateRequest]
+    # cert-manager signs only an approved request, and only core approves for its issuer
+    assert await _request_conditions(ctx) == ["Approved"]
+    assert "." not in (await _request(ctx)).model_dump_json(include={"status"})  # Whole seconds
     request = await _issued(ctx)
     await _reconcile(ctx)
+    assert await _request_conditions(ctx) == ["Approved", "Ready"]  # Approved once
     current = await _current(ctx)
     annotations = _annotations(current)
     assert annotations["example.org/keep"] == "yes"
@@ -313,12 +336,10 @@ async def test_one_shot_issuance_and_publication(monkeypatch: pytest.MonkeyPatch
     assert credential["fingerprintSha256"] == leaf.fingerprint(hashes.SHA256()).hex()
     assert credential["serial"] == format(leaf.serial_number, "x")
     assert credential["issuerId"].startswith("sha256:")
-    assert ctx.status["public_key"] == public_key_fingerprint(request.status.certificate)
-    assert ctx.status["public_key"] != credential["fingerprintSha256"]
     assert ctx.conditions[-1] == (CERTIFICATE_READY_CONDITION, True, "Issued", "")
     [secret] = ctx.clients[Secret]._objects.values()
     assert (secret.name, secret.namespace, secret.type, secret.immutable) == (
-        "alpha1-1",
+        "alpha1-0",
         CLIENT_CERT_NAMESPACE,
         "Opaque",
         True,
@@ -328,123 +349,131 @@ async def test_one_shot_issuance_and_publication(monkeypatch: pytest.MonkeyPatch
     assert secret.data is not None and list(secret.data) == ["tls.crt"]
     assert base64.b64decode(secret.data["tls.crt"]) == leaf.public_bytes(serialization.Encoding.PEM)
     [listed] = ctx.status["certificates"]
-    assert (listed.name, listed.serial) == ("alpha1-1", credential["serial"])
+    assert (listed.name, listed.serial, listed.fingerprint, listed.issuer) == (
+        "alpha1-0",
+        credential["serial"],
+        credential["fingerprintSha256"],
+        "CN=test-ca",
+    )
     assert (listed.not_before, listed.not_after) == (leaf.not_valid_before_utc, leaf.not_valid_after_utc)
     current.spec.callsign = "renamed"
     _instance(monkeypatch, "another-instance")
-    _duration(monkeypatch, "24h")
     patches = len(ctx.clients[User].patches)
-    ctx.ensured.clear()
     await _reconcile(ctx)
     assert len(ctx.clients[User].patches) == patches
-    assert ctx.ensured == []
     assert ctx.conditions[-1][2] == "Issued"
 
 
 async def test_approval_waits_for_a_request() -> None:
-    """Approval alone creates nothing and is not consumed until the client sends a CSR."""
-    ctx = _context(make_user(approved_at=datetime.now(UTC)))
-    await _reconcile(ctx)
-    assert ctx.ensured == []
-    assert ctx.conditions[-1][2] == "AwaitingRequest"
-    assert APPROVAL_ANNOTATION not in _annotations(await _current(ctx))
-    await _send(ctx)
-    await _reconcile(ctx)
-    assert [type(item) for item in ctx.ensured] == [CertificateRequest]
-
-
-@pytest.mark.parametrize("problem", ["wrong-cn", "wrong-uri", "rsa", "garbage"])
-async def test_invalid_request_keeps_the_approval(problem: str) -> None:
-    ctx = _context(make_user(approved_at=datetime.now(UTC)))
-    user = await _current(ctx)
-    common_name, uri = certificate_identity(user)
-    bad = {
-        "wrong-cn": lambda: _csr(common_name="local-dev#ffffffff", sans=[x509.UniformResourceIdentifier(uri)]),
-        "wrong-uri": lambda: _csr(
-            common_name=common_name, sans=[x509.UniformResourceIdentifier("urn:opendefence:user:bravo2")]
-        ),
-        "rsa": lambda: _csr(
-            key=rsa.generate_private_key(public_exponent=65537, key_size=2048),
-            common_name=common_name,
-            sans=[x509.UniformResourceIdentifier(uri)],
-        ),
-        "garbage": lambda: b"not a csr",
-    }[problem]().decode()
-    await _send(ctx, bad)
-    await _reconcile(ctx)
-    assert ctx.ensured == []
-    name, status, reason, message = ctx.conditions[-1]
-    assert (name, status, reason) == (CERTIFICATE_READY_CONDITION, False, "InvalidRequest")
-    assert message
-    current = await _current(ctx)
-    assert APPROVAL_ANNOTATION not in _annotations(current)
-    assert current.spec.certificate_signing_request == bad
-    await _send(ctx)
-    await _reconcile(ctx)
-    assert [type(item) for item in ctx.ensured] == [CertificateRequest]
-
-
-async def test_request_after_consumption_is_never_signed() -> None:
-    """A CSR sent after its approval was used is cleared, and a later renewal approval waits for a new one."""
+    """An approved User without a CSR has no certificate; its CSR is then approved at once."""
     ctx = _context(_approved())
+    assert await _reconcile(ctx) == "AwaitingRequest"
+    await _send(ctx)
+    assert await _reconcile(ctx) == "Issuing"
+
+
+async def test_each_later_certificate_needs_its_own_approval() -> None:
+    """The approval of the User approves one certificate; the next one waits, and then both are accepted."""
+    ctx = await _sent(_approved())
     await _issue(ctx)
     await _send(ctx)
-    ctx.ensured.clear()
-    await _reconcile(ctx)
-    current = await _current(ctx)
-    assert current.spec.certificate_signing_request is None
-    assert ctx.ensured == []
-    assert ctx.conditions[-1][2] == "Issued"
-    assert current.spec.approved_at is not None
-    current.spec.certificate_approved_at = current.spec.approved_at + timedelta(seconds=1)
-    await _reconcile(ctx)
-    assert ctx.ensured == []
-    assert ctx.conditions[-1][2] == "AwaitingRequest"
+    assert await _reconcile(ctx) == "PendingApproval"
+    assert (await _request(ctx)).status is None
+    assert [entry.name for entry in ctx.status["certificates"]] == ["alpha1-0", "alpha1-1"]
+    assert await _accepted(ctx) == ["alpha1-0"]
+    await _approve(ctx)
+    assert await _reconcile(ctx) == "Issuing"
+    await _issued(ctx)
+    assert await _reconcile(ctx) == "Issued"
+    assert _names(ctx, Secret) == ["alpha1-0", "alpha1-1"]
+    assert await _accepted(ctx) == ["alpha1-0", "alpha1-1"]
 
 
-async def test_unapproved_pending_request_is_cleared() -> None:
-    """A CSR stored before approval is dropped, so approval never signs an old request."""
-    user = make_user()
-    user.spec.certificate_signing_request = _request_for(user)
+async def test_request_of_a_pending_user_waits_for_approval() -> None:
+    """A CSR sent before approval makes a request that nothing approves; the approval of the User approves it."""
+    ctx = _context(make_user())
+    assert await _reconcile(ctx) == "AwaitingRequest"
+    await _send(ctx)
+    assert await _reconcile(ctx) == "PendingApproval"
+    waiting = await _request(ctx)
+    assert (waiting.name, waiting.status) == ("alpha1-0", None)
+    assert ctx.status["certificates"] == [UserCertificate(name="alpha1-0")]
+    assert not (waiting.metadata and waiting.metadata.owner_references)  # A restore changes the UID (ADR 0003)
+    # A new CSR replaces the request that waits
+    await _send(ctx)
+    await _reconcile(ctx)
+    assert _names(ctx, CertificateRequest) == ["alpha1-1"]
+    (await _current(ctx)).spec.approved_at = datetime.now(UTC)
+    assert await _reconcile(ctx) == "Issuing"
+    assert await _request_conditions(ctx) == ["Approved"]
+
+
+async def test_request_of_a_deleted_user_with_the_same_name_is_never_taken() -> None:
+    """A denied User leaves its request; the approval of a new User with that name does not sign it."""
+    user = _approved()
+    assert user.metadata is not None
+    user.metadata.creation_timestamp = Time(datetime.now(UTC))
     ctx = _context(user)
+    left = new_request(user, _request_for(user), 0)
+    assert left.metadata is not None
+    left.metadata.creation_timestamp = Time(datetime.now(UTC) - timedelta(days=1))
+    await (await ctx.client(CertificateRequest)).create(left)
+    assert await _reconcile(ctx) == "AwaitingRequest"
+    assert (await _request(ctx)).status is None
+    assert ctx.status["certificates"] == []
+    await _send(ctx)
     await _reconcile(ctx)
-    assert (await _current(ctx)).spec.certificate_signing_request is None
+    assert _names(ctx, CertificateRequest) == ["alpha1-1"]  # Its index is not used again
+    assert ctx.conditions[-1][2] == "Issuing"
+
+
+async def test_an_approved_request_of_a_pending_user_is_not_accepted() -> None:
+    ctx = await _sent(make_user())
+    await _reconcile(ctx)
+    await _approve(ctx)
+    await _issued(ctx)
+    assert await _reconcile(ctx) == "PendingApproval"
+    assert await _accepted(ctx) == []
+
+
+async def test_revocation_withdraws_every_certificate() -> None:
+    """The Secrets keep the record; no request stays, also not the one that waits."""
+    ctx = await _sent(_approved())
+    await _issue(ctx)
+    await _send(ctx)
+    await _reconcile(ctx)
+    (await _current(ctx)).spec.revoked_at = datetime.now(UTC)
+    await _reconcile(ctx)
+    assert _names(ctx, CertificateRequest) == []
+    assert [entry.name for entry in ctx.status["certificates"]] == ["alpha1-0"]
+    assert await _accepted(ctx) == []
+    assert ctx.conditions[-1][2] == "Revoked"
+
+
+async def test_the_user_approval_is_not_used_again_after_a_restore() -> None:
+    """The Secret of an earlier certificate shows that the approval of the User was used."""
+    ctx = await _sent(_approved())
+    await _issue(ctx)
+    await ctx.clients[CertificateRequest].delete("alpha1-0", namespace=CLIENT_CERT_NAMESPACE)
+    assert await _reconcile(ctx) == "AwaitingRequest"
+    assert await _accepted(ctx) == []
+    await _send(ctx)
+    await _reconcile(ctx)
+    assert _names(ctx, CertificateRequest) == ["alpha1-1"]  # The Secret alpha1-0 keeps the index taken
     assert ctx.conditions[-1][2] == "PendingApproval"
 
 
-async def test_missing_request_requires_fresh_approval() -> None:
-    ctx = _context(_approved())
-    await _issue(ctx)
-    user = await _current(ctx)
-    await ctx.clients[CertificateRequest].delete(user_certificate_name(user, 1), namespace=CLIENT_CERT_NAMESPACE)
-    ctx.ensured.clear()
-    await _reconcile(ctx)
-    assert ctx.ensured == []
-    assert ctx.status["public_key"] is None
-    assert ctx.conditions[-1][2] == "FreshApprovalRequired"
-    current = await _current(ctx)
-    assert _annotations(current)[ACCEPTED_CREDENTIALS_ANNOTATION] == EMPTY_CREDENTIALS
-    assert current.spec.approved_at is not None
-    current.spec.certificate_approved_at = current.spec.approved_at + timedelta(seconds=1)
-    await _send(ctx)
-    await _reconcile(ctx)
-    assert [item.name for item in ctx.ensured] == ["alpha1-2"]  # The Secret alpha1-1 keeps the index taken
-    assert (await _current(ctx)).spec.approved_at == user.spec.approved_at
-
-
 async def test_expiry_does_not_renew() -> None:
-    ctx = _context(_approved())
+    ctx = await _sent(_approved())
     await _reconcile(ctx)
     await _issued(ctx, expired=True)
-    ctx.ensured.clear()
     await _reconcile(ctx)
-    assert ctx.ensured == []
-    assert ctx.status["public_key"] is None
+    assert await _accepted(ctx) == []
     assert ctx.conditions[-1][2] == "CertificateOutsideValidity"
 
 
 async def test_same_key_different_certificates_have_distinct_accepted_fingerprints() -> None:
-    ctx = _context(_approved())
+    ctx = await _sent(_approved())
     await _reconcile(ctx)
     user = await _current(ctx)
     first = accepted_credential(user, await _issued(ctx))
@@ -453,9 +482,9 @@ async def test_same_key_different_certificates_have_distinct_accepted_fingerprin
     assert first["issuerId"] != second["issuerId"]
 
 
-@pytest.mark.parametrize("tamper", ["identity", "key", "ca", "owner"])
+@pytest.mark.parametrize("tamper", ["identity", "key", "ca"])
 async def test_invalid_issuance_is_not_accepted(tamper: str) -> None:
-    ctx = _context(_approved())
+    ctx = await _sent(_approved())
     await _reconcile(ctx)
     request = await _issued(ctx)
     user = await _current(ctx)
@@ -463,169 +492,58 @@ async def test_invalid_issuance_is_not_accepted(tamper: str) -> None:
         renamed = user.model_copy(deep=True)
         assert renamed.metadata is not None
         renamed.metadata.name = "bravo2"
-        with pytest.raises(ValueError, match="identity"):
+        with pytest.raises(ValueError, match="does not match"):
             accepted_credential(renamed, request)
         return
     if tamper == "key":
         assert request.spec is not None
         request.spec.request = base64.b64encode(_request_for(user).encode()).decode()
-    elif tamper == "ca":
+    else:
         assert request.status is not None
         request.status.ca = None
-    else:
-        assert request.metadata is not None
-        request.metadata.owner_references = []
-    with pytest.raises(ValueError):
-        await _reconcile(ctx)
-    assert not json.loads(_annotations(user).get(ACCEPTED_CREDENTIALS_ANNOTATION, EMPTY_CREDENTIALS))["accepted"]
+    assert await _reconcile(ctx) == "InvalidCertificate"
+    assert await _accepted(ctx) == []
 
 
 async def test_cleanup_precedes_missing_references() -> None:
     user = _approved()
-    ctx = _context(user)
+    ctx = await _sent(user)
     await _issue(ctx)
     current = await _current(ctx)
     current.spec.assigned_roles = make_user(roles=["missing"]).spec.assigned_roles
     current.spec.revoked_at = datetime.now(UTC)
     with pytest.raises(Wait):
         await reconcile_user(current, cast(Context[User], ctx))
-    assert ctx.clients[CertificateRequest].deleted[-1] == (CLIENT_CERT_NAMESPACE, "alpha1-1")
-    assert _names(ctx, Secret) == ["alpha1-1"]  # The record of the withdrawn certificate stays
-    assert ctx.status["public_key"] is None
-    current = await _current(ctx)
-    assert _annotations(current)[ACCEPTED_CREDENTIALS_ANNOTATION] == EMPTY_CREDENTIALS
-    assert APPROVAL_ANNOTATION in _annotations(current)
+    assert ctx.clients[CertificateRequest].deleted[-1] == (CLIENT_CERT_NAMESPACE, "alpha1-0")
+    assert _names(ctx, Secret) == ["alpha1-0"]  # The record of the withdrawn certificate stays
+    assert await _accepted(ctx) == []
 
 
 async def test_issuance_precedes_missing_references() -> None:
     """A role that no longer exists, as after an Integration is removed, does not block a certificate."""
     user = _approved()
     user.spec.assigned_roles = make_user(roles=["missing"]).spec.assigned_roles
-    ctx = _context(user)
+    ctx = await _sent(user)
     with pytest.raises(Wait):
         await reconcile_user(await _current(ctx), cast(Context[User], ctx))
     assert await _request(ctx)
 
 
-async def test_reusing_consumed_approval_does_not_issue_again() -> None:
-    ctx = _context(_approved())
-    await _reconcile(ctx)
-    user = await _current(ctx)
-    user.spec.revoked_at = datetime.now(UTC)
-    await _reconcile(ctx)
-    user = await _current(ctx)
-    user.spec.revoked_at = None
-    await _send(ctx)
-    ctx.ensured.clear()
-    await _reconcile(ctx)
-    assert ctx.ensured == []
-    assert ctx.conditions[-1][2] == "FreshApprovalRequired"
-
-
-async def test_stale_approval_cannot_create_resources() -> None:
+async def test_a_stale_approval_of_a_revoked_user_accepts_nothing() -> None:
+    """A reconcile that still sees the User as approved can approve the request, but not accept a certificate."""
     user = _approved()
-    ctx = _context(user)
+    ctx = await _sent(user)
     stale = user.model_copy(deep=True)
     assert user.metadata is not None
     user.metadata.resource_version = "2"
     user.spec.revoked_at = datetime.now(UTC)
+    await reconcile_certificate(stale, cast(Context[User], ctx))
+    await _issued(ctx)
     with pytest.raises(ResourceConflict):
         await reconcile_certificate(stale, cast(Context[User], ctx))
-    assert ctx.ensured == []
-
-
-async def test_old_material_cannot_be_accepted_under_a_new_approval() -> None:
-    """A failed renewal cannot publish the previous request as the newly approved credential."""
-    ctx = _context(_approved())
     await _reconcile(ctx)
-    request = await _issued(ctx)
-    user = await _current(ctx)
-    assert user.spec.approved_at is not None and user.metadata is not None
-    user.spec.certificate_approved_at = user.spec.approved_at + timedelta(seconds=1)
-    user.metadata.annotations = {APPROVAL_ANNOTATION: user.spec.certificate_approved_at.isoformat()}
-    with pytest.raises(ValueError, match="another approval"):
-        accepted_credential(user, request)
-    await _reconcile(ctx)
-    assert ctx.status["public_key"] is None
-    assert ctx.conditions[-1][2] == "FreshApprovalRequired"
-
-
-async def test_partial_creation_does_not_retry_issuance(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Approval stays consumed, and the CSR stays taken, if creation fails after reservation."""
-    ctx = _context(_approved())
-
-    async def fail_request(_: CertificateRequest) -> CertificateRequest:
-        raise RuntimeError("creation interrupted")
-
-    original = ctx.ensure
-    monkeypatch.setattr(ctx, "ensure", fail_request)
-    with pytest.raises(RuntimeError, match="interrupted"):
-        await _reconcile(ctx)
-    monkeypatch.setattr(ctx, "ensure", original)
-    assert (await _current(ctx)).spec.certificate_signing_request is None
-    ctx.ensured.clear()
-    await _reconcile(ctx)
-    assert ctx.ensured == []
-    assert ctx.conditions[-1][2] == "FreshApprovalRequired"
-
-
-@pytest.mark.parametrize("explicit_initial", [False, True])
-async def test_renewal_preserves_original_approval(explicit_initial: bool) -> None:
-    """A fresh certificate approval and a new CSR give one new certificate and keep enrollment history."""
-    original = datetime.now(UTC)
-    first_approval = original + timedelta(seconds=1) if explicit_initial else original
-    user = make_user(approved_at=original, certificate_approved_at=first_approval if explicit_initial else None)
-    user.spec.certificate_signing_request = _request_for(user)
-    ctx = _context(user)
-    old = await _issue(ctx)
-    current = await _current(ctx)
-    current.spec.certificate_approved_at = first_approval + timedelta(seconds=1)
-    await _send(ctx)
-    new = await _issue(ctx)
-    current = await _current(ctx)
-    assert current.spec.approved_at == original and current.spec.certificate_approved_at is not None
-    assert _annotations(current)[APPROVAL_ANNOTATION] == current.spec.certificate_approved_at.isoformat()
-    assert old.spec is not None and new.spec is not None and old.status is not None and new.status is not None
-    assert new.spec.request != old.spec.request
-    assert new.status.certificate != old.status.certificate
-    assert (old.name, new.name) == ("alpha1-1", "alpha1-2")
-    assert _names(ctx, CertificateRequest) == _names(ctx, Secret) == ["alpha1-1", "alpha1-2"]
-    assert [entry.name for entry in ctx.status["certificates"]] == ["alpha1-1", "alpha1-2"]
-    record = json.loads(_annotations(current)[ACCEPTED_CREDENTIALS_ANNOTATION])
-    assert [entry["serial"] for entry in record["accepted"]] == [ctx.status["certificates"][1].serial]
-    ctx.ensured.clear()
-    await _reconcile(ctx)
-    assert ctx.ensured == []
-
-
-@pytest.mark.parametrize("change", ["enrollment", "clear", "older", "same"])
-async def test_only_fresh_certificate_approval_can_renew(change: str) -> None:
-    """Enrollment edits and old certificate approvals preserve the current certificate."""
-    original = datetime.now(UTC)
-    approved = original + timedelta(seconds=1)
-    user = make_user(approved_at=original, certificate_approved_at=approved)
-    user.spec.certificate_signing_request = _request_for(user)
-    ctx = _context(user)
-    await _issue(ctx)
-    current = await _current(ctx)
-    if change == "enrollment":
-        current.spec.approved_at = approved + timedelta(seconds=1)
-    elif change == "clear":
-        current.spec.certificate_approved_at = None
-    elif change == "older":
-        current.spec.certificate_approved_at = original
-    await _send(ctx)
-    ctx.ensured.clear()
-    fingerprint = ctx.status["public_key"]
-    await _reconcile(ctx)
-    assert ctx.ensured == []
-    assert ctx.status["public_key"] == fingerprint
-    assert ctx.conditions[-1][2] == "Issued"
-    await ctx.clients[CertificateRequest].delete(user_certificate_name(current, 1), namespace=CLIENT_CERT_NAMESPACE)
-    ctx.ensured.clear()
-    await _reconcile(ctx)
-    assert ctx.ensured == []
-    assert ctx.conditions[-1][2] == "FreshApprovalRequired"
+    assert _names(ctx, CertificateRequest) == []
+    assert await _accepted(ctx) == []
 
 
 NOW = datetime(2026, 11, 5, 12, tzinfo=UTC)
@@ -681,7 +599,7 @@ def _leaf(serial: int, days: int = 120) -> x509.Certificate:
 
 
 async def test_restore_rebuilds_the_certificate_list_from_the_secrets() -> None:
-    """A restore drops the status and the CertificateRequests; the Secrets give the list and the next index."""
+    """A restore drops the status and the CertificateRequests; the Secrets give the list."""
     first, third = _leaf(0xA1), _leaf(0xA3)
     other = _secret("bravo2-7", _leaf(0xB7), user="bravo2")
     user = _approved()
@@ -698,7 +616,6 @@ async def test_restore_rebuilds_the_certificate_list_from_the_secrets() -> None:
         ("alpha1-3", "a3"),
     ]
     assert ctx.status["certificates"][1].not_after == third.not_valid_after_utc
-    assert [item.name for item in ctx.ensured] == ["alpha1-4"]
 
 
 async def test_certificate_list_skips_a_secret_that_is_not_a_certificate() -> None:
@@ -714,21 +631,18 @@ async def test_certificate_list_skips_a_secret_that_is_not_a_certificate() -> No
 
 
 async def test_a_planted_secret_with_another_certificate_is_refused() -> None:
-    """A Secret with the name of the new certificate but another certificate withdraws the credential."""
-    ctx = _context(_approved())
+    """A Secret with the name of the certificate but another certificate withdraws the credential."""
+    ctx = await _sent(_approved())
     await _issue(ctx)
-    ctx.clients[Secret] = FakeClient([_secret("alpha1-1", _leaf(0xBAD))])
-    with pytest.raises(ValueError, match="alpha1-1"):
-        await _reconcile(ctx)
-    assert ctx.conditions[-1][2] == "InvalidCertificate"
-    record = json.loads(_annotations(await _current(ctx))[ACCEPTED_CREDENTIALS_ANNOTATION])
-    assert record["accepted"] == []
+    ctx.clients[Secret] = FakeClient([_secret("alpha1-0", _leaf(0xBAD))])
+    await _reconcile(ctx)
+    assert ctx.conditions[-1][2:] == ("InvalidCertificate", "Secret alpha1-0 holds another certificate")
+    assert await _accepted(ctx) == []
 
 
 async def test_an_existing_secret_with_the_same_certificate_is_kept() -> None:
     """A Secret from an earlier, interrupted publication of the same certificate is accepted."""
-    ctx = _context(_approved())
+    ctx = await _sent(_approved())
     await _issue(ctx)
-    ctx.ensured.clear()
     await _reconcile(ctx)  # Writes the same Secret again
     assert ctx.conditions[-1][2] == "Issued"

@@ -1031,8 +1031,8 @@
       }
     },
     "errors": {
-      "notApproved": "Tiliäsi ei ole vielä hyväksytty",
-      "notIssued": "Varmennetta ei myönnetty ajoissa. Lataa sivu uudelleen.",
+      "revoked": "Tilisi on peruttu",
+      "notIssued": "Ladattavaa varmennetta ei ole. Pyydä apua ylläpitäjältä.",
       "failed": "Varmenteen haku epäonnistui"
     }
   },

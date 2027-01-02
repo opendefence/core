@@ -15,7 +15,7 @@ export interface paths {
     put?: never;
     /**
      * Submit Csr
-     * @description Store the caller's CSR for the controller to sign under the current approval.
+     * @description Create a CertificateRequest for the caller's CSR. It waits for approval.
      */
     post: operations["submit_csr_api_v3_certificates_csr_post"];
     delete?: never;
@@ -33,7 +33,7 @@ export interface paths {
     };
     /**
      * Get Certificate
-     * @description Download the caller's issued certificate chain once the controller has accepted it.
+     * @description Download the chain of the caller's newest certificate once the controller has accepted it.
      */
     get: operations["get_certificate_api_v3_certificates_chain_pem_get"];
     put?: never;
@@ -995,7 +995,7 @@ export interface operations {
       };
     };
     responses: {
-      /** @description CSR stored, not yet signed. */
+      /** @description CertificateRequest created, not yet signed. */
       202: {
         headers: {
           [name: string]: unknown;
@@ -1022,7 +1022,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"];
         };
       };
-      /** @description User not approved. */
+      /** @description User revoked. */
       403: {
         headers: {
           [name: string]: unknown;
@@ -1031,7 +1031,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"];
         };
       };
-      /** @description Approval already used; a fresh approval is required. */
+      /** @description Another CSR was sent at the same time; retry. */
       409: {
         headers: {
           [name: string]: unknown;

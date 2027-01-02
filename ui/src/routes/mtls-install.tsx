@@ -85,7 +85,7 @@ function MtlsInstallPage() {
   const commonName = status?.certificateCommonName;
   const uri = status?.certificateUri;
 
-  const { mutate: request, data: bundle, isPending, error } = useCertificate();
+  const { mutate: request, data: bundle, isPending } = useCertificate();
 
   const certDownloaded = !!userId && readCertDownloaded(userId);
 
@@ -95,10 +95,12 @@ function MtlsInstallPage() {
     [userId, certDownloaded],
   );
 
-  // The certificate is made as soon as identity is known
+  // Only after approval: a browser cannot store the key safely
+  const approved = status?.approved;
   const requested = useRef(false);
   useEffect(() => {
-    if (requested.current || !commonName || !uri || !pin) return;
+    if (requested.current || certDownloaded) return;
+    if (!approved || !commonName || !uri || !pin) return;
     requested.current = true;
     request(
       { commonName, uri, pin },
@@ -106,32 +108,31 @@ function MtlsInstallPage() {
         onError: (error) => {
           const reason =
             error instanceof CertificateError ? error.reason : "failed";
-          if (reason !== "approvalUsed")
-            toast.error(t(`mtlsInstall.errors.${reason}`));
+          toast.error(t(`mtlsInstall.errors.${reason}`));
         },
       },
     );
-  }, [commonName, uri, pin, request, t]);
+  }, [approved, certDownloaded, commonName, uri, pin, request, t]);
 
-  // Nothing works without an approved enrollment and a key this page made
+  // Nothing works without an approved enrollment
   useEffect(() => {
-    const spent =
-      error instanceof CertificateError && error.reason === "approvalUsed";
     if (!readToken()) navigate({ to: "/login" });
     else if (status && !status.approved) navigate({ to: "/waiting-room" });
-    else if (isError || (spent && !certDownloaded)) {
+    else if (isError) {
       // A kept token would send the next visit straight back here.
       clearEnrollment();
       navigate({ to: "/login", search: { reason: "enrollment_failed" } });
     }
-  }, [status, isError, error, certDownloaded, navigate]);
+  }, [status, isError, navigate]);
 
+  // The key is only in this page until the file is saved
+  const unsaved = isPending || (!!bundle && !certDownloaded);
   useEffect(() => {
-    if (!isPending) return;
+    if (!unsaved) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [isPending]);
+  }, [unsaved]);
 
   useEffect(() => {
     if (!userId) return;
@@ -146,7 +147,10 @@ function MtlsInstallPage() {
   const canNavigate = certDownloaded;
 
   const handleDownloadKey = () => {
-    if (!bundle) return;
+    if (!bundle) {
+      toast.error(t("mtlsInstall.errors.notIssued"));
+      return;
+    }
     downloadBlob(
       new Blob([bundle.pfx], { type: "application/x-pkcs12" }),
       `${callsign}_${instance}.pfx`,
