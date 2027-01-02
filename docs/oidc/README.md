@@ -25,6 +25,16 @@ Core is the OpenID Provider. An Integration that sets `spec.oidc` is an OIDC cli
    again and returns an ID token.
 8. The Integration checks the ID token and starts its own session.
 
+## API
+
+The issuer is `https://<domain>/api/v3/oidc`. These routes are on the public domain and ask for no
+credential.
+
+| Route                                               | Answer                                              |
+| --------------------------------------------------- | --------------------------------------------------- |
+| `GET /api/v3/oidc/.well-known/openid-configuration` | The discovery document of the OpenID Provider.      |
+| `GET /api/v3/oidc/jwks`                             | The public key that checks ID tokens, as a JWK Set. |
+
 ## OIDC client key
 
 Core computes each OIDC client secret from the OIDC client key and the client id. Core stores no

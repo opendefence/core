@@ -74,5 +74,8 @@ yourself: core does not write into a Secret that it did not make.
 | `clientId`     | The name of the integration.                             |
 | `clientSecret` | The OIDC client secret.                                  |
 
+Give `issuer` to your OIDC library. The library reads the other settings from
+`<issuer>/.well-known/openid-configuration`.
+
 Each redirect path must be at or below one of your `httpRoutes` on the same domain. Core accepts no
 other redirect URI.
