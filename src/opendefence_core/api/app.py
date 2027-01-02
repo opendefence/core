@@ -17,6 +17,7 @@ from opendefence_core.api.routes.health.views import probes as probes_router
 from opendefence_core.api.routes.health.views import router as health_router
 from opendefence_core.api.routes.integrations.views import router as integrations_router
 from opendefence_core.api.routes.invites.views import router as invites_router
+from opendefence_core.api.routes.oidc.views import router as oidc_router
 from opendefence_core.api.routes.roles.views import router as roles_router
 from opendefence_core.api.routes.users.views import router as users_router
 from opendefence_core.config import get_core_config
@@ -47,6 +48,7 @@ v3.include_router(groups_router)
 v3.include_router(health_router)
 v3.include_router(integrations_router)
 v3.include_router(invites_router)
+v3.include_router(oidc_router)
 v3.include_router(roles_router)
 v3.include_router(users_router)
 app.include_router(v3)
@@ -61,6 +63,8 @@ PUBLIC_ROUTES = {
     ("POST", "/api/v3/enrollment"),
     ("POST", "/api/v3/certificates/ocsp"),
     ("GET", "/api/v3/certificates/ocsp/{request_b64}"),
+    ("GET", "/api/v3/oidc/.well-known/openid-configuration"),
+    ("GET", "/api/v3/oidc/jwks"),
 }
 JWT_ROUTES = {
     ("GET", "/api/v3/enrollment"),

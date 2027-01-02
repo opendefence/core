@@ -18,6 +18,8 @@ spec:
         Path(`/api/v3/certificates/chain.pem`) ||
         Path(`/api/v3/certificates/ocsp`) ||
         PathPrefix(`/api/v3/certificates/ocsp/`) ||
+        Path(`/api/v3/oidc/.well-known/openid-configuration`) ||
+        Path(`/api/v3/oidc/jwks`) ||
         Path(`/api/docs`) ||
         Path(`/api/openapi.json`))
       middlewares:
