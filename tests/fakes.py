@@ -1,5 +1,6 @@
 """In-memory stand-ins for cloudcoil clients, caches, contexts, and admission requests."""
 
+import builtins
 from collections.abc import AsyncIterator, Iterable
 from typing import Any, Literal, cast
 
@@ -47,7 +48,7 @@ class FakeClient[T: Resource]:
         self.deleted.append((namespace, name))
         return self._objects.pop((namespace, name))
 
-    async def patch(self, body: T, operations: list[dict[str, Any]]) -> T:
+    async def patch(self, body: T, operations: builtins.list[dict[str, Any]]) -> T:
         """Apply the guarded metadata patches used by the controller."""
         current = await self.get(body.name or "", body.namespace)
         document = current.model_dump(mode="json", by_alias=True, exclude_none=True)
@@ -100,7 +101,7 @@ class FakeCache[T: Resource]:
     def get(self, name: str, namespace: str | None = None) -> T | None:
         return self._objects.get((namespace, name))
 
-    def list(self, namespace: str | None = None, *, all_namespaces: bool = False) -> list[T]:
+    def list(self, namespace: str | None = None, *, all_namespaces: bool = False) -> builtins.list[T]:
         _ = namespace, all_namespaces
         return list(self._objects.values())
 

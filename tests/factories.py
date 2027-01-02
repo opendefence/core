@@ -55,7 +55,7 @@ def refs(names: Iterable[str]) -> list[ObjectRef]:
 def condition(condition_type: str, status: bool, reason: str) -> PlatformCondition:
     """A condition as a controller would report it."""
     return PlatformCondition(
-        last_transition_time="2026-09-13T00:00:00Z",
+        last_transition_time=datetime(2026, 9, 13, tzinfo=UTC),
         message="",
         reason=reason,
         status="True" if status else "False",
