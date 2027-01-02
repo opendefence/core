@@ -18,6 +18,7 @@ class Config(BaseSettings):
 
     # OpenID Provider
     oidc_signing_key_path: Path = Path("/var/run/secrets/opendefence/oidc-signing/tls.key")  # PEM RSA private key
+    oidc_id_token_lifetime: int = 60 * 5  # 5 minutes, in seconds
 
     # OCSP responder: tls.crt, tls.key, and ca.crt of its cert-manager Secret
     ocsp_signer_path: Path = Path("/var/run/secrets/opendefence/ocsp")

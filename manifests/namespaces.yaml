@@ -10,3 +10,9 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: opendefence-client-certs
+---
+# Authorization codes of the OpenID Provider, one Secret for each code
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: opendefence-oidc-codes

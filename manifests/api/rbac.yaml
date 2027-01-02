@@ -68,3 +68,28 @@ subjects:
   - kind: ServiceAccount
     name: core-api
     namespace: opendefence-system
+---
+# The OpenID Provider stores each authorization code as a Secret, and deletes it on use
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: core-api
+  namespace: opendefence-oidc-codes
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [get, list, create, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: core-api
+  namespace: opendefence-oidc-codes
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: core-api
+subjects:
+  - kind: ServiceAccount
+    name: core-api
+    namespace: opendefence-system

@@ -11,6 +11,9 @@ SYSTEM_NAMESPACE = "opendefence-system"
 CLIENT_CERT_NAMESPACE = "opendefence-client-certs"
 """Namespace of the user certificates: their CertificateRequests and Secrets."""
 
+OIDC_CODE_NAMESPACE = "opendefence-oidc-codes"
+"""Namespace of the authorization codes of the OpenID Provider: one Secret for each code."""
+
 USER_LABEL = "platform.opendefence.fi/user"
 """Label with the User name on each CertificateRequest and Secret of a user certificate."""
 
